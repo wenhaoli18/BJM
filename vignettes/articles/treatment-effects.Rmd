@@ -1,0 +1,149 @@
+---
+title: "Baseline treatment effects"
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+The backward joint model is a prediction model, but it can also serve as
+the outcome model of *g-computation* (standardization) for a treatment
+fixed at baseline. `standardizeTreatment()` gives every patient in a
+target population each treatment level in turn, keeps their other baseline
+covariates, computes the model's outcome distribution from baseline, and
+averages over the patients.
+
+## Which questions it answers
+
+| Question | Answered? |
+|---|---|
+| Effect of a baseline treatment on the risk of the event, or on the restricted mean event-free time | Yes, under the assumptions below |
+| Per-cause risk (cumulative incidence) with competing risks | Yes, under the assumptions below |
+| Effect of the treatment on a biomarker | Only descriptively: the mean among patients still event-free is reported, but it is not a causal contrast |
+| A strategy that reacts to the biomarkers, e.g. "start the drug once albumin falls below 3" | No: this needs a forward model such as the parametric g-formula |
+| What would have happened to an already-treated patient, given their observed history | No: an individual counterfactual given post-treatment data is not identified |
+
+## Assumptions
+
+The risk and restricted mean contrasts are average treatment effects in the
+population passed in when
+
+* **no unmeasured confounding**: the covariates of the sub-models include
+  every common cause of treatment and outcome (true by design in a
+  randomized trial);
+* **positivity**: every patient could have received every level;
+* **consistency**: each level is a well-defined intervention, fixed at
+  baseline and not switched afterwards;
+* **independent censoring** given the covariates; and
+* the sub-models are **correctly specified**.
+
+The data cannot check the first assumption. With observational data, put
+every confounder you know of in both sub-models, and report the analysis as
+conditional on that assumption.
+
+## Why the longitudinal coefficient is not an effect
+
+The backward model fits $f(Y \mid T, D, X)$: the biomarkers given the
+*future* event time. Treatment changes the event time, so the coefficient
+of treatment in a longitudinal sub-model compares treated and untreated
+patients who will have their event at the same time. Conditioning on an
+outcome of treatment like this mixes the treatment's effect with selection,
+even in a randomized trial. Standardization integrates the event time out,
+$f(Y \mid A, X) = \int f(Y \mid T, A, X)\, f(T \mid A, X)\, dT$, so the
+risk contrasts do not have this problem.
+
+The biomarker has a separate problem: it is not defined after the event.
+`standardizeTreatment()` reports $E[Y(t) \mid T > t]$ under each level.
+If treatment changes who survives to $t$, these are means over different
+groups of patients, so their difference (`difference_alive`) is
+descriptive. A causal outcome has to combine the biomarker with survival,
+for example the probability of being event-free with albumin above 3.5 at
+year 5. You can compute that from `simulateTrajectory()` draws of the
+population under each level, as shown at the end of this article.
+
+## Example: D-penicillamine in `pbc3`
+
+`pbc3` comes from a randomized trial of D-penicillamine against placebo, so
+no unmeasured confounding holds by design. Treatment enters both
+sub-models.
+
+```{r, eval = FALSE}
+library(BJM)
+data(pbc3)
+data_surv <- pbc3[!duplicated(pbc3$id), ]
+survival_fit_all <- survivalSub(data_surv, Surv(years, status2) ~ drug + age + sex, NULL)
+
+trans <- survivalTrans(c(1, 3, 5, 7))
+long_sub_fixed <- list(
+  "long1" = serBilir ~ year + drug + age + sex + (years) + (years) * year,
+  "long2" = albumin ~ year + drug + age + sex + (years) + (years) * year)
+long_sub_random <- list("long1" = ~ year | id, "long2" = ~ year | id)
+data_fit_all <- list(pbc3[pbc3$status2 == 1, ], pbc3[pbc3$status2 == 1, ])
+long_fit_all <- longitudinalSub(data_fit_all, long_sub_fixed, long_sub_random)
+
+effect <- standardizeTreatment(data_surv, long_fit_all, survival_fit_all,
+                               treatment = "drug", times = c(2, 5, 8),
+                               time_variable = "year",
+                               trans$survival_variable_all,
+                               trans$survival_trans_function)
+effect
+```
+
+```
+#> Contrasts against the reference:
+#>  time     level reference risk_difference risk_ratio rmst_difference
+#>     2 D-penicil   placebo         -0.0144      0.873          0.0166
+#>     5 D-penicil   placebo         -0.0335      0.890          0.0944
+#>     8 D-penicil   placebo         -0.0419      0.902          0.2085
+```
+
+The 5-year risk of death is 3.4 percentage points lower under
+D-penicillamine. These numbers are model-based point estimates. The trial's
+own Cox hazard ratio for `drug` is 0.86 (p = 0.40), which is a reminder to
+attach a confidence interval before reading anything into them.
+
+## Confidence intervals
+
+`standardizeTreatment()` returns point estimates only. Bootstrap the
+patients, refit both sub-models on each resample, and recompute:
+
+```{r, eval = FALSE}
+boot_once <- function() {
+  ids <- sample(unique(pbc3$id), replace = TRUE)
+  boot <- do.call(rbind, lapply(seq_along(ids), function(k)
+    transform(pbc3[pbc3$id == ids[k], ], id = k)))
+  boot_surv <- boot[!duplicated(boot$id), ]
+  s_fit <- survivalSub(boot_surv, Surv(years, status2) ~ drug + age + sex, NULL)
+  l_fit <- longitudinalSub(list(boot[boot$status2 == 1, ], boot[boot$status2 == 1, ]),
+                           long_sub_fixed, long_sub_random)
+  standardizeTreatment(boot_surv, l_fit, s_fit, "drug", times = 5, time_variable = "year",
+                       trans$survival_variable_all,
+                       trans$survival_trans_function)$risk_contrast$risk_difference
+}
+set.seed(1)
+quantile(replicate(200, boot_once()), c(0.025, 0.975))
+```
+
+## A causal biomarker outcome
+
+To get the probability of being alive with albumin above 3.5 at year 5,
+draw each patient from baseline (biomarkers set to `NA`) under each level
+and average:
+
+```{r, eval = FALSE}
+alive_with_good_albumin <- function(level) {
+  pop <- data_surv
+  pop$drug <- factor(level, levels = levels(pbc3$drug))
+  pop$year <- 0
+  pop$serBilir <- pop$albumin <- NA
+  sims <- simulateTrajectory(pop, long_fit_all, survival_fit_all, prediction_time = 0,
+                             times = 5, time_variable = "year",
+                             trans$survival_variable_all,
+                             trans$survival_trans_function, n_sim = 50, seed = 1)
+  mean(!is.na(sims$albumin) & sims$albumin > 3.5)
+}
+alive_with_good_albumin("D-penicil") - alive_with_good_albumin("placebo")
+```
+
+This contrast has the same causal reading as the risk difference. The
+mean among survivors does not.

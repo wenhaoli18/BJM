@@ -50,6 +50,12 @@ reference:
   contents:
   - transportBJM
 
+- title: Treatment effects
+  desc: Compare a baseline treatment by standardization (g-computation) over a population.
+  contents:
+  - standardizeTreatment
+  - print.standardizeTreatment.BJM
+
 - title: Missing data imputation
   desc: Impute missing longitudinal biomarker values and pool sub-model fits across imputations.
   contents:
@@ -85,7 +91,7 @@ articles:
   - nonlinear-terms
 
 - title: Extensions
-  desc: Categorical biomarkers, missing data, many censored subjects, events that are interval-censored or recur, and simulated digital twins.
+  desc: Categorical biomarkers, missing data, many censored subjects, events that are interval-censored or recur, simulated digital twins, and baseline treatment effects.
   contents:
   - articles/categorical-biomarkers
   - articles/missing-data-imputation
@@ -93,6 +99,7 @@ articles:
   - articles/interval-censoring
   - articles/recurrent-events
   - articles/digital-twins
+  - articles/treatment-effects
 
 - title: Interactive demos
   desc: Try dynamic prediction and digital twins in the browser, without installing R.
@@ -137,3 +144,5 @@ navbar:
         href: articles/recurrent-events.html
       - text: Digital twins
         href: articles/digital-twins.html
+      - text: Baseline treatment effects
+        href: articles/treatment-effects.html

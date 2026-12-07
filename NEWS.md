@@ -2,6 +2,20 @@
 
 ## New features
 
+* New `standardizeTreatment()` compares a baseline (point) treatment by
+  g-computation: every patient in a target population is given each
+  treatment level in turn, and the model's risk (cumulative incidence, per
+  cause with competing risks) and restricted mean event-free time are
+  averaged over the patients, with differences and ratios against a
+  reference level. Under no unmeasured confounding, positivity and
+  consistency these are average treatment effects. Each continuous
+  biomarker's mean among the event-free patients is also reported, as a
+  descriptive summary only (it is subject to survivor selection). The
+  documentation and the new article "Baseline treatment effects" state the
+  assumptions, explain why the treatment coefficient of a longitudinal
+  sub-model is not an effect (it conditions on the future event time), and
+  why treatment strategies that react to the biomarkers are out of scope.
+
 * `fitImputedBJM()` now defaults to `n_imputations = 3, n_thin = 1` (was
   5 and 2): 8 stochastic-EM iterations instead of 14, about 1.5 times
   faster. In temporal hold-outs on `pbc2` and `prothro` (burn-in 1-10,
