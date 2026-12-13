@@ -15,6 +15,8 @@ fitImputedBJM(
   survival_variable_all = NULL,
   survival_trans_function = NULL,
   biomarker_type = NULL,
+  method = c("em", "sem"),
+  event_time_cap = NULL,
   n_burnin = 5,
   n_imputations = 3,
   n_thin = 1,
@@ -23,6 +25,8 @@ fitImputedBJM(
   df = NULL,
   survival_fit_all = NULL,
   refit_event_type = TRUE,
+  max_iter = 1000,
+  tol = 1e-09,
   seed = NULL
 )
 }
@@ -51,23 +55,31 @@ biomarkers).}
 \item{survival_variable_all, survival_trans_function}{Transformed event-time
 columns, as in \code{\link{predictRisk}} (\code{NULL} if none).}
 
-\item{n_burnin}{Stochastic-EM iterations before fits are saved. The chain
+\item{method}{\code{"em"} (default) for the exact maximum-likelihood fit,
+\code{"sem"} for stochastic EM and multiple imputation (see Description).}
+
+\item{event_time_cap}{Event times beyond it enter the sub-models at it (see
+Description); by default the survival sub-model's last follow-up time.
+\code{Inf} for no cap.}
+
+\item{n_burnin}{\code{method = "sem"}: stochastic-EM iterations before fits are saved. The chain
 starts from the fit on the subjects with an event, the one that
 overestimates risk, and with short follow-up needs a few iterations to
 leave it: in temporal hold-outs on \code{pbc2} cut at 3 years,
 predicted/observed was 1.15 after 1 iteration and settled at 1.06 after
 5; with 5 years of follow-up or on \code{prothro} 1 was enough.}
 
-\item{n_imputations}{Number of saved fits. Predictions use their pooled
+\item{n_imputations}{\code{method = "sem"}: number of saved fits. Predictions use their pooled
 coefficients; with enough burn-in, 1 and 3 imputations gave the same
 predictions on average, 3 with less Monte Carlo noise.}
 
-\item{n_thin}{Iterations between saved fits. Consecutive fits are
+\item{n_thin}{\code{method = "sem"}: iterations between saved fits. Consecutive fits are
 correlated, so for the pooled standard errors of the coefficients (Rubin's
 rules) a larger \code{n_thin} and more imputations are advisable; for
 prediction 1 is enough.}
 
-\item{n_grid}{Grid points per subject for the draws.}
+\item{n_grid}{Cells (\code{"em"}) or grid points (\code{"sem"}) per censored
+subject for its event time.}
 
 \item{baseline, df}{Baseline hazard of the survival model (see
 \code{\link{survivalSub}}).}
@@ -82,10 +94,23 @@ status in \code{data_survival}.}
 on every draw (see Description); \code{FALSE} keeps the one fit on the
 subjects with an event.}
 
+\item{max_iter, tol}{\code{method = "em"}: largest number of EM iterations,
+and the relative change in the log-likelihood taken as convergence.}
+
 \item{seed}{Optional integer seed (the global RNG state is restored).}
 }
 \value{
-An object of class \code{"fitImputedBJM"}, a list with
+An object of class \code{"fitImputedBJM"}. With \code{method = "em"}
+a list with \code{survival_fit_all} (with competing risks, the event-type
+model refit in the EM), \code{long_fit_all} (the maximum-likelihood fit,
+whose \code{varFix} are the observed-information covariances of the fixed
+effects), \code{long_fit_all_list} and \code{survival_fit_all_list} (the
+same, as one-element lists), \code{loglik} (the observed-data
+log-likelihood: the longitudinal sub-model and, with competing risks, the
+event-type model), \code{n_parameters}, \code{trace} (the log-likelihood
+by iteration), \code{posterior} (each censored subject's posterior over
+its event-time cells and event types) and \code{settings}. With
+\code{method = "sem"}, a list with
 \code{survival_fit_all} (with competing risks and
 \code{refit_event_type}, its event-type coefficients averaged over the
 imputations; \code{survival_fit_all_list} has one per imputation);
@@ -111,50 +136,78 @@ are overestimated, increasingly so at later landmarks, and in short
 follow-up the ranking of patients can be lost too.
 
 \code{fitImputedBJM()} also uses the censored subjects, who carry the
-information on long event times. It fills in their \eqn{T > C} by
-stochastic EM, then by multiple imputation, as \code{\link{fitIntervalBJM}}
-does for interval censoring:
-\enumerate{
-\item fit the survival sub-model (\code{survivalSub()}) once, and the
-longitudinal sub-model on the subjects with an event (the usual fit);
-\item draw each censored subject's \eqn{T} from
+information on long event times: a censored subject's history says that
+\eqn{T > C} and how the biomarkers behaved until \eqn{C}. It maximizes the
+observed-data likelihood of the longitudinal sub-model, in which a
+censored subject contributes
+\eqn{\int_C^\infty f(Y \mid t, X)\, dF(t \mid X) / S(C \mid X)} (with
+competing risks, summed over the event type with \eqn{P(D \mid T)}), with
+the survival sub-model fit once.
+
+\strong{\code{method = "em"}} (the default) maximizes it exactly. The
+integral runs over the survival sub-model's own support (its Breslow jump
+times after \eqn{C}, merged into at most \code{n_grid} cells); with
+Gaussian biomarkers the random effects integrate out in closed form, so
+the E-step needs no simulation and the EM (accelerated by SQUAREM)
+converges to the maximum-likelihood fit: no Monte Carlo error, the same
+result on every run, and standard errors of the fixed effects from the
+observed information (Louis' method). The random-effects covariance is
+estimated jointly across biomarkers, and with competing risks the
+event-type model \eqn{P(D \mid T)} is refit in the same EM. Fit without
+censoring it is the \code{nlme::lme()} maximum-likelihood fit.
+
+\strong{\code{method = "sem"}} fills in \eqn{T > C} by stochastic EM, then by
+multiple imputation, as \code{\link{fitIntervalBJM}} does for interval
+censoring: it draws each censored subject's \eqn{T} from
 \eqn{f(T \mid T > C, Y, X) \propto f(Y \mid T, X) f(T \mid X)}
-(\code{imputeEventTime()}); with competing risks, draw the event type
-\eqn{D} jointly, from \eqn{f(Y \mid T, D) P(D \mid T) f(T)};
-\item refit \code{longitudinalSub()} on all subjects and repeat for
-\code{n_burnin} iterations;
-\item keep iterating, saving every \code{n_thin}-th fit until
-\code{n_imputations} are saved, and pool them for prediction (see
-\code{\link{poolLongitudinalSub}}).
-}
-The marginal survival model is the usual one (or the one passed in
-\code{survival_fit_all}) and is fit once. With competing risks the
-event-type model \eqn{P(D \mid T)} is by default refit on every draw, on
-the subjects with an event and the censored subjects with their drawn
-\eqn{(T, D)}, and averaged over the imputations. The draws of \eqn{T}
-beyond the last follow-up rely on the survival model's tail: the
-extrapolated one by default, or one borrowed from an external cohort with
-longer follow-up (\code{\link{survivalSubExternal}}).
+(\code{imputeEventTime()}; with competing risks \eqn{(T, D)} jointly),
+refits \code{longitudinalSub()} on everyone, repeats for \code{n_burnin}
+iterations, then saves every \code{n_thin}-th fit until
+\code{n_imputations} are saved and pools them
+(\code{\link{poolLongitudinalSub}}). It is needed for ordinal biomarkers
+(\code{method = "em"} falls back to it), and gives Rubin's-rules standard
+errors.
 
-Using the censored subjects makes the event-time effect matter where it
-was never observed, so a term linear in \eqn{T} can drift over the long
-event times now in the fit. A bounded effect, e.g.
-\code{I(exp(-years / 5))} in place of \code{years} in every term of
-\code{long_sub_fixed}, levels off for long \eqn{T}; choose its scale by
-comparing \code{\link{observedLongLogLik}} across candidate fits. On
-\code{pbc3} (landmarks 1-3 years, 3-year window), the usual fit
+\strong{Beyond the follow-up.} Nothing in the data says how
+\eqn{f(Y \mid T)} or \eqn{P(D \mid T)} change with \eqn{T} beyond the last
+follow-up time \eqn{\tau}: an event time there enters both sub-models at
+\eqn{\tau} (\code{event_time_cap}), in the fit and in every prediction
+made with it. Only the probability \eqn{S(\tau)} of the survival tail then
+enters a censored subject's likelihood, and a prediction whose window ends
+by \eqn{\tau} does not depend on how the survival sub-model extrapolates:
+the denominator's integral beyond \eqn{\tau} is \eqn{f(Y \mid \tau)
+S(\tau)}. Without the cap (\code{event_time_cap = Inf}) the event-time
+effect of \code{long_sub_fixed} is extrapolated there instead, and a
+term linear in \eqn{T} can drift.
+
+\strong{How well it works.} In simulations from a joint model in which the
+biomarker drives the hazard (so that the backward model's
+\eqn{f(Y \mid T)} is only an approximation), with 60\\% of 500 subjects
+censored by 2-6 years, the usual fit on the events with \code{years}
+entering linearly overestimated the 2-year risk by 20, 27 and 40\\% at
+landmarks 1, 2 and 3 years, and its correlation with the true risk fell
+to 0.68. With \code{method = "em"} the mean predicted risk was within
+0.3\\% (natural spline in \eqn{T}) to 1.4\\% (linear) of that of the same
+model fit with every subject's true event time revealed, i.e. the bias
+from censoring was gone; what remained (up to 6-9\\% at landmark 3, and
+calibration slopes above 1 for less flexible forms) was the same with the
+true event times, from the form of \eqn{f(Y \mid T)}. A flexible
+event-time effect such as \code{splines::ns(years, knots = ...)}, safe
+once the censored subjects are in the fit, did best; compare forms with
+\code{fit$loglik} (higher is better, penalized by \code{fit$n_parameters}).
+The fit took about 2 seconds, against about 35 for \code{method = "sem"}.
+On \code{pbc3} (landmarks 1-3 years, 3-year window), the usual fit
 overestimates the cumulative incidence of death by 8-32\\% in 5-fold
-cross-validation and this fit with \code{exp(-years / 5)} by -1 to 7\\%,
-with the same AUC.
+cross-validation and \code{method = "sem"} with \code{exp(-years / 5)} by
+-1 to 7\\%, with the same AUC.
 
-\strong{Beyond the last follow-up} this fit is no better than its survival
-sub-model's tail. With the default (linearly extrapolated) baseline hazard
-it can \emph{underestimate} long-term risk substantially: in simulations
-with 3-5 years of follow-up, risks at 8-12 years were too low by 0.14-0.60
-(the usual fit's overestimation partly hides the same tail problem).
-Predicting there calls for a tail borrowed from an external cohort with
-longer follow-up (\code{\link{survivalSubExternal}}), with which the same
-simulations were unbiased to within 0.02.
+Predictions \strong{beyond} \eqn{\tau} still rest on the survival
+sub-model's tail, which \code{survivalSub()} can only extrapolate; in
+earlier simulations (stochastic EM, no cap) risks at 8-12 years with 3-5
+years of follow-up were too low by 0.14-0.60, and unbiased to within 0.02
+with a tail borrowed from an external cohort with longer follow-up
+(\code{\link{survivalSubExternal}}), which can be passed in
+\code{survival_fit_all}.
 }
 \examples{
 \donttest{
@@ -163,9 +216,16 @@ pbc3_surv <- pbc3[!duplicated(pbc3$id), ]
 fit <- fitImputedBJM(pbc3_surv, pbc3, Surv(years, status3) ~ age + sex,
                      long_sub_fixed = serBilir ~ year + age + sex +
                        I(exp(-years / 5)) + I(year * exp(-years / 5)),
-                     long_sub_random = ~ year | id, time_variable = "year",
-                     n_burnin = 2, n_imputations = 2, n_thin = 1, seed = 1)
+                     long_sub_random = ~ year | id, time_variable = "year")
 fit
+
+# a natural spline in the event time instead; compare on the log-likelihood
+fit_ns <- fitImputedBJM(pbc3_surv, pbc3, Surv(years, status3) ~ age + sex,
+                        long_sub_fixed = serBilir ~ year + age + sex +
+                          splines::ns(years, knots = c(2, 5)) +
+                          year:splines::ns(years, knots = c(2, 5)),
+                        long_sub_random = ~ year | id, time_variable = "year")
+c(exp = fit$loglik - fit$n_parameters, ns = fit_ns$loglik - fit_ns$n_parameters)  # -AIC / 2
 
 # compare with the usual fit on the subjects with an event
 usual <- longitudinalSub(pbc3[pbc3$status3 == 1, ],

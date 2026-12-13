@@ -2,7 +2,45 @@
 
 ## New features
 
-* `fitImputedBJM()` now defaults to `n_imputations = 3, n_thin = 1` (was
+* `fitImputedBJM()` gains `method = "em"`, now the default: the exact
+  maximum-likelihood fit of the longitudinal sub-model to every subject,
+  the censored included, in place of stochastic EM. A censored subject's
+  likelihood integrates `f(Y | T)` over the survival sub-model's own
+  distribution of `T > C` (its Breslow jumps, merged into `n_grid` cells);
+  with Gaussian biomarkers the random effects integrate out in closed form,
+  so the E-step needs no simulation. The EM is accelerated by SQUAREM, gives
+  the same fit on every run, refits the competing-risks event-type model in
+  the same likelihood, estimates the random-effects covariance jointly across
+  biomarkers, and reports the observed-data log-likelihood (`$loglik`, to
+  compare forms of the event-time effect), the number of parameters and
+  standard errors of the fixed effects from the observed information
+  (Louis' method). Without censoring it reproduces `nlme::lme()`'s ML fit. It
+  is 5-15 times faster than `method = "sem"` (2 s against 35 s with 500
+  subjects and one biomarker, 7 s against 29 s on `pbc3` with three
+  biomarkers and competing risks). Ordinal biomarkers fall back to `"sem"`.
+
+* `fitImputedBJM()` gains `event_time_cap`, by default the survival
+  sub-model's last follow-up time `tau`: an event time beyond it enters the
+  longitudinal and event-type sub-models at `tau`, in the fit and in every
+  prediction made with it (`predictRisk()`, `predictLongitudinal()`,
+  `simulateTrajectory()`, ...), since nothing in the data says how they
+  change with `T` there. Only the probability `S(tau)` of the survival tail
+  then enters the fit, and a prediction whose window ends by `tau` no longer
+  depends on how the survival sub-model is extrapolated. `Inf` restores the
+  extrapolated event-time effect.
+
+* In simulations from a joint model in which the biomarker drives the hazard
+  (60% of 500 subjects censored by 2-6 years), the usual fit on the events
+  with a linear event-time effect overestimated the 2-year risk by 20%, 27%
+  and 40% at landmarks 1, 2 and 3 years (correlation with the true risk down
+  to 0.68). With `method = "em"` the mean predicted risk was within 0.3-1.4%
+  of that of the same model fit with every subject's true event time
+  revealed: the bias from censoring was gone. The remaining error was the
+  same with the true event times, i.e. from the form of `f(Y | T)`; a natural
+  spline in the event time, safe now that the censored subjects are in the
+  fit, did best.
+
+* `fitImputedBJM(method = "sem")` now defaults to `n_imputations = 3, n_thin = 1` (was
   5 and 2): 8 stochastic-EM iterations instead of 14, about 1.5 times
   faster. In temporal hold-outs on `pbc2` and `prothro` (burn-in 1-10,
   imputations 1-5, three seeds each) predictions did not change beyond

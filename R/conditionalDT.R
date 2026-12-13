@@ -39,6 +39,9 @@ conditionalDT = function(data_predict_all, long_fit_all, survival_fit_all, l_i){
   ### the terms of the glm fit keep the data-dependent bases (e.g. ns()) it
   ### was fit with
   glm_fit = survival_fit_all$glm_fit
+  ### an event-type model fit with an event-time cap (fitImputedBJM()) is
+  ### evaluated at min(t, cap); see cap_event_time()
+  l_i <- cap_event_time(l_i, glm_fit$event_time_cap)
   rhs_cr = stats::delete.response(stats::terms(glm_fit))
   n_patients <- nrow(data.surv)
   design_at <- function(d) {

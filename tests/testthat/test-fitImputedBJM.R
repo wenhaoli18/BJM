@@ -21,8 +21,8 @@ test_that("fitImputedBJM imputes censored event times beyond censoring and uses 
   # 80 subjects is too few for the Sigma_fit EM to meet its tolerance
   fit <- suppressWarnings(fitImputedBJM(d$surv, d$long, Surv(Tobs, status) ~ x,
                                         y ~ year + I(exp(-Tobs / 3)) + x, ~ year | id, "year",
-                                        n_burnin = 2, n_imputations = 2, n_thin = 1, n_grid = 15,
-                                        seed = 1))
+                                        method = "sem", n_burnin = 2, n_imputations = 2, n_thin = 1,
+                                        n_grid = 15, seed = 1))
   expect_s3_class(fit, "fitImputedBJM")
   cens <- d$surv[d$surv$status == 0, ]
   expect_equal(rownames(fit$imputed_T), as.character(cens$id))
@@ -55,7 +55,7 @@ test_that("fitImputedBJM draws the event type of censored subjects under competi
     ds, pbc3, Surv(years, status3) ~ age + sex,
     serBilir ~ year + age + I(exp(-years / 5)) + status4 + status4:I(exp(-years / 5)),
     ~ year | id, "year", form_conditional_cr = status4 ~ years + age + sex,
-    n_burnin = 1, n_imputations = 2, n_thin = 1, n_grid = 10, seed = 2))
+    method = "sem", n_burnin = 1, n_imputations = 2, n_thin = 1, n_grid = 10, seed = 2))
   cens <- ds[ds$status3 == 0, ]
   expect_true(all(fit$imputed_T > cens$years))
   expect_true(all(fit$imputed_D %in% c(0, 1)))
@@ -101,7 +101,8 @@ test_that("fitImputedBJM refits the event-type model on the draws and accepts a 
   fit <- suppressWarnings(fitImputedBJM(
     ds, pbc3, Surv(years, status3) ~ age + sex,
     serBilir ~ year + age + I(exp(-years / 5)) + status4, ~ year | id, "year",
-    survival_fit_all = sf, n_burnin = 1, n_imputations = 2, n_thin = 1, n_grid = 10, seed = 3))
+    survival_fit_all = sf, method = "sem", n_burnin = 1, n_imputations = 2, n_thin = 1, n_grid = 10,
+    seed = 3))
   expect_true(fit$settings$refit_event_type)
   expect_length(fit$survival_fit_all_list, 2)
   # the event-type model now uses the censored subjects' drawn (T, D) too
@@ -119,11 +120,13 @@ test_that("fitImputedBJM handles an ordinal biomarker", {
   data(pbc3, envir = environment())
   ds <- pbc3[!duplicated(pbc3$id), ]
   pbc3$hep <- factor(pbc3$hepatomegaly, ordered = TRUE)
-  fit <- suppressWarnings(fitImputedBJM(
+  # the default method = "em" needs continuous biomarkers: falls back to "sem"
+  expect_message(fit <- suppressWarnings(fitImputedBJM(
     ds, pbc3, Surv(years, status3) ~ age,
     list(serBilir ~ year + I(exp(-years / 5)), hep ~ year + I(exp(-years / 5))),
     list(~ year | id, ~ 1 | id), "year", biomarker_type = c("continuous", "ordinal"),
-    n_burnin = 1, n_imputations = 2, n_thin = 1, n_grid = 10, seed = 1))
+    n_burnin = 1, n_imputations = 2, n_thin = 1, n_grid = 10, seed = 1)), "method = \"sem\"")
+  expect_equal(fit$settings$method, "sem")
   expect_equal(fit$long_fit_all$biomarker_type, c("continuous", "ordinal"))
   expect_s3_class(fit$long_fit_all$lfit[[2]], "clmm")
   expect_equal(nrow(fit$trace), 3)
@@ -151,4 +154,91 @@ test_that("predictions beyond the survival model's follow-up warn once", {
   expect_no_warning(call_predict(2))
   expect_warning(call_predict(12), "beyond the survival sub-model's last follow-up")
   expect_no_warning(call_predict(12))
+})
+
+test_that("fitImputedBJM(method = 'em') is the ML fit when every censored subject is censored at the cap", {
+  skip_on_cran()
+  # administrative censoring at 6 = the cap: a censored subject's event time
+  # enters the sub-model at 6 with certainty, so the EM must give the ML fit
+  # of the data with those event times set to 6
+  d <- sim_right_censored(n = 120, seed = 7)
+  cens_ids <- d$surv$id[d$surv$status == 0]
+  d$surv$Tobs[d$surv$status == 0] <- 6
+  d$long <- d$long[d$long$year < d$surv$Tobs[match(d$long$id, d$surv$id)], ]
+  d$long$Tobs <- d$surv$Tobs[match(d$long$id, d$surv$id)]
+  f <- y ~ year + Tobs + x
+  # the data have a random intercept only
+  fit <- suppressWarnings(fitImputedBJM(d$surv, d$long, Surv(Tobs, status) ~ x, f, ~ 1 | id, "year"))
+  expect_equal(fit$settings$method, "em")
+  expect_true(fit$settings$converged)
+  expect_equal(fit$settings$event_time_cap, 6)
+  ref <- suppressWarnings(longitudinalSub(list(d$long), list(f), list(~ 1 | id)))
+  expect_equal(fit$long_fit_all$lfit[[1]]$coefficients$fixed, ref$lfit[[1]]$coefficients$fixed,
+               tolerance = 1e-4)
+  expect_equal(unname(fit$long_fit_all$lfit[[1]]$sigma), ref$lfit[[1]]$sigma, tolerance = 1e-4)
+  expect_equal(unname(fit$long_fit_all$Sigma_fit), unname(ref$Sigma_fit), tolerance = 1e-3)
+  # standard errors from the observed information equal lme()'s ML ones here
+  expect_equal(sqrt(diag(fit$long_fit_all$lfit[[1]]$varFix)), sqrt(diag(ref$lfit[[1]]$varFix)),
+               tolerance = 1e-3)
+  expect_equal(fit$loglik, as.numeric(logLik(ref$lfit[[1]])), tolerance = 1e-6)
+})
+
+test_that("fitImputedBJM(method = 'em') increases the observed-data likelihood and holds T at the cap", {
+  skip_on_cran()
+  d <- sim_right_censored(n = 100, seed = 11)
+  fit <- suppressWarnings(fitImputedBJM(d$surv, d$long, Surv(Tobs, status) ~ x,
+                                        y ~ year + I(exp(-Tobs / 3)) + x, ~ 1 | id, "year"))
+  expect_true(fit$settings$converged)
+  expect_true(all(diff(fit$trace) > -1e-6))
+  tau <- max(d$surv$Tobs)
+  expect_equal(fit$settings$event_time_cap, tau)
+  expect_equal(fit$long_fit_all$lfit[[1]]$event_time_cap, tau)
+  # each censored subject's posterior over its event time sums to one, on (C, tau]
+  post <- fit$posterior
+  expect_equal(as.vector(tapply(post$weight, post$id, sum)), rep(1, sum(d$surv$status == 0)), tolerance = 1e-8)
+  C <- d$surv$Tobs[match(post$id, d$surv$id)]
+  expect_true(all(post$t > C - 1e-12 & post$t <= tau))
+  # beyond the cap the longitudinal mean no longer changes with the event time
+  h <- d$long[d$long$id == d$surv$id[1], ]
+  mu <- BJM:::fixed_mean_grid(h, fit$long_fit_all$lfit[[1]], NULL, c(tau, tau + 1, tau + 10), "Tobs", NULL, NULL)
+  expect_equal(mu[, 1], mu[, 2])
+  expect_equal(mu[, 1], mu[, 3])
+  # and agrees with the stochastic EM up to its Monte Carlo error
+  sem <- suppressWarnings(fitImputedBJM(d$surv, d$long, Surv(Tobs, status) ~ x,
+                                        y ~ year + I(exp(-Tobs / 3)) + x, ~ 1 | id, "year",
+                                        method = "sem", n_burnin = 5, n_imputations = 10, n_grid = 30, seed = 1))
+  se <- sqrt(diag(fit$long_fit_all$lfit[[1]]$varFix))
+  expect_true(all(abs(fit$long_fit_all$lfit[[1]]$coefficients$fixed -
+                        sem$long_fit_all$lfit[[1]]$coefficients$fixed) < se))
+  printed <- capture.output(print(fit))
+  expect_true(any(grepl("exact EM", printed)))
+  expect_true(any(grepl("converged", printed)))
+})
+
+test_that("fitImputedBJM(method = 'em') fits competing risks and several biomarkers", {
+  skip_on_cran()
+  data(pbc3, envir = environment())
+  ds <- pbc3[!duplicated(pbc3$id), ]
+  fx <- list(serBilir ~ year + age + I(exp(-years / 5)) + status4 + status4:I(exp(-years / 5)),
+             albumin ~ year + age + I(exp(-years / 5)) + status4)
+  fit <- suppressWarnings(fitImputedBJM(ds, pbc3, Surv(years, status3) ~ age + sex, fx,
+                                        list(~ year | id, ~ year | id), "year",
+                                        form_conditional_cr = status4 ~ years + age + sex))
+  expect_true(fit$settings$converged)
+  expect_true(all(diff(fit$trace) > -1e-6))
+  expect_equal(dim(fit$long_fit_all$Sigma_fit), c(4, 4))
+  expect_equal(fit$survival_fit_all$glm_fit$event_time_cap, max(ds$years))
+  # the event-type model is fit to the events and the censored subjects' posterior (T, D)
+  expect_false(isTRUE(all.equal(coef(fit$survival_fit_all$glm_fit),
+                                coef(survivalSub(ds, Surv(years, status3) ~ age + sex,
+                                                 status4 ~ years + age + sex)$glm_fit))))
+  post <- fit$posterior
+  expect_true(all(post$d %in% c(0, 1)))
+  history <- pbc3[pbc3$id %in% c(2, 7) & pbc3$year <= 3, ]
+  history$years <- NA
+  history$status4 <- NA
+  r <- predictRisk(history, fit$long_fit_all, fit$survival_fit_all, 3, 3, "year", NULL, NULL, 10, 10)
+  expect_true(all(r$risk_prob_1 > 0 & r$risk_prob_1 < 1))
+  expect_true(all(r$risk_prob_2 > 0 & r$risk_prob_2 < 1))
+  expect_true(is.finite(observedLongLogLik(fit, ds, pbc3, "year", n_grid = 10)))
 })
