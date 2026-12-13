@@ -1,6 +1,6 @@
 #' Exact EM for the longitudinal sub-model with censored subjects
 #'
-#' @description Internal engine of \code{fitImputedBJM(method = "em")}.
+#' @description Internal engine of \code{fitBJM(method = "em")}.
 #' Maximizes the observed-data log-likelihood of the longitudinal sub-model
 #' (and, with competing risks, of the event-type model), in which a subject
 #' with an event contributes \eqn{\log f(Y \mid T, D) + \log P(D \mid T)}
@@ -11,7 +11,7 @@
 #' support -- the Breslow jump times in \eqn{(C, \tau]}, merged into at most
 #' \code{n_grid} cells of about equal mass -- plus one cell for
 #' \eqn{T > \tau}, in which the event time enters the sub-models at
-#' \eqn{\tau} (see \code{event_time_cap} in \code{\link{fitImputedBJM}}).
+#' \eqn{\tau} (see \code{event_time_cap} in \code{\link{fitBJM}}).
 #'
 #' With the biomarkers Gaussian given \eqn{T}, the random effects integrate
 #' out in closed form and the E-step is exact: each state's posterior
@@ -333,6 +333,13 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
                                                            data = sd, weights = w,
                                                            family = stats::binomial, start = gamma)))
       new_glm$coefficients[] <- gamma[seq_along(new_glm$coefficients)]
+      ## the glm's own summary treats the weighted states as data: keep the
+      ## observed-information covariance and the event counts for print()
+      vg <- censored_em_louis_glm(Xg, st$d, w, gamma, st$subj)
+      if (!is.null(vg)) dimnames(vg) <- list(names(new_glm$coefficients), names(new_glm$coefficients))
+      events <- status == 1
+      new_glm$refit_info <- list(method = "em", vcov = vg,
+                                 event_counts = c(sum(d_obs[events] == 0), sum(d_obs[events] == 1)))
       survival_fit_all$glm_fit <- new_glm
     }
     survival_fit_all$glm_fit$event_time_cap <- tau
@@ -433,4 +440,26 @@ censored_em_louis <- function(blk, E, st_subj, S, q, M, has_y) {
     cols <- off[m] + seq_len(p_beta[m])
     V[cols, cols, drop = FALSE]
   })
+}
+
+#' Observed information of the event-type model after the EM
+#'
+#' @description Louis' (1982) identity for the event-type coefficients with
+#' the longitudinal sub-model held at its estimates: the posterior
+#' expectation of the logistic complete-data information minus the posterior
+#' variance of the complete-data score over each subject's states.
+#' @param X Design of the event-type model over the states.
+#' @param d Each state's event type (0/1).
+#' @param w Each state's posterior weight.
+#' @param gamma The coefficients.
+#' @param subj Each state's subject.
+#' @return The covariance matrix (\code{NULL} if the information is
+#'   singular).
+#' @keywords internal
+censored_em_louis_glm <- function(X, d, w, gamma, subj) {
+  p <- stats::plogis(drop(X %*% gamma))
+  G <- X * (d - p)
+  Gw <- G * w
+  info <- crossprod(X * (w * p * (1 - p)), X) - crossprod(G, Gw) + crossprod(rowsum(Gw, subj))
+  tryCatch(solve(info), error = function(e) NULL)
 }

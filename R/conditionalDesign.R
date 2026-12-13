@@ -254,7 +254,7 @@ fixed_mean_grid <- function(data_i, lfit_i, xlev_i, l_i, survival_variable,
   out <- matrix(NA_real_, n, K)
   if (n == 0 || K == 0) return(out)
   ### a fit that holds the event-time effect constant beyond a cap (see
-  ### fitImputedBJM()'s event_time_cap) is evaluated at min(t, cap)
+  ### fitBJM()'s event_time_cap) is evaluated at min(t, cap)
   l_i <- cap_event_time(l_i, lfit_i$event_time_cap)
   trans <- lapply(seq_along(survival_variable_all), function(surv_i)
     vapply(l_i, function(l) apply_survival_trans(survival_trans_function[[surv_i]], l, surv_i),
@@ -277,7 +277,7 @@ fixed_mean_grid <- function(data_i, lfit_i, xlev_i, l_i, survival_variable,
 
 #' Hold the event time at a cap
 #'
-#' @description A sub-model fit by \code{fitImputedBJM()} with an
+#' @description A sub-model fit by \code{fitBJM()} with an
 #' \code{event_time_cap} \eqn{\tau} describes \eqn{T > \tau} by its value at
 #' \eqn{\tau}: the biomarkers and the event type carry no information on
 #' how far beyond the follow-up an event lies. Event times are therefore

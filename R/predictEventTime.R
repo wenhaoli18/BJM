@@ -8,7 +8,7 @@
 #' is \code{predictRisk()}'s risk (summed over the event types under
 #' competing risks), but computing the whole curve at once is much faster
 #' than calling \code{predictRisk()} once per horizon. The quantiles give
-#' prediction intervals for \eqn{T} itself, e.g. the 10\% quantile is a
+#' prediction intervals for \eqn{T} itself, e.g. the 10% quantile is a
 #' time the patient outlives with probability 0.9.
 #'
 #' Beyond the last follow-up of the survival sub-model the distribution

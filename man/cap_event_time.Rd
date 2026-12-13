@@ -15,7 +15,7 @@ cap_event_time(l_i, cap)
 \code{l_i}, capped.
 }
 \description{
-A sub-model fit by \code{fitImputedBJM()} with an
+A sub-model fit by \code{fitBJM()} with an
 \code{event_time_cap} \eqn{\tau} describes \eqn{T > \tau} by its value at
 \eqn{\tau}: the biomarkers and the event type carry no information on
 how far beyond the follow-up an event lies. Event times are therefore

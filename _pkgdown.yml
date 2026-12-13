@@ -10,14 +10,20 @@ authors:
     html: 'Liang Li &lt;<a href="mailto:LLi15@mdanderson.org">LLi15@mdanderson.org</a>&gt;'
 
 reference:
-- title: Fit sub-models
-  desc: Fit the survival and longitudinal sub-models that dynamic prediction is built on.
+- title: Fit the model and predict
+  desc: Fit the backward joint model, with every subject (the censored included) in the longitudinal sub-model, and make dynamic predictions with the fit.
+  contents:
+  - fitBJM
+  - predict.fitBJM
+
+- title: Sub-models
+  desc: Fit the survival and longitudinal sub-models one at a time.
   contents:
   - survivalSub
   - longitudinalSub
 
-- title: Dynamic prediction
-  desc: Predict event risk and future biomarker values from the fitted sub-models.
+- title: Dynamic prediction from sub-models
+  desc: Predict event risk and future biomarker values from fitted sub-models; predict() calls these for a fitBJM() fit.
   contents:
   - predictRisk
   - predictLongitudinal
@@ -27,15 +33,14 @@ reference:
   - backwardTimeBasis
 
 - title: Censored subjects and long-term prediction (experimental)
-  desc: Impute the censored subjects' event times so that the longitudinal sub-model is not fit on the events only, compare longitudinal fits, borrow the survival tail from an external cohort, and predict the whole distribution of the event time.
+  desc: Compare longitudinal fits on the observed-data likelihood, borrow the survival tail from an external cohort, and predict the whole distribution of the event time.
   contents:
-  - fitImputedBJM
   - observedLongLogLik
   - survivalSubExternal
   - predictEventTime
 
 - title: Interval-censored events
-  desc: Fit the backward joint model when the event time is only known to lie between two visits.
+  desc: Fit the backward joint model when the event time is only known to lie between two visits (fitBJM() calls it for an interval-censored outcome).
   contents:
   - fitIntervalBJM
 
@@ -77,7 +82,7 @@ reference:
 
 articles:
 - title: Basics
-  desc: Fit the two sub-models, predict with or without competing risks, plot, and write the longitudinal formulas.
+  desc: Fit the model, predict with or without competing risks, plot, and write the longitudinal formulas.
   contents:
   - BJM-intro
   - articles/competing-risks

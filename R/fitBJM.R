@@ -1,25 +1,35 @@
-#' Fit the backward joint model with censored subjects in the longitudinal sub-model
+#' Fit the backward joint model
 #'
-#' @description \strong{Experimental.} The usual right-censored fit estimates
-#' the longitudinal sub-model \eqn{f(Y \mid T)} on the subjects with an
-#' observed event only. That is valid when censoring is independent of
-#' \eqn{(T, Y)}, but \eqn{f(Y \mid T)} is then learned only over the event
-#' times seen among the events, which are the early ones when many subjects
-#' are censored. Prediction needs \eqn{f(Y \mid T)} for every \eqn{T} after
-#' the prediction time, so for a patient doing well it extrapolates the
-#' event-time effect beyond the data. With a large censored fraction this
-#' shifts the predictive distribution of \eqn{T} towards early events: risks
-#' are overestimated, increasingly so at later landmarks, and in short
-#' follow-up the ranking of patients can be lost too.
+#' @description Fits both sub-models of the backward joint model
+#' \eqn{f(T)\, f(Y \mid T)} and returns everything that dynamic prediction
+#' needs (\code{\link[=predict.fitBJM]{predict()}}): the survival sub-model
+#' \eqn{f(T \mid X)} (as \code{\link{survivalSub}}; with competing risks
+#' also the event-type model \eqn{P(D \mid T)}) and the longitudinal
+#' sub-model \eqn{f(Y \mid T)}, a mixed model per biomarker (as
+#' \code{\link{longitudinalSub}}), fit to \strong{every} subject, the
+#' censored included.
 #'
-#' \code{fitImputedBJM()} also uses the censored subjects, who carry the
-#' information on long event times: a censored subject's history says that
-#' \eqn{T > C} and how the biomarkers behaved until \eqn{C}. It maximizes the
-#' observed-data likelihood of the longitudinal sub-model, in which a
-#' censored subject contributes
+#' \strong{Why the censored subjects.} Fitting \eqn{f(Y \mid T)} needs the
+#' event time, so the usual fit (\code{longitudinalSub()} on the subjects
+#' with an observed event) leaves the censored subjects out. That is valid
+#' when censoring is independent of \eqn{(T, Y)}, but \eqn{f(Y \mid T)} is
+#' then learned only over the event times seen among the events, which are
+#' the early ones when many subjects are censored. Prediction needs
+#' \eqn{f(Y \mid T)} for every \eqn{T} after the prediction time, so for a
+#' patient doing well it extrapolates the event-time effect beyond the
+#' data. With a large censored fraction this shifts the predictive
+#' distribution of \eqn{T} towards early events: risks are overestimated,
+#' increasingly so at later landmarks, and in short follow-up the ranking of
+#' patients can be lost too.
+#'
+#' A censored subject's history says that \eqn{T > C} and how the biomarkers
+#' behaved until \eqn{C}: the information on long event times.
+#' \code{fitBJM()} maximizes the observed-data likelihood of the
+#' longitudinal sub-model, in which a censored subject contributes
 #' \eqn{\int_C^\infty f(Y \mid t, X)\, dF(t \mid X) / S(C \mid X)} (with
 #' competing risks, summed over the event type with \eqn{P(D \mid T)}), with
-#' the survival sub-model fit once.
+#' the survival sub-model fit once. Without censored subjects this is the
+#' usual maximum-likelihood fit of the longitudinal sub-model.
 #'
 #' \strong{\code{method = "em"}} (the default) maximizes it exactly. The
 #' integral runs over the survival sub-model's own support (its Breslow jump
@@ -45,6 +55,19 @@
 #' (\code{method = "em"} falls back to it), and gives Rubin's-rules standard
 #' errors.
 #'
+#' \strong{Interval-censored event times.} With
+#' \code{form_marginal_surv = Surv(L, R, type = "interval2") ~ ...} the
+#' event time is only known to lie between two visits, and \code{fitBJM()}
+#' calls \code{\link{fitIntervalBJM}}, which imputes it by stochastic EM;
+#' by default only the subjects whose event was detected enter the
+#' longitudinal fit (see \code{include_right_censored}). It then needs
+#' \code{event_time}, the name of the event-time column of
+#' \code{long_sub_fixed}; \code{method = "em"}, \code{event_time_cap},
+#' \code{biomarker_type}, \code{survival_fit_all}, \code{refit_event_type},
+#' \code{max_iter} and \code{tol} do not apply, and \code{n_burnin},
+#' \code{n_imputations} and \code{n_thin} take \code{fitIntervalBJM()}'s
+#' defaults unless given.
+#'
 #' \strong{Beyond the follow-up.} Nothing in the data says how
 #' \eqn{f(Y \mid T)} or \eqn{P(D \mid T)} change with \eqn{T} beyond the last
 #' follow-up time \eqn{\tau}: an event time there enters both sub-models at
@@ -59,24 +82,31 @@
 #'
 #' \strong{How well it works.} In simulations from a joint model in which the
 #' biomarker drives the hazard (so that the backward model's
-#' \eqn{f(Y \mid T)} is only an approximation), with 60\% of 500 subjects
+#' \eqn{f(Y \mid T)} is only an approximation), with 60% of 500 subjects
 #' censored by 2-6 years, the usual fit on the events with \code{years}
-#' entering linearly overestimated the 2-year risk by 20, 27 and 40\% at
+#' entering linearly overestimated the 2-year risk by 20, 27 and 40% at
 #' landmarks 1, 2 and 3 years, and its correlation with the true risk fell
 #' to 0.68. With \code{method = "em"} the mean predicted risk was within
-#' 0.3\% (natural spline in \eqn{T}) to 1.4\% (linear) of that of the same
+#' 0.3% (natural spline in \eqn{T}) to 1.4% (linear) of that of the same
 #' model fit with every subject's true event time revealed, i.e. the bias
-#' from censoring was gone; what remained (up to 6-9\% at landmark 3, and
+#' from censoring was gone; what remained (up to 6-9% at landmark 3, and
 #' calibration slopes above 1 for less flexible forms) was the same with the
 #' true event times, from the form of \eqn{f(Y \mid T)}. A flexible
 #' event-time effect such as \code{splines::ns(years, knots = ...)}, safe
 #' once the censored subjects are in the fit, did best; compare forms with
 #' \code{fit$loglik} (higher is better, penalized by \code{fit$n_parameters}).
 #' The fit took about 2 seconds, against about 35 for \code{method = "sem"}.
-#' On \code{pbc3} (landmarks 1-3 years, 3-year window), the usual fit
-#' overestimates the cumulative incidence of death by 8-32\% in 5-fold
-#' cross-validation and \code{method = "sem"} with \code{exp(-years / 5)} by
-#' -1 to 7\%, with the same AUC.
+#'
+#' In 5-fold cross-validation on \code{pbc3} (three biomarkers, death with
+#' transplantation competing, landmarks 1-3 years, 3-year window, 10 random
+#' splits), predicted over observed cumulative incidence of death was 1.04,
+#' 1.11 and 1.18 for the usual fit, and 0.95, 1.00 and 0.99 for
+#' \code{fitBJM()} with \code{I(exp(-years / 5))} (0.93-1.00 with a natural
+#' spline), with the same or slightly higher AUC. With \code{years} entering
+#' linearly, \code{fitBJM()} underestimated instead (0.79-0.87), and its
+#' log-likelihood was 22 below that of \code{exp(-years / 5)} at the same
+#' number of parameters: biomarkers seldom keep changing at the same rate
+#' however far away the event is. Compare forms on \code{fit$loglik}.
 #'
 #' Predictions \strong{beyond} \eqn{\tau} still rest on the survival
 #' sub-model's tail, which \code{survivalSub()} can only extrapolate; in
@@ -91,13 +121,15 @@
 #' @param data_fit_all As in \code{\link{longitudinalSub}}: one data frame
 #'   per biomarker (or one shared data frame), long format, for
 #'   \strong{every} subject, with the event (or censoring) time in the
-#'   column used in \code{long_sub_fixed}. The censored subjects' event-time
-#'   column, event-type column and the columns named in
-#'   \code{survival_variable_all} are (re)filled from the draws.
+#'   column used in \code{long_sub_fixed}. For a censored subject, the
+#'   event-time column, the event-type column and the columns named in
+#'   \code{survival_variable_all} are set by the fit.
 #' @param form_marginal_surv,form_conditional_cr As in
 #'   \code{\link{survivalSub}}: \code{Surv(time, status) ~ covariates} and
 #'   the optional event-type model. The event-time variable of
 #'   \code{form_marginal_surv} must be the one used in \code{long_sub_fixed}.
+#'   \code{Surv(L, R, type = "interval2") ~ covariates} for interval-censored
+#'   event times (see Description).
 #' @param long_sub_fixed,long_sub_random,biomarker_type As in
 #'   \code{\link{longitudinalSub}} (\code{biomarker_type} for ordinal
 #'   biomarkers).
@@ -134,49 +166,67 @@
 #'   \code{form_marginal_surv} is still used to read each subject's time and
 #'   status in \code{data_survival}.
 #' @param refit_event_type With competing risks, refit the event-type model
-#'   on every draw (see Description); \code{FALSE} keeps the one fit on the
-#'   subjects with an event.
-#' @param seed Optional integer seed (the global RNG state is restored).
+#'   to every subject, the censored included (see Description); \code{FALSE}
+#'   keeps the one fit on the subjects with an event.
+#' @param seed Optional integer seed for \code{method = "sem"} (the global
+#'   RNG state is restored).
+#' @param event_time Interval-censored event times only: the name of the
+#'   event-time column used in \code{long_sub_fixed}, as in
+#'   \code{\link{fitIntervalBJM}}. With right censoring it is the time of
+#'   \code{form_marginal_surv}, and need not be given.
+#' @param include_right_censored Interval-censored event times only; see
+#'   \code{\link{fitIntervalBJM}}.
 #'
-#' @return An object of class \code{"fitImputedBJM"}. With \code{method = "em"}
-#'   a list with \code{survival_fit_all} (with competing risks, the event-type
-#'   model refit in the EM), \code{long_fit_all} (the maximum-likelihood fit,
-#'   whose \code{varFix} are the observed-information covariances of the fixed
-#'   effects), \code{long_fit_all_list} and \code{survival_fit_all_list} (the
-#'   same, as one-element lists), \code{loglik} (the observed-data
-#'   log-likelihood: the longitudinal sub-model and, with competing risks, the
-#'   event-type model), \code{n_parameters}, \code{trace} (the log-likelihood
-#'   by iteration), \code{posterior} (each censored subject's posterior over
-#'   its event-time cells and event types) and \code{settings}. With
-#'   \code{method = "sem"}, a list with
+#' @return An object of class \code{"fitBJM"} (for interval-censored event
+#'   times, of class \code{c("fitIntervalBJM", "fitBJM")}; see
+#'   \code{\link{fitIntervalBJM}}). \code{predict()} uses it for dynamic
+#'   prediction and \code{print()} shows a short summary. With
+#'   \code{method = "em"} it is a list with \code{survival_fit_all} (with
+#'   competing risks, the event-type model refit in the EM),
+#'   \code{long_fit_all} (the maximum-likelihood fit, whose \code{varFix} are
+#'   the observed-information covariances of the fixed effects),
+#'   \code{long_fit_all_list} and \code{survival_fit_all_list} (the same, as
+#'   one-element lists), \code{loglik} (the observed-data log-likelihood: the
+#'   longitudinal sub-model and, with competing risks, the event-type model),
+#'   \code{n_parameters}, \code{trace} (the log-likelihood by iteration),
+#'   \code{posterior} (each censored subject's posterior over its event-time
+#'   cells and event types), \code{settings}, and \code{time_variable},
+#'   \code{survival_variable_all} and \code{survival_trans_function} (for
+#'   \code{predict()}). With \code{method = "sem"}, a list with
 #'   \code{survival_fit_all} (with competing risks and
 #'   \code{refit_event_type}, its event-type coefficients averaged over the
 #'   imputations; \code{survival_fit_all_list} has one per imputation);
-#'   \code{long_fit_all} (the imputations combined,
-#'   for \code{predictRisk()} and friends); \code{long_fit_all_list} (one fit
-#'   per imputation); \code{pooled} (\code{\link{poolLongitudinalSub}} of the
-#'   fits, when \code{n_imputations > 1}); \code{imputed_T} (and, with
-#'   competing risks, \code{imputed_D}), censored subjects x imputations;
-#'   \code{trace} (each iteration's fixed effects, to check the chain has
-#'   settled); and \code{settings}. \code{print()} shows a short summary.
-#' @seealso \code{\link{observedLongLogLik}} to compare fits;
-#'   \code{\link{fitIntervalBJM}} for interval-censored event times.
+#'   \code{long_fit_all} (the imputations combined); \code{long_fit_all_list}
+#'   (one fit per imputation); \code{pooled}
+#'   (\code{\link{poolLongitudinalSub}} of the fits, when
+#'   \code{n_imputations > 1}); \code{imputed_T} (and, with competing risks,
+#'   \code{imputed_D}), censored subjects x imputations; \code{trace} (each
+#'   iteration's fixed effects, to check the chain has settled);
+#'   \code{settings}; and the three elements for \code{predict()}.
+#' @seealso \code{\link{predict.fitBJM}} for dynamic prediction;
+#'   \code{\link{observedLongLogLik}} to compare fits;
+#'   \code{\link{survivalSub}} and \code{\link{longitudinalSub}} to fit the
+#'   sub-models one at a time.
 #' @examples
 #' \donttest{
 #' data(pbc3)
 #' pbc3_surv <- pbc3[!duplicated(pbc3$id), ]
-#' fit <- fitImputedBJM(pbc3_surv, pbc3, Surv(years, status3) ~ age + sex,
-#'                      long_sub_fixed = serBilir ~ year + age + sex +
-#'                        I(exp(-years / 5)) + I(year * exp(-years / 5)),
-#'                      long_sub_random = ~ year | id, time_variable = "year")
+#' fit <- fitBJM(pbc3_surv, pbc3, Surv(years, status3) ~ age + sex,
+#'               long_sub_fixed = serBilir ~ year + age + sex +
+#'                 I(exp(-years / 5)) + I(year * exp(-years / 5)),
+#'               long_sub_random = ~ year | id, time_variable = "year")
 #' fit
 #'
+#' # patient 2's risk of an event within 3 years of year 3, from the history up to year 3
+#' history <- pbc3[pbc3$id == 2 & pbc3$year <= 3, ]
+#' predict(fit, newdata = history, prediction_time = 3, horizon = 3)
+#'
 #' # a natural spline in the event time instead; compare on the log-likelihood
-#' fit_ns <- fitImputedBJM(pbc3_surv, pbc3, Surv(years, status3) ~ age + sex,
-#'                         long_sub_fixed = serBilir ~ year + age + sex +
-#'                           splines::ns(years, knots = c(2, 5)) +
-#'                           year:splines::ns(years, knots = c(2, 5)),
-#'                         long_sub_random = ~ year | id, time_variable = "year")
+#' fit_ns <- fitBJM(pbc3_surv, pbc3, Surv(years, status3) ~ age + sex,
+#'                  long_sub_fixed = serBilir ~ year + age + sex +
+#'                    splines::ns(years, knots = c(2, 5)) +
+#'                    year:splines::ns(years, knots = c(2, 5)),
+#'                  long_sub_random = ~ year | id, time_variable = "year")
 #' c(exp = fit$loglik - fit$n_parameters, ns = fit_ns$loglik - fit_ns$n_parameters)  # -AIC / 2
 #'
 #' # compare with the usual fit on the subjects with an event
@@ -186,38 +236,67 @@
 #' observedLongLogLik(fit, pbc3_surv, pbc3, time_variable = "year")
 #' observedLongLogLik(list(long_fit_all = usual, survival_fit_all = fit$survival_fit_all),
 #'                    pbc3_surv, pbc3, time_variable = "year")
-#'
-#' history <- pbc3[pbc3$id == 2 & pbc3$year <= 3, ]
-#' predictRisk(history, fit$long_fit_all, fit$survival_fit_all,
-#'             prediction_time = 3, horizon = 3, time_variable = "year",
-#'             survival_variable_all = NULL, survival_trans_function = NULL,
-#'             bandcount1 = 10, bandcount2 = 10)
 #' }
 #' @export
-fitImputedBJM <- function(data_survival, data_fit_all, form_marginal_surv,
-                          long_sub_fixed, long_sub_random, time_variable,
-                          form_conditional_cr = NULL,
-                          survival_variable_all = NULL, survival_trans_function = NULL,
-                          biomarker_type = NULL, method = c("em", "sem"), event_time_cap = NULL,
-                          n_burnin = 5, n_imputations = 3, n_thin = 1, n_grid = 40,
-                          baseline = c("spline", "piecewise"), df = NULL,
-                          survival_fit_all = NULL, refit_event_type = TRUE, max_iter = 1000, tol = 1e-9,
-                          seed = NULL) {
+fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
+                   long_sub_fixed, long_sub_random, time_variable,
+                   form_conditional_cr = NULL,
+                   survival_variable_all = NULL, survival_trans_function = NULL,
+                   biomarker_type = NULL, method = c("em", "sem"), event_time_cap = NULL,
+                   n_burnin = 5, n_imputations = 3, n_thin = 1, n_grid = 40,
+                   baseline = c("spline", "piecewise"), df = NULL,
+                   survival_fit_all = NULL, refit_event_type = TRUE, max_iter = 1000, tol = 1e-9,
+                   seed = NULL, event_time = NULL, include_right_censored = FALSE) {
+  method_given <- !missing(method)
   method <- match.arg(method)
   assert_positive_integer(n_thin, "n_thin")
   assert_positive_integer(n_imputations, "n_imputations")
+  assert_string(time_variable, "time_variable")
+
+  y <- eval(form_marginal_surv[[2]], data_survival, environment(form_marginal_surv))
+  if (inherits(y, "Surv") && attr(y, "type") == "interval") {
+    ### interval censoring: fitIntervalBJM() does the work, with its own
+    ### defaults for the stochastic EM unless they were given here
+    not_used <- c(`method = "em"` = method_given && method == "em", event_time_cap = !is.null(event_time_cap),
+                  biomarker_type = !is.null(biomarker_type), survival_fit_all = !is.null(survival_fit_all),
+                  refit_event_type = !missing(refit_event_type), max_iter = !missing(max_iter),
+                  tol = !missing(tol))
+    if (any(not_used)) {
+      stop(sprintf(paste0("%s %s not apply to interval-censored event times, which fitIntervalBJM() ",
+                          "imputes by stochastic EM."),
+                   paste0("`", names(not_used)[not_used], "`", collapse = ", "),
+                   if (sum(not_used) == 1) "does" else "do"), call. = FALSE)
+    }
+    if (is.null(event_time)) {
+      stop(paste0("With interval-censored event times, `event_time` must name the event-time column ",
+                  "used in long_sub_fixed (the event time is not observed)."), call. = FALSE)
+    }
+    sem_default <- function(arg, value, given) if (given) value else formals(fitIntervalBJM)[[arg]]
+    return(fitIntervalBJM(data_survival, data_fit_all, form_marginal_surv, event_time,
+                          long_sub_fixed, long_sub_random, time_variable,
+                          survival_variable_all = survival_variable_all,
+                          survival_trans_function = survival_trans_function,
+                          form_conditional_cr = form_conditional_cr,
+                          n_burnin = sem_default("n_burnin", n_burnin, !missing(n_burnin)),
+                          n_imputations = sem_default("n_imputations", n_imputations, !missing(n_imputations)),
+                          n_thin = sem_default("n_thin", n_thin, !missing(n_thin)),
+                          n_grid = n_grid, baseline = baseline, df = df,
+                          include_right_censored = include_right_censored, seed = seed))
+  }
+  if (!inherits(y, "Surv") || attr(y, "type") != "right") {
+    stop(paste0("`form_marginal_surv` must be Surv(time, status) ~ ... (right-censored) or ",
+                "Surv(L, R, type = \"interval2\") ~ ... (interval-censored)."), call. = FALSE)
+  }
+
   if (!is.null(seed)) local_r_seed(seed)
+  assert_survival_trans(survival_variable_all, survival_trans_function,
+                        probe_value = stats::median(y[, "time"], na.rm = TRUE))
   if (inherits(long_sub_fixed, "formula")) long_sub_fixed <- list(long_sub_fixed)
   if (inherits(long_sub_random, "formula")) long_sub_random <- list(long_sub_random)
   M <- length(long_sub_fixed)
   if (is.data.frame(data_fit_all)) data_fit_all <- rep(list(data_fit_all), M)
   id <- as.character(nlme::splitFormula(long_sub_random[[1]], "|")[[2]])[2]
 
-  y <- eval(form_marginal_surv[[2]], data_survival, environment(form_marginal_surv))
-  if (!inherits(y, "Surv") || attr(y, "type") != "right") {
-    stop("`form_marginal_surv` must be Surv(time, status) ~ ... (right-censored); for interval censoring use fitIntervalBJM().",
-         call. = FALSE)
-  }
   if (is.null(survival_fit_all)) {
     survival_fit_all <- survivalSub(data_survival, form_marginal_surv, form_conditional_cr,
                                     baseline = baseline, df = df)
@@ -229,7 +308,13 @@ fitImputedBJM <- function(data_survival, data_fit_all, form_marginal_surv,
     }
     form_conditional_cr <- survival_fit_all$form_conditional_cr
   }
-  event_time <- survival_time_variable(survival_fit_all)
+  time_of_surv <- survival_time_variable(survival_fit_all)
+  if (!is.null(event_time) && !identical(event_time, time_of_surv)) {
+    stop(sprintf(paste0("With right censoring the event time is `%s`, the time of form_marginal_surv; ",
+                        "`event_time` is only for interval-censored event times."), time_of_surv),
+         call. = FALSE)
+  }
+  event_time <- time_of_surv
   has_cr <- length(form_conditional_cr) != 0
   event_type <- if (has_cr) all.vars(form_conditional_cr[[2]])[1] else NULL
   refit_event_type <- has_cr && isTRUE(refit_event_type)
@@ -238,9 +323,12 @@ fitImputedBJM <- function(data_survival, data_fit_all, form_marginal_surv,
   keep <- !is.na(status) & !is.na(ids)
   event_ids <- ids[keep & status == 1]
   censored <- keep & status == 0
-  if (!any(censored)) stop("No censored subjects: the usual fit already uses everyone.", call. = FALSE)
-  bounds <- data.frame(id = ids[censored], L = y[censored, "time"], R = Inf, stringsAsFactors = FALSE)
-  if (has_cr) bounds$D <- NA_real_
+  bounds <- data.frame(id = ids[censored], L = y[censored, "time"], R = rep(Inf, sum(censored)),
+                       stringsAsFactors = FALSE)
+  if (has_cr) bounds$D <- rep(NA_real_, nrow(bounds))
+  # what predict() needs besides the two sub-models
+  for_predict <- list(time_variable = time_variable, survival_variable_all = survival_variable_all,
+                      survival_trans_function = survival_trans_function)
 
   ### beyond the cap the event time enters the sub-models at the cap (see
   ### Details): by default the last follow-up, beyond which nothing in the
@@ -262,7 +350,7 @@ fitImputedBJM <- function(data_survival, data_fit_all, form_marginal_surv,
   # the event type is set inside the conditional densities; a placeholder
   # keeps the censored rows from being dropped as incomplete before the
   # first draw
-  if (has_cr) data_cens <- lapply(data_cens, function(d) { d[[event_type]] <- 0; d })
+  if (has_cr) data_cens <- lapply(data_cens, function(d) { d[[event_type]] <- rep(0, nrow(d)); d })
 
   fill_cens <- function(T_values, D_values) {
     filled <- fill_event_time(data_cens, id, cap_event_time(T_values, tau), event_time,
@@ -286,7 +374,7 @@ fitImputedBJM <- function(data_survival, data_fit_all, form_marginal_surv,
   # singular, so then start from everyone, the censored placed one median
   # event time past their censoring time (jittered on retries)
   long_fit_all <- tryCatch(fit_long(data_event, quiet = TRUE), error = function(e) e)
-  if (inherits(long_fit_all, "error")) {
+  if (inherits(long_fit_all, "error") && nrow(bounds) > 0) {
     first_error <- conditionMessage(long_fit_all)
     gap <- stats::median(y[keep & status == 1, "time"])
     for (attempt in seq_len(5)) {
@@ -301,8 +389,15 @@ fitImputedBJM <- function(data_survival, data_fit_all, form_marginal_surv,
                    first_error, conditionMessage(long_fit_all)), call. = FALSE)
     }
     message(sprintf(paste0("The longitudinal fit on the %d subjects with an event failed (%s); ",
-                           "the chain starts from everyone instead."), length(event_ids), first_error))
+                           "the fit starts from everyone instead."), length(event_ids), first_error))
   }
+  if (inherits(long_fit_all, "error")) {
+    stop(sprintf("longitudinalSub() failed: %s", conditionMessage(long_fit_all)), call. = FALSE)
+  }
+  # the censored subjects' transformed event-time columns are computed by
+  # survival_trans_function: the events' columns in the data must agree
+  check_survival_trans_training(long_fit_all, survival_fit_all, survival_variable_all,
+                                survival_trans_function)
 
   if (method == "em") {
     data_all <- if (has_cr) lapply(data_fit_all, function(d) { d[[event_type]][is.na(d[[event_type]])] <- 0; d })
@@ -320,15 +415,31 @@ fitImputedBJM <- function(data_survival, data_fit_all, form_marginal_surv,
                         "correlation near +/-1), where EM is slow: a simpler long_sub_random may fit as well.") else ""),
               call. = FALSE)
     }
-    out <- list(survival_fit_all = em$survival_fit_all, long_fit_all = em$long_fit_all,
-                long_fit_all_list = list(em$long_fit_all), survival_fit_all_list = list(em$survival_fit_all),
-                pooled = NULL, imputed_T = NULL, imputed_D = NULL, posterior = em$posterior,
-                loglik = em$loglik, n_parameters = em$n_parameters, trace = em$trace,
-                settings = list(method = "em", iterations = em$iterations, converged = em$converged,
-                                n_states = em$n_states, event_time_cap = tau,
-                                n_events = length(event_ids), n_censored = nrow(bounds),
-                                refit_event_type = refit_event_type))
-    class(out) <- "fitImputedBJM"
+    out <- c(list(survival_fit_all = em$survival_fit_all, long_fit_all = em$long_fit_all,
+                  long_fit_all_list = list(em$long_fit_all), survival_fit_all_list = list(em$survival_fit_all),
+                  pooled = NULL, imputed_T = NULL, imputed_D = NULL, posterior = em$posterior,
+                  loglik = em$loglik, n_parameters = em$n_parameters, trace = em$trace,
+                  settings = list(method = "em", iterations = em$iterations, converged = em$converged,
+                                  n_states = em$n_states, event_time_cap = tau,
+                                  n_events = length(event_ids), n_censored = nrow(bounds),
+                                  refit_event_type = refit_event_type)),
+             for_predict)
+    class(out) <- "fitBJM"
+    return(out)
+  }
+
+  if (nrow(bounds) == 0) {
+    ### nothing to impute: the fit on everyone is the maximum-likelihood fit
+    long_fit_all$imputed_censored <- TRUE
+    if (has_cr) survival_fit_all <- set_event_time_cap_glm(survival_fit_all, tau)
+    out <- c(list(survival_fit_all = survival_fit_all, long_fit_all = long_fit_all,
+                  long_fit_all_list = list(long_fit_all), survival_fit_all_list = list(survival_fit_all),
+                  pooled = NULL, imputed_T = NULL, imputed_D = NULL, trace = NULL,
+                  settings = list(method = "sem", n_burnin = 0, n_imputations = 1, n_thin = 1,
+                                  event_time_cap = tau, n_events = length(event_ids), n_censored = 0,
+                                  refit_event_type = refit_event_type)),
+             for_predict)
+    class(out) <- "fitBJM"
     return(out)
   }
 
@@ -406,16 +517,131 @@ fitImputedBJM <- function(data_survival, data_fit_all, form_marginal_surv,
   combined <- if (n_imputations > 1) pooled$long_fit_all else long_fit_all_list[[1]]
   combined <- set_event_time_cap(combined, tau)
   combined$imputed_censored <- TRUE
-  out <- list(survival_fit_all = pool_event_type_fit(survival_fit_all_list), long_fit_all = combined,
-              long_fit_all_list = long_fit_all_list, survival_fit_all_list = survival_fit_all_list,
-              pooled = pooled,
-              imputed_T = imputed_T, imputed_D = imputed_D, trace = do.call(rbind, trace),
-              settings = list(method = "sem", n_burnin = n_burnin, n_imputations = n_imputations, n_thin = n_thin,
-                              event_time_cap = tau,
-                              n_events = length(event_ids), n_censored = nrow(bounds),
-                              refit_event_type = refit_event_type))
-  class(out) <- "fitImputedBJM"
+  survival_fit_pooled <- pool_event_type_fit(survival_fit_all_list)
+  if (refit_event_type) {
+    ### the glm's own summary counts the censored subjects' drawn types as
+    ### events: keep the event counts and the Rubin's-rules covariance for print()
+    coefs <- vapply(survival_fit_all_list, function(f) stats::coef(f$glm_fit),
+                    numeric(length(stats::coef(survival_fit_pooled$glm_fit))))
+    within <- Reduce(`+`, lapply(survival_fit_all_list, function(f) stats::vcov(f$glm_fit))) / n_imputations
+    between <- if (n_imputations > 1) stats::cov(t(matrix(coefs, ncol = n_imputations))) else 0
+    d_events <- data_survival[[event_type]][keep & status == 1]
+    survival_fit_pooled$glm_fit$refit_info <- list(
+      method = "sem", vcov = within + (1 + 1 / n_imputations) * between,
+      event_counts = c(sum(d_events == 0), sum(d_events == 1)))
+  }
+  out <- c(list(survival_fit_all = survival_fit_pooled, long_fit_all = combined,
+                long_fit_all_list = long_fit_all_list, survival_fit_all_list = survival_fit_all_list,
+                pooled = pooled,
+                imputed_T = imputed_T, imputed_D = imputed_D, trace = do.call(rbind, trace),
+                settings = list(method = "sem", n_burnin = n_burnin, n_imputations = n_imputations, n_thin = n_thin,
+                                event_time_cap = tau,
+                                n_events = length(event_ids), n_censored = nrow(bounds),
+                                refit_event_type = refit_event_type)),
+           for_predict)
+  class(out) <- "fitBJM"
   out
+}
+
+#' Dynamic prediction from a fitted backward joint model
+#'
+#' @description The \code{predict()} method for \code{\link{fitBJM}} fits.
+#' For each patient in \code{newdata} still event-free at
+#' \code{prediction_time}, given their biomarker history up to that time:
+#' \describe{
+#'   \item{\code{type = "risk"}}{the risk of the event in
+#'   \code{(prediction_time, prediction_time + horizon]}, of each event type
+#'   with competing risks (\code{\link{predictRisk}});}
+#'   \item{\code{type = "longitudinal"}}{the predictive distribution of the
+#'   biomarkers at \code{prediction_time + horizon}, given survival to then
+#'   (\code{\link{predictLongitudinal}});}
+#'   \item{\code{type = "event_time"}}{the event time's predictive
+#'   distribution function at \code{prediction_time + horizon} (one or more
+#'   horizons) and its quantiles (\code{\link{predictEventTime}}).}
+#' }
+#' The fit supplies the two sub-models, the visit-time variable and the
+#' event-time transformations, so they need not be passed again.
+#'
+#' @param object A \code{\link{fitBJM}} fit.
+#' @param newdata The patients' longitudinal history, long format: one data
+#'   frame (used for every biomarker) or a list with one per biomarker, as
+#'   \code{data_predict_all} in \code{\link{predictRisk}}. Rows after
+#'   \code{prediction_time} are left out, with a warning. The event-time
+#'   column, unknown for a patient being predicted, can be left out (or
+#'   \code{NA}); a patient whose recorded event time is before
+#'   \code{prediction_time} is not predicted.
+#' @param prediction_time The time at which the prediction is made.
+#' @param horizon Length of the window after \code{prediction_time}; with
+#'   \code{type = "event_time"}, one or more such lengths.
+#' @param type What to predict; see Description.
+#' @param ... Passed to the prediction function: e.g. \code{bandcount1},
+#'   \code{bandcount2} and \code{n_cores} (\code{"risk"}); \code{bio_i},
+#'   \code{bandcount2} and \code{bandcount3} (\code{"longitudinal"});
+#'   \code{probs}, \code{n_grid} and \code{n_tail} (\code{"event_time"}).
+#' @return That of the prediction function: a \code{"predictRisk.BJM"} object
+#'   (\code{risk_prob_1}, and with competing risks \code{risk_prob_2}, named
+#'   by patient id), a \code{"predictLongitudinal.BJM"} object (a list of
+#'   them for several biomarkers), or a \code{"predictEventTime.BJM"} object.
+#' @examples
+#' \donttest{
+#' data(pbc3)
+#' pbc3_surv <- pbc3[!duplicated(pbc3$id), ]
+#' fit <- fitBJM(pbc3_surv, pbc3, Surv(years, status3) ~ age + sex,
+#'               long_sub_fixed = list(serBilir ~ year + age + sex + I(exp(-years / 5)) +
+#'                                       year:I(exp(-years / 5)),
+#'                                     albumin ~ year + age + sex + I(exp(-years / 5))),
+#'               long_sub_random = list(~ year | id, ~ year | id), time_variable = "year",
+#'               form_conditional_cr = status4 ~ years + age + sex)
+#'
+#' # two patients' visits up to year 3; their event times are not known yet
+#' history <- pbc3[pbc3$id %in% c(2, 7) & pbc3$year <= 3, c("id", "year", "age", "sex",
+#'                                                          "serBilir", "albumin")]
+#' predict(fit, newdata = history, prediction_time = 3, horizon = 3)
+#' predict(fit, newdata = history, prediction_time = 3, horizon = 3, type = "longitudinal",
+#'         bio_i = 1)
+#' predict(fit, newdata = history, prediction_time = 3, horizon = c(1, 3, 5),
+#'         type = "event_time")
+#' }
+#' @export
+predict.fitBJM <- function(object, newdata, prediction_time, horizon,
+                           type = c("risk", "longitudinal", "event_time"), ...) {
+  type <- match.arg(type)
+  if (missing(newdata) || is.null(newdata)) {
+    stop("`newdata` must hold the longitudinal history of the patients to predict.", call. = FALSE)
+  }
+  if (missing(prediction_time) || missing(horizon)) {
+    stop("`prediction_time` and `horizon` are needed.", call. = FALSE)
+  }
+  if (is.null(object$time_variable)) {
+    stop("This fit does not record its time variable; refit it with fitBJM().", call. = FALSE)
+  }
+  long_fit_all <- object$long_fit_all
+  survival_fit_all <- object$survival_fit_all
+  if (is.data.frame(newdata)) newdata <- rep(list(newdata), length(long_fit_all$lfit))
+  ### a patient being predicted has not had the event yet: an absent
+  ### event-time column (or event type) is unknown
+  unknown <- c(survival_time_variable(survival_fit_all),
+               if (!is.null(survival_fit_all$glm_fit)) all.vars(survival_fit_all$form_conditional_cr[[2]])[1])
+  if (is.list(newdata)) newdata <- lapply(newdata, function(d) {
+    if (is.data.frame(d)) for (v in setdiff(unknown, names(d))) d[[v]] <- rep(NA_real_, nrow(d))
+    d
+  })
+  switch(type,
+         risk = predictRisk(newdata, long_fit_all, survival_fit_all, prediction_time = prediction_time,
+                            horizon = horizon, time_variable = object$time_variable,
+                            survival_variable_all = object$survival_variable_all,
+                            survival_trans_function = object$survival_trans_function, ...),
+         longitudinal = predictLongitudinal(data_predict_all = newdata, long_fit_all = long_fit_all,
+                                            survival_fit_all = survival_fit_all,
+                                            prediction_time = prediction_time, horizon = horizon,
+                                            time_variable = object$time_variable,
+                                            survival_variable_all = object$survival_variable_all,
+                                            survival_trans_function = object$survival_trans_function, ...),
+         event_time = predictEventTime(newdata, long_fit_all, survival_fit_all,
+                                       prediction_time = prediction_time, horizons = horizon,
+                                       time_variable = object$time_variable,
+                                       survival_variable_all = object$survival_variable_all,
+                                       survival_trans_function = object$survival_trans_function, ...))
 }
 
 #' Observed-data log-likelihood of the longitudinal sub-model
@@ -423,7 +649,7 @@ fitImputedBJM <- function(data_survival, data_fit_all, form_marginal_surv,
 #' @description \strong{Experimental.} Compares longitudinal sub-models
 #' fitted to the same right-censored data, e.g. different forms of the
 #' event-time effect in \code{long_sub_fixed}, or a fit on the subjects with
-#' an event against \code{\link{fitImputedBJM}}. A subject with an event
+#' an event against \code{\link{fitBJM}}. A subject with an event
 #' contributes \eqn{\log f(Y \mid T, D)} at the observed \eqn{T} (and event
 #' type); a censored subject contributes
 #' \eqn{\log \int_C^\infty \sum_d f(Y \mid t, d) P(d \mid t) \, dF(t) -
@@ -434,11 +660,11 @@ fitImputedBJM <- function(data_survival, data_fit_all, form_marginal_surv,
 #' compared should have the same number of parameters, or the difference be
 #' judged with that in mind.
 #'
-#' @param fit A \code{"fitImputedBJM"} object (its log-likelihood is averaged
+#' @param fit A \code{"fitBJM"} object (its log-likelihood is averaged
 #'   over the imputations' fits), or a list with \code{long_fit_all} and
 #'   \code{survival_fit_all}.
 #' @param data_survival,data_fit_all The data the fit was made on, as in
-#'   \code{\link{fitImputedBJM}}: every subject, with the observed event or
+#'   \code{\link{fitBJM}}: every subject, with the observed event or
 #'   censoring time.
 #' @param time_variable,survival_variable_all,survival_trans_function As in
 #'   \code{\link{predictRisk}}.
@@ -449,7 +675,7 @@ observedLongLogLik <- function(fit, data_survival, data_fit_all, time_variable,
                                survival_variable_all = NULL, survival_trans_function = NULL,
                                n_grid = 40) {
   survival_fit_all <- fit$survival_fit_all
-  fits <- if (inherits(fit, "fitImputedBJM")) fit$long_fit_all_list else list(fit$long_fit_all)
+  fits <- if (inherits(fit, "fitBJM")) fit$long_fit_all_list else list(fit$long_fit_all)
   assert_class(survival_fit_all, "survivalSub.BJM", "fit$survival_fit_all", "survivalSub")
   if (is_interval_censored(survival_fit_all)) {
     stop("observedLongLogLik() supports right-censored survival fits only.", call. = FALSE)
@@ -501,21 +727,22 @@ observedLongLogLik <- function(fit, data_survival, data_fit_all, time_variable,
   }, numeric(1)))
 }
 
-#' Print a fitImputedBJM fit
+#' Print a fitBJM fit
 #'
-#' @description A short summary of a \code{\link{fitImputedBJM}} fit: the
-#' imputation settings and the longitudinal sub-model's fixed effects
-#' (pooled over the imputations, with the fraction of missing information).
-#' @param x A \code{"fitImputedBJM"} object.
+#' @description A short summary of a \code{\link{fitBJM}} fit: how it was
+#' fit and the longitudinal sub-model's fixed effects (with
+#' \code{method = "sem"}, pooled over the imputations, with the fraction of
+#' missing information).
+#' @param x A \code{"fitBJM"} object.
 #' @param digits Number of significant digits.
 #' @param ... Not used.
 #' @return \code{x}, invisibly.
 #' @keywords internal
 #' @export
-print.fitImputedBJM <- function(x, digits = 4, ...) {
+print.fitBJM <- function(x, digits = 4, ...) {
   st <- x$settings
   if (identical(st$method, "em")) {
-    cat("\nBackward joint model using the censored subjects (fitImputedBJM, exact EM)\n\n")
+    cat("\nBackward joint model (fitBJM, exact EM)\n\n")
     cat(sprintf("  %d subjects with an event, %d censored; event time held constant beyond %g\n",
                 st$n_events, st$n_censored, signif(st$event_time_cap, 4)))
     cat(sprintf("  EM %s after %d iterations; observed-data log-likelihood %.2f (%d parameters)\n",
@@ -531,13 +758,17 @@ print.fitImputedBJM <- function(x, digits = 4, ...) {
       cat("\nEvent-type model:\n")
       print(signif(stats::coef(x$survival_fit_all$glm_fit), digits))
     }
-    cat("\nUse x$long_fit_all and x$survival_fit_all for prediction.\n")
+    cat("\npredict(x, newdata, prediction_time, horizon) makes dynamic predictions.\n")
     return(invisible(x))
   }
-  cat("\nBackward joint model with imputed censored event times (fitImputedBJM)\n\n")
-  cat(sprintf("  %d subjects with an event, %d censored with T imputed; %d imputation(s) after %d burn-in iterations, keeping %s\n",
-              st$n_events, st$n_censored, st$n_imputations, st$n_burnin,
-              if (st$n_thin == 1) "every iteration" else sprintf("one in every %d iterations", st$n_thin)))
+  cat("\nBackward joint model with imputed censored event times (fitBJM, stochastic EM)\n\n")
+  if (identical(st$n_censored, 0)) {
+    cat(sprintf("  %d subjects, all with an event: nothing to impute\n", st$n_events))
+  } else {
+    cat(sprintf("  %d subjects with an event, %d censored with T imputed; %d imputation(s) after %d burn-in iterations, keeping %s\n",
+                st$n_events, st$n_censored, st$n_imputations, st$n_burnin,
+                if (st$n_thin == 1) "every iteration" else sprintf("one in every %d iterations", st$n_thin)))
+  }
   if (!is.null(x$pooled)) {
     cat("\nLongitudinal sub-model, pooled over the imputations (Rubin's rules):\n")
     for (k in seq_along(x$pooled$pooled)) {
@@ -546,10 +777,12 @@ print.fitImputedBJM <- function(x, digits = 4, ...) {
       print(signif(as.matrix(tab), digits))
     }
   } else {
-    cat("\nLongitudinal sub-model (one imputation), fixed effects:\n")
+    cat(sprintf("\nLongitudinal sub-model (%s), fixed effects:\n",
+                if (identical(st$n_censored, 0)) "one fit" else "one imputation"))
     for (k in seq_along(x$long_fit_all$lfit)) print(signif(marker_estimates(x$long_fit_all$lfit[[k]])$estimate, digits))
   }
-  cat("\nUse x$long_fit_all and x$survival_fit_all for prediction; x$trace to check the chain has settled.\n")
+  cat("\npredict(x, newdata, prediction_time, horizon) makes dynamic predictions",
+      if (!is.null(x$trace)) "; x$trace shows whether the chain has settled", ".\n", sep = "")
   invisible(x)
 }
 
@@ -581,7 +814,7 @@ bjm_state <- new.env(parent = emptyenv())
 #' @description Called by \code{predictRisk()} and \code{predictEventTime()}:
 #' past the last follow-up time of the survival sub-model its baseline hazard
 #' is extrapolated, and risks there can be far off (see
-#' \code{\link{fitImputedBJM}}). Warns once per session; set
+#' \code{\link{fitBJM}}). Warns once per session; set
 #' \code{options(BJM.check_extrapolation = FALSE)} to silence it.
 #' @param end The last time predicted (\code{prediction_time + horizon}).
 #' @keywords internal
@@ -603,10 +836,10 @@ check_beyond_followup <- function(survival_fit_all, end) {
 #' Warn once when the longitudinal sub-model ignores many censored subjects
 #'
 #' @description Called by \code{predictRisk()}: if the longitudinal fit has
-#' no more subjects than the survival fit has events while at least 30\% of
+#' no more subjects than the survival fit has events while at least 30% of
 #' the survival subjects are censored, it was most likely fit on the
 #' subjects with an event only, and risks can be overestimated (see
-#' \code{\link{fitImputedBJM}}). Warns once per session; set
+#' \code{\link{fitBJM}}). Warns once per session; set
 #' \code{options(BJM.check_complete_case = FALSE)} to silence it.
 #' @keywords internal
 check_complete_case_fit <- function(long_fit_all, survival_fit_all) {
@@ -623,7 +856,7 @@ check_complete_case_fit <- function(long_fit_all, survival_fit_all) {
       "The longitudinal sub-model has %d subjects, no more than the %d with an event, while %.0f%% of the ",
       "%d subjects in the survival sub-model are censored. Fitted on the events only, f(Y | T) extrapolates ",
       "the event-time effect to the long event times of the censored, which can overestimate risk. ",
-      "fitImputedBJM() fits it to every subject, the censored included. (Shown once per session; ",
+      "fitBJM() fits it to every subject, the censored included. (Shown once per session; ",
       "options(BJM.check_complete_case = FALSE) turns it off.)"),
       n_long, n_event, 100 * (n - n_event) / n, n), call. = FALSE)
   }

@@ -11,6 +11,9 @@
   glm_form    <- x$form_conditional_cr
   has_cr      <- !is.null(glm_fit)
   s_cox       <- summary(coxph_fit)
+  ### an event-type model refit by fitBJM() to every subject: its glm treats
+  ### the censored subjects' posterior or drawn event types as data
+  refit       <- if (has_cr) glm_fit$refit_info
 
   # -- Header ------------------------------------------------------------
   cat("\n")
@@ -34,10 +37,11 @@
     resp <- glm_fit$model[[1]]
     type_labels <- if (is.factor(resp)) levels(resp)[1:2] else c("0", "1")
     type_name <- deparse(glm_form[[2]])
+    counts <- if (!is.null(refit)) refit$event_counts else c(sum(glm_fit$y == 0), sum(glm_fit$y == 1))
     cat(sprintf("  Cause-1 events (%s = %s) : %d\n", type_name, type_labels[1],
-                as.integer(sum(glm_fit$y == 0))))
+                as.integer(counts[1])))
     cat(sprintf("  Cause-2 events (%s = %s) : %d\n", type_name, type_labels[2],
-                as.integer(sum(glm_fit$y == 1))))
+                as.integer(counts[2])))
   }
 
   # -- Marginal Survival Sub-model ---------------------------------------
@@ -92,8 +96,13 @@
     print(glm_form)
     cat("\n")
 
-    s_glm   <- summary(glm_fit)
-    tab_glm <- s_glm$coefficients
+    if (!is.null(refit)) {
+      b <- stats::coef(glm_fit)
+      se <- if (is.null(refit$vcov)) rep(NA_real_, length(b)) else sqrt(diag(refit$vcov))
+      tab_glm <- cbind(b, se, b / se, 2 * stats::pnorm(-abs(b / se)))
+    } else {
+      tab_glm <- summary(glm_fit)$coefficients
+    }
     colnames(tab_glm) <- c("Coef", "SE", "z", "p-value")
     stats::printCoefmat(tab_glm,
                  digits       = digits,
@@ -104,13 +113,21 @@
                  tst.ind      = 3)
 
     cat("\n")
-    cat(sprintf("  Null deviance     : %.2f  on %d df\n",
-                glm_fit$null.deviance, glm_fit$df.null))
-    cat(sprintf("  Residual deviance : %.2f  on %d df\n",
-                stats::deviance(glm_fit), glm_fit$df.residual))
-    cat(sprintf("  AIC : %.2f\n", stats::AIC(glm_fit)))
+    if (!is.null(refit)) {
+      cat(sprintf(paste0("  Fit by fitBJM() to every subject, the censored with their %s event\n",
+                         "  time and type; standard errors from %s.\n"),
+                  if (refit$method == "em") "posterior" else "imputed",
+                  if (refit$method == "em") "the observed information" else
+                    "Rubin's rules over the imputations"))
+    } else {
+      cat(sprintf("  Null deviance     : %.2f  on %d df\n",
+                  glm_fit$null.deviance, glm_fit$df.null))
+      cat(sprintf("  Residual deviance : %.2f  on %d df\n",
+                  stats::deviance(glm_fit), glm_fit$df.residual))
+      cat(sprintf("  AIC : %.2f\n", stats::AIC(glm_fit)))
+    }
 
-    if (extended) {
+    if (extended && is.null(refit)) {
       cat(sprintf("  BIC : %.2f\n", stats::BIC(glm_fit)))
       cat(sprintf("  McFadden R2 : %.4f\n",
                   1 - glm_fit$deviance / glm_fit$null.deviance))
