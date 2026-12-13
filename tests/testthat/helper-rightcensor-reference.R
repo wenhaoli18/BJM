@@ -23,6 +23,11 @@
 # changed.
 # All entries were regenerated once more when the joint covariance EM got
 # SQUAREM acceleration (changes below 1e-3 relative).
+# The `printed` entry of the CR fit gained one line, in print() and in
+# summary(), when survivalSub() began holding the event-type model's time
+# effect constant beyond the last event time ("Time effect held constant
+# beyond years = 13.89 (cr_time_cap)"); every numeric entry was unchanged
+# within the test's tolerance, so only that entry was replaced.
 #
 # Printed output is normalized (normalize_printed()) so it does not depend
 # on the formula's environment address or on useFancyQuotes.

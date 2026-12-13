@@ -18,6 +18,26 @@ test_that("baseline transport to the source data reproduces the source fit", {
   expect_equal(r_tr$risk_prob_2, r_src$risk_prob_2, tolerance = 1e-10)
 })
 
+test_that("refitting the event-type model on the target recomputes an automatic time cap", {
+  data(pbc3, envir = environment())
+  first <- pbc3[!duplicated(pbc3$id), ]
+  # source: follow-up cut at 6 years; target: full follow-up
+  src_data <- first
+  src_data$status3[src_data$years > 6] <- 0
+  src_data$status4[src_data$years > 6] <- NA
+  src_data$years <- pmin(src_data$years, 6)
+  src <- survivalSub(src_data, Surv(years, status3) ~ age + sex, status4 ~ years + age + sex)
+  tr <- transportBJM(src, "baseline", data_target = first, update_event_type = TRUE)
+  expect_equal(src$cr_time_cap, max(src_data$years[src_data$status3 == 1]))
+  expect_equal(tr$cr_time_cap, max(first$years[first$status3 == 1]))
+  expect_equal(coef(tr$glm_fit), coef(survivalSub(first, Surv(years, status3) ~ age + sex,
+                                                  status4 ~ years + age + sex)$glm_fit))
+  # a fixed cap is kept
+  src5 <- survivalSub(src_data, Surv(years, status3) ~ age + sex, status4 ~ years + age + sex, cr_time_cap = 5)
+  tr5 <- transportBJM(src5, "baseline", data_target = first, update_event_type = TRUE)
+  expect_equal(tr5$cr_time_cap, 5)
+})
+
 test_that("recalibration on the source data has slope 1", {
   data(pbc3, envir = environment())
   first <- pbc3[!duplicated(pbc3$id), ]

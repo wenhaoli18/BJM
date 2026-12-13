@@ -1,0 +1,94 @@
+0. Check: cut 5, linear, landmark 0, 8/9/10-year CIF
+   predictRisk():    death 0.3809 0.4017 0.4183 | transplant 0.0927 0.1115 0.1312 
+   direct (below):   death 0.3806 0.4015 0.4180 | transplant 0.0925 0.1111 0.1308 
+
+1. Predicted / observed 8/9/10-year cumulative incidence
+cut 3     (transplants  8, deaths  59) landmark 0  linear death 0.70 0.63 0.57 | transplant 1.89 2.05 2.37 | all-cause 0.93 0.90 0.88
+cut 3     (transplants  8, deaths  59) landmark 0  auto   death 0.93 0.90 0.86 | transplant 0.91 0.91 1.01 | all-cause 0.93 0.90 0.88
+cut 3     (transplants  8, deaths  59) landmark 0  const  death 0.99 0.96 0.92 | transplant 0.68 0.67 0.73 | all-cause 0.93 0.90 0.88
+cut 5     (transplants 15, deaths  88) landmark 0  linear death 0.97 0.92 0.86 | transplant 0.99 1.07 1.26 | all-cause 0.97 0.95 0.93
+cut 5     (transplants 15, deaths  88) landmark 0  auto   death 1.00 0.96 0.92 | transplant 0.86 0.87 0.97 | all-cause 0.97 0.95 0.93
+cut 5     (transplants 15, deaths  88) landmark 0  const  death 1.03 1.00 0.96 | transplant 0.75 0.74 0.80 | all-cause 0.97 0.95 0.93
+cut 5     (transplants 15, deaths  88) landmark 3  linear death 0.92 0.83 0.75 | transplant 1.06 1.16 1.41 | all-cause 0.95 0.91 0.89
+cut 5     (transplants 15, deaths  88) landmark 3  auto   death 0.98 0.92 0.85 | transplant 0.87 0.89 1.02 | all-cause 0.95 0.91 0.89
+cut 5     (transplants 15, deaths  88) landmark 3  const  death 1.06 1.00 0.94 | transplant 0.61 0.62 0.70 | all-cause 0.95 0.91 0.89
+full data (transplants 29, deaths 140) landmark 0  linear death 1.03 1.03 1.00 | transplant 0.85 0.85 0.92 | all-cause 1.00 1.00 0.99
+full data (transplants 29, deaths 140) landmark 0  auto   death 1.03 1.03 1.00 | transplant 0.85 0.85 0.92 | all-cause 1.00 1.00 0.99
+full data (transplants 29, deaths 140) landmark 0  const  death 1.04 1.03 1.00 | transplant 0.84 0.84 0.93 | all-cause 1.00 1.00 0.99
+full data (transplants 29, deaths 140) landmark 3  linear death 1.09 1.07 1.02 | transplant 0.68 0.71 0.81 | all-cause 0.99 0.99 0.98
+full data (transplants 29, deaths 140) landmark 3  auto   death 1.09 1.07 1.02 | transplant 0.68 0.71 0.81 | all-cause 0.99 0.99 0.98
+full data (transplants 29, deaths 140) landmark 3  const  death 1.09 1.07 1.02 | transplant 0.69 0.72 0.83 | all-cause 0.99 0.99 0.98
+full data (transplants 29, deaths 140) landmark 5  linear death 1.15 1.10 1.02 | transplant 0.57 0.62 0.77 | all-cause 0.98 0.97 0.97
+full data (transplants 29, deaths 140) landmark 5  auto   death 1.15 1.10 1.02 | transplant 0.57 0.62 0.77 | all-cause 0.98 0.97 0.97
+full data (transplants 29, deaths 140) landmark 5  const  death 1.14 1.09 1.01 | transplant 0.59 0.65 0.81 | all-cause 0.98 0.97 0.97
+
+2. Bootstrap (400 refits): predicted / observed 10-year cumulative incidence
+
+cut 3: transplants per bootstrap sample median 7 (range 0-17)
+  linear transplant, landmark 0: median 2.32, 95% 0.54-3.10, within 0.8-1.25:  6%
+  linear death,      landmark 0: median 0.57, 95% 0.40-0.93, within 0.8-1.25: 11%
+  linear transplant, landmark 3: median 2.82, 95% 0.44-3.95, within 0.8-1.25:  5%
+  linear death,      landmark 3: median 0.29, 95% 0.08-0.91, within 0.8-1.25:  5%
+  auto   transplant, landmark 0: median 1.01, 95% 0.41-1.66, within 0.8-1.25: 50%
+  auto   death,      landmark 0: median 0.85, 95% 0.66-1.02, within 0.8-1.25: 68%
+  auto   transplant, landmark 3: median 1.02, 95% 0.37-1.83, within 0.8-1.25: 44%
+  auto   death,      landmark 3: median 0.75, 95% 0.53-0.97, within 0.8-1.25: 36%
+  const  transplant, landmark 0: median 0.69, 95% 0.30-1.13, within 0.8-1.25: 29%
+  const  death,      landmark 0: median 0.91, 95% 0.75-1.07, within 0.8-1.25: 90%
+  const  transplant, landmark 3: median 0.58, 95% 0.25-0.99, within 0.8-1.25: 14%
+  const  death,      landmark 3: median 0.87, 95% 0.69-1.06, within 0.8-1.25: 76%
+
+cut 5: transplants per bootstrap sample median 15 (range 5-27)
+  linear transplant, landmark 0: median 1.31, 95% 0.58-2.04, within 0.8-1.25: 33%
+  linear death,      landmark 0: median 0.84, 95% 0.66-1.06, within 0.8-1.25: 66%
+  linear transplant, landmark 3: median 1.46, 95% 0.48-2.46, within 0.8-1.25: 23%
+  linear death,      landmark 3: median 0.73, 95% 0.44-1.05, within 0.8-1.25: 36%
+  auto   transplant, landmark 0: median 1.00, 95% 0.57-1.49, within 0.8-1.25: 63%
+  auto   death,      landmark 0: median 0.91, 95% 0.76-1.07, within 0.8-1.25: 94%
+  auto   transplant, landmark 3: median 1.03, 95% 0.50-1.69, within 0.8-1.25: 53%
+  auto   death,      landmark 3: median 0.85, 95% 0.64-1.07, within 0.8-1.25: 66%
+  const  transplant, landmark 0: median 0.79, 95% 0.44-1.20, within 0.8-1.25: 48%
+  const  death,      landmark 0: median 0.95, 95% 0.81-1.09, within 0.8-1.25: 98%
+  const  transplant, landmark 3: median 0.69, 95% 0.37-1.06, within 0.8-1.25: 30%
+  const  death,      landmark 3: median 0.93, 95% 0.77-1.11, within 0.8-1.25: 94%
+
+full data: transplants per bootstrap sample median 29 (range 13-46)
+  linear transplant, landmark 0: median 0.94, 95% 0.62-1.30, within 0.8-1.25: 76%
+  linear death,      landmark 0: median 1.00, 95% 0.87-1.11, within 0.8-1.25: 100%
+  linear transplant, landmark 3: median 0.82, 95% 0.53-1.20, within 0.8-1.25: 53%
+  linear death,      landmark 3: median 1.02, 95% 0.85-1.18, within 0.8-1.25: 100%
+  auto   transplant, landmark 0: median 0.94, 95% 0.62-1.30, within 0.8-1.25: 76%
+  auto   death,      landmark 0: median 1.00, 95% 0.87-1.11, within 0.8-1.25: 100%
+  auto   transplant, landmark 3: median 0.82, 95% 0.53-1.20, within 0.8-1.25: 53%
+  auto   death,      landmark 3: median 1.02, 95% 0.85-1.18, within 0.8-1.25: 100%
+  const  transplant, landmark 0: median 0.93, 95% 0.62-1.30, within 0.8-1.25: 76%
+  const  death,      landmark 0: median 1.00, 95% 0.87-1.11, within 0.8-1.25: 100%
+  const  transplant, landmark 3: median 0.85, 95% 0.54-1.17, within 0.8-1.25: 60%
+  const  death,      landmark 3: median 1.02, 95% 0.86-1.17, within 0.8-1.25: 99%
+
+3. External cohort (200 random splits): predicted / observed 10-year cumulative incidence
+transplants in the study: median 4 (range 0-7)
+
+study only, linear
+  landmark 0, transplant: median 2.40, 95% 0.51-3.19, within 0.8-1.25:  6%
+  landmark 0, death     : median 0.57, 95% 0.37-0.92, within 0.8-1.25: 10%
+  landmark 0, all-cause : median 0.88, 95% 0.69-1.01, within 0.8-1.25: 86%
+  landmark 3, transplant: median 2.92, 95% 0.48-4.03, within 0.8-1.25:  4%
+  landmark 3, death     : median 0.27, 95% 0.01-0.91, within 0.8-1.25:  6%
+  landmark 3, all-cause : median 0.82, 95% 0.62-0.97, within 0.8-1.25: 62%
+
+study only, auto
+  landmark 0, transplant: median 1.11, 95% 0.36-2.06, within 0.8-1.25: 46%
+  landmark 0, death     : median 0.85, 95% 0.57-1.00, within 0.8-1.25: 64%
+  landmark 0, all-cause : median 0.88, 95% 0.69-1.01, within 0.8-1.25: 86%
+  landmark 3, transplant: median 1.14, 95% 0.33-2.42, within 0.8-1.25: 38%
+  landmark 3, death     : median 0.75, 95% 0.35-0.94, within 0.8-1.25: 32%
+  landmark 3, all-cause : median 0.82, 95% 0.62-0.97, within 0.8-1.25: 62%
+
+survivalSubExternal(), auto
+  landmark 0, transplant: median 0.87, 95% 0.56-1.22, within 0.8-1.25: 64%
+  landmark 0, death     : median 1.01, 95% 0.71-1.26, within 0.8-1.25: 90%
+  landmark 0, all-cause : median 0.98, 95% 0.70-1.23, within 0.8-1.25: 88%
+  landmark 3, transplant: median 0.78, 95% 0.43-1.24, within 0.8-1.25: 41%
+  landmark 3, death     : median 1.02, 95% 0.63-1.39, within 0.8-1.25: 74%
+  landmark 3, all-cause : median 0.97, 95% 0.61-1.34, within 0.8-1.25: 74%

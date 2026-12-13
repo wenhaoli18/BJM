@@ -8,8 +8,12 @@ fit_event_type_interval(
   data,
   form_marginal_surv,
   form_conditional_cr,
-  event_time
+  event_time,
+  cap = NULL
 )
+}
+\arguments{
+\item{cap}{The fit's \code{cr_time_cap} (see \code{fit_event_type_glm()}).}
 }
 \description{
 The competing-risks part of \code{survivalSub()}: a logistic

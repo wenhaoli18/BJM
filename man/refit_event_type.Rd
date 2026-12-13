@@ -6,6 +6,11 @@
 \usage{
 refit_event_type(source_fit, data_target)
 }
+\value{
+A list with the refit \code{glm_fit} and its \code{cr_time_cap}:
+recomputed from the target's event times when the source's was
+\code{"auto"}, the source's otherwise.
+}
 \description{
 Refit the event-type model on the target
 }
