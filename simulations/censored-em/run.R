@@ -1,9 +1,10 @@
-## One replicate of the simulation for fitImputedBJM(method = "em").
+## One replicate of the simulation for fitBJM(method = "em").
 ## Usage: Rscript run.R <seed> <method,method,...>
-## Methods: cc_<form> (usual fit, events only), em_<form> (fitImputedBJM, exact EM),
-##          sem_<form> (fitImputedBJM, method = "sem"), known_<form> (every subject's
+## Methods: cc_<form> (usual fit, events only), em_<form> (fitBJM, exact EM),
+##          sem_<form> (fitBJM, method = "sem"), known_<form> (every subject's
 ##          true event time revealed: the best a fit to censored data can do).
-## Forms: lin, linc (linear in min(T, 6)), exp5c, ns (natural spline in min(T, 6)).
+## Forms: lin, linc (linear in min(T, 6)), exp5 (exp(-T/5)), exp5c (exp(-min(T, 6)/5)),
+##        ns (natural spline in min(T, 6)).
 suppressMessages(library(BJM)); source("dgm.R")
 options(BJM.check_complete_case = FALSE, BJM.check_extrapolation = FALSE, warn = -1)
 args <- commandArgs(TRUE); seed <- as.integer(args[1]); methods_run <- strsplit(args[2], ",")[[1]]
@@ -15,6 +16,7 @@ NS <- "splines::ns(pmin(years, 6), knots = c(1, 2.5), Boundary.knots = c(0, 6))"
 forms <- list(
   lin   = y ~ year + x + years + years:year,
   linc  = y ~ year + x + I(pmin(years, 6)) + year:I(pmin(years, 6)),
+  exp5  = y ~ year + x + I(exp(-years / 5)) + I(year * exp(-years / 5)),
   exp5c = y ~ year + x + I(exp(-pmin(years, 6) / 5)) + I(year * exp(-pmin(years, 6) / 5)),
   ns    = as.formula(sprintf("y ~ year + x + %s + year:%s", NS, NS)))
 rand <- ~ year | id
@@ -24,10 +26,10 @@ fit_method <- function(m) {
   switch(how,
     cc = longitudinalSub(list(tr$long[tr$long$status == 1, ]), list(f), list(rand)),
     known = { d <- tr$long; d$years <- d$true_T; longitudinalSub(list(d), list(f), list(rand)) },
-    em = fitImputedBJM(tr$surv, tr$long, Surv(years, status) ~ x, f, rand, "year",
-                       survival_fit_all = surv_fit)$long_fit_all,
-    sem = fitImputedBJM(tr$surv, tr$long, Surv(years, status) ~ x, f, rand, "year",
-                        survival_fit_all = surv_fit, method = "sem", seed = seed)$long_fit_all)
+    em = fitBJM(tr$surv, tr$long, Surv(years, status) ~ x, f, rand, "year",
+                survival_fit_all = surv_fit)$long_fit_all,
+    sem = fitBJM(tr$surv, tr$long, Surv(years, status) ~ x, f, rand, "year",
+                 survival_fit_all = surv_fit, method = "sem", seed = seed)$long_fit_all)
 }
 TE <- lapply(LMs, function(L) {
   ids <- te$surv$id[te$surv$true_T > L]
