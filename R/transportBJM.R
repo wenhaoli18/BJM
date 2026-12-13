@@ -112,6 +112,9 @@ transportBJM <- function(survival_fit_all, method = c("baseline", "recalibrate",
                          landmark = NULL, data_source = NULL, cap_event_time = TRUE,
                          n_grid = 200, upper = NULL, alpha_range = c(-4, 4)) {
   assert_class(survival_fit_all, "survivalSub.BJM", "survival_fit_all", "survivalSub")
+  if (!is.null(survival_fit_all$frailty)) {
+    stop("transportBJM() does not support a survival sub-model with a frailty term.", call. = FALSE)
+  }
   method <- match.arg(method)
   if (is_interval_censored(survival_fit_all)) {
     stop("transportBJM() does not support interval-censored fits yet.", call. = FALSE)

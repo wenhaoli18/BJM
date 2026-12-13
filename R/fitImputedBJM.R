@@ -162,6 +162,10 @@ fitImputedBJM <- function(data_survival, data_fit_all, form_marginal_surv,
     stop("`form_marginal_surv` must be Surv(time, status) ~ ... (right-censored); for interval censoring use fitIntervalBJM().",
          call. = FALSE)
   }
+  if (!is.null(frailty_term_label(form_marginal_surv)) ||
+      (!is.null(survival_fit_all) && !is.null(survival_fit_all$frailty))) {
+    stop("fitImputedBJM() does not support a survival sub-model with a frailty term.", call. = FALSE)
+  }
   if (is.null(survival_fit_all)) {
     survival_fit_all <- survivalSub(data_survival, form_marginal_surv, form_conditional_cr,
                                     baseline = baseline, df = df)

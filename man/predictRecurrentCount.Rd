@@ -36,7 +36,10 @@ rather than a silent zero. The patient's last row (in the first data
 frame that has the patient) supplies the covariates of later episodes.}
 
 \item{long_fit_all, survival_fit_all}{Fits from \code{\link{longitudinalSub}}
-and \code{\link{survivalSub}}, on episode data.}
+and \code{\link{survivalSub}}, on episode data. With a gamma frailty in
+the survival sub-model, pass it through \code{\link{updateFrailty}} with the
+patients' earlier episodes (a patient past their first episode without
+them is given the population's frailty distribution, with a warning).}
 
 \item{prediction_time}{The time (on the episode clock, as in
 \code{predictRisk()}) the prediction is made at: \code{0} at discharge.}
@@ -132,21 +135,23 @@ from the model's prior given the patient's covariates, with the episode
 counter advanced by \code{next_covariates}. Repeat until no path is
 still running, or \code{max_stages} episodes have been drawn.
 }
-\strong{Limitation.} Only the first step uses the patient's biomarkers.
-Later episodes depend on the patient only through their covariates (and
-the episode counter), so any patient-level tendency to recur that is not
-in those covariates -- a frailty -- is not carried forward. The patients
-who reach later episodes are then mostly the frailer ones, the fitted
-effect of the episode counter absorbs that selection, and rolled forward
-it makes the expected counts too extreme: too high for the patients
-predicted to recur most, too low for those predicted to recur least (in
-simulations with a strong frailty the calibration slope of the expected
-count was 0.7-0.8). Putting the patient's observed gap history among
-the survival sub-model's covariates -- an indicator of the first episode
-and the mean log length of the earlier gaps, say -- recovers part of it
-(slope 0.83-0.9). Keep such covariates at their observed values
-for the later episodes: the default \code{next_covariates} changes only
-the episode counter. See the recurrent-events article.
+\strong{A patient-level frailty.} Patients often differ in how often they
+recur for reasons their covariates do not capture: a frailty. Without a
+frailty term in the survival sub-model, only the first step uses anything
+patient-specific beyond the covariates (the biomarkers), so the frailty is
+not carried forward: the patients who reach later episodes are mostly the
+frailer ones, the fitted effect of the episode counter absorbs that
+selection, and rolled forward it makes the expected counts too extreme --
+too high for the patients predicted to recur most, too low for those
+predicted to recur least. Fit the survival sub-model with a gamma frailty,
+\code{Surv(gap, event_any) ~ covariates + frailty(id)}, and pass it
+through \code{\link{updateFrailty}} with each patient's earlier episodes.
+Each simulated path then draws the patient's frailty from its distribution
+given those episodes and the length drawn for the open one, and every later
+episode is drawn from the hazard given that frailty (by inverting the
+baseline cumulative hazard), with its type from the event-type model. See
+\code{\link{updateFrailty}} and the recurrent-events article, which also
+compares this with putting the observed gap history among the covariates.
 
 The stay length is not part of the backward joint model, so it has to be
 supplied. The default, \code{0}, means a recurrence takes no time (a

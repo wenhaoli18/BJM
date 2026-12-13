@@ -56,6 +56,11 @@ interval-censored outcome).}
 \item{glm_fit}{The fitted \code{\link[stats]{glm}} competing-risks (event type) model,
 or \code{NULL} if \code{form_conditional_cr} was not supplied.}
 \item{form_conditional_cr}{The \code{form_conditional_cr} formula, as supplied (or \code{NULL}).}
+\item{frailty}{Only with a frailty term: its grouping \code{variable},
+\code{distribution} (\code{"gamma"}), variance \code{theta},
+\code{n_groups}, the baseline cumulative hazard \code{cum_basehaz} with
+the fitted frailties as offsets, and the \code{posterior} that
+\code{\link{updateFrailty}} attaches (\code{NULL} until then).}
 }
 }
 \description{
@@ -87,6 +92,18 @@ among subjects with an observed event (finite \code{R}); if it uses the
 event time, that column must be filled for them, as
 \code{\link{fitIntervalBJM}} does with imputed times. Ordinary right-censored \code{Surv(time,
   status)} outcomes are fit with \code{coxph} exactly as before.
+
+\strong{Frailty (experimental).} For recurrent episodes from
+\code{\link{buildRecurrentEpisodes}}, a gamma frailty shared by a
+patient's episodes, \code{Surv(gap, event_any) ~ covariates +
+  frailty(id)}, is fit by \code{coxph()}'s penalized likelihood. Its
+coefficients are conditional on the frailty, and the baseline hazard is
+the Breslow estimate with each patient's fitted frailty as an offset
+(\code{survival::basehaz()} leaves it out). Prediction then averages
+over the frailty: over its population distribution for a patient with
+no earlier episodes, and over its distribution given the earlier
+episodes that \code{\link{updateFrailty}} attaches otherwise. Only a
+gamma frailty is supported.
 
 Events that happened before a subject's first visit (\code{L = 0}) only
 say that the event fell between time 0 and that visit. Before the

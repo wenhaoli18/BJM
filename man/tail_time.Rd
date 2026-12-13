@@ -4,7 +4,7 @@
 \alias{tail_time}
 \title{Time by which conditional survival falls below a threshold}
 \usage{
-tail_time(cum_basehaz, lp, s, tail_prob)
+tail_time(cum_basehaz, lp, s, tail_prob, frailty = NULL)
 }
 \arguments{
 \item{cum_basehaz}{A data frame with columns \code{hazard} and \code{time}.}
@@ -14,6 +14,11 @@ tail_time(cum_basehaz, lp, s, tail_prob)
 \item{s}{The prediction time.}
 
 \item{tail_prob}{The survival threshold.}
+
+\item{frailty}{Optional gamma frailty shape and rate per element of
+\code{lp} (see \code{frailty_params()}): the conditional survival is
+then \eqn{((b + x(t)) / (b + x(s)))^{-a}}, \eqn{x = H_0 e^{lp}}, whose
+tail is heavier.}
 }
 \value{
 A numeric vector, one time per element of \code{lp}.

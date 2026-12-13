@@ -56,6 +56,18 @@
 #'   \code{\link{fitIntervalBJM}} does with imputed times. Ordinary right-censored \code{Surv(time,
 #'   status)} outcomes are fit with \code{coxph} exactly as before.
 #'
+#'   \strong{Frailty (experimental).} For recurrent episodes from
+#'   \code{\link{buildRecurrentEpisodes}}, a gamma frailty shared by a
+#'   patient's episodes, \code{Surv(gap, event_any) ~ covariates +
+#'   frailty(id)}, is fit by \code{coxph()}'s penalized likelihood. Its
+#'   coefficients are conditional on the frailty, and the baseline hazard is
+#'   the Breslow estimate with each patient's fitted frailty as an offset
+#'   (\code{survival::basehaz()} leaves it out). Prediction then averages
+#'   over the frailty: over its population distribution for a patient with
+#'   no earlier episodes, and over its distribution given the earlier
+#'   episodes that \code{\link{updateFrailty}} attaches otherwise. Only a
+#'   gamma frailty is supported.
+#'
 #'   Events that happened before a subject's first visit (\code{L = 0}) only
 #'   say that the event fell between time 0 and that visit. Before the
 #'   earliest visit in the data there are no interval endpoints, so the
@@ -74,6 +86,11 @@
 #'   \item{glm_fit}{The fitted \code{\link[stats]{glm}} competing-risks (event type) model,
 #'   or \code{NULL} if \code{form_conditional_cr} was not supplied.}
 #'   \item{form_conditional_cr}{The \code{form_conditional_cr} formula, as supplied (or \code{NULL}).}
+#'   \item{frailty}{Only with a frailty term: its grouping \code{variable},
+#'   \code{distribution} (\code{"gamma"}), variance \code{theta},
+#'   \code{n_groups}, the baseline cumulative hazard \code{cum_basehaz} with
+#'   the fitted frailties as offsets, and the \code{posterior} that
+#'   \code{\link{updateFrailty}} attaches (\code{NULL} until then).}
 #' }
 #'
 #' @examples 
@@ -99,6 +116,9 @@ survivalSub = function(data_survival_fitting, form_marginal_surv, form_condition
   assert_vars_in_data(all.vars(form_marginal_surv), data_survival_fitting,
                        "form_marginal_surv", "data_survival_fitting")
   if (is_interval_surv(form_marginal_surv, data_survival_fitting)) {
+    if (!is.null(frailty_term_label(form_marginal_surv))) {
+      stop("A frailty term is not supported with an interval-censored outcome.", call. = FALSE)
+    }
     return(survivalSubInterval(data_survival_fitting, form_marginal_surv, form_conditional_cr,
                                event_time, baseline, df))
   }
@@ -116,6 +136,8 @@ survivalSub = function(data_survival_fitting, form_marginal_surv, form_condition
   ### skip re-deriving the model frame from the captured call + its formula's
   ### environment, which would otherwise fail whenever the caller's data
   ### object is not literally named `data_survival_fitting`.
+  ### a frailty term is checked before the (slower) fit
+  frailty_check_term(form_marginal_surv)
   coxph_fit = coxph(form_marginal_surv, data = data_survival_fitting, ties = "breslow",
                      x = TRUE, y = TRUE)
   ### subjects with an observed event, read off the evaluated Surv() object
@@ -136,6 +158,10 @@ survivalSub = function(data_survival_fitting, form_marginal_surv, form_condition
   
   out <- list(coxph_fit = coxph_fit, form_marginal_surv = form_marginal_surv,
               glm_fit = glm_fit, form_conditional_cr = form_conditional_cr)
+  ### a gamma frailty (recurrent episodes): its variance and the baseline
+  ### hazard with the fitted frailties as offsets (see updateFrailty())
+  frailty <- frailty_setup(coxph_fit, form_marginal_surv)
+  if (!is.null(frailty)) out$frailty <- frailty
   class(out) <- "survivalSub.BJM"
   return(out)
 }

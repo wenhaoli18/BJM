@@ -30,21 +30,23 @@
 #'   counter advanced by \code{next_covariates}. Repeat until no path is
 #'   still running, or \code{max_stages} episodes have been drawn.
 #' }
-#' \strong{Limitation.} Only the first step uses the patient's biomarkers.
-#' Later episodes depend on the patient only through their covariates (and
-#' the episode counter), so any patient-level tendency to recur that is not
-#' in those covariates -- a frailty -- is not carried forward. The patients
-#' who reach later episodes are then mostly the frailer ones, the fitted
-#' effect of the episode counter absorbs that selection, and rolled forward
-#' it makes the expected counts too extreme: too high for the patients
-#' predicted to recur most, too low for those predicted to recur least (in
-#' simulations with a strong frailty the calibration slope of the expected
-#' count was 0.7-0.8). Putting the patient's observed gap history among
-#' the survival sub-model's covariates -- an indicator of the first episode
-#' and the mean log length of the earlier gaps, say -- recovers part of it
-#' (slope 0.83-0.9). Keep such covariates at their observed values
-#' for the later episodes: the default \code{next_covariates} changes only
-#' the episode counter. See the recurrent-events article.
+#' \strong{A patient-level frailty.} Patients often differ in how often they
+#' recur for reasons their covariates do not capture: a frailty. Without a
+#' frailty term in the survival sub-model, only the first step uses anything
+#' patient-specific beyond the covariates (the biomarkers), so the frailty is
+#' not carried forward: the patients who reach later episodes are mostly the
+#' frailer ones, the fitted effect of the episode counter absorbs that
+#' selection, and rolled forward it makes the expected counts too extreme --
+#' too high for the patients predicted to recur most, too low for those
+#' predicted to recur least. Fit the survival sub-model with a gamma frailty,
+#' \code{Surv(gap, event_any) ~ covariates + frailty(id)}, and pass it
+#' through \code{\link{updateFrailty}} with each patient's earlier episodes.
+#' Each simulated path then draws the patient's frailty from its distribution
+#' given those episodes and the length drawn for the open one, and every later
+#' episode is drawn from the hazard given that frailty (by inverting the
+#' baseline cumulative hazard), with its type from the event-type model. See
+#' \code{\link{updateFrailty}} and the recurrent-events article, which also
+#' compares this with putting the observed gap history among the covariates.
 #'
 #' The stay length is not part of the backward joint model, so it has to be
 #' supplied. The default, \code{0}, means a recurrence takes no time (a
@@ -63,7 +65,10 @@
 #'   rather than a silent zero. The patient's last row (in the first data
 #'   frame that has the patient) supplies the covariates of later episodes.
 #' @param long_fit_all,survival_fit_all Fits from \code{\link{longitudinalSub}}
-#'   and \code{\link{survivalSub}}, on episode data.
+#'   and \code{\link{survivalSub}}, on episode data. With a gamma frailty in
+#'   the survival sub-model, pass it through \code{\link{updateFrailty}} with the
+#'   patients' earlier episodes (a patient past their first episode without
+#'   them is given the population's frailty distribution, with a warning).
 #' @param prediction_time The time (on the episode clock, as in
 #'   \code{predictRisk()}) the prediction is made at: \code{0} at discharge.
 #' @param horizon Length of the window after \code{prediction_time}, in the
@@ -239,6 +244,47 @@ predictRecurrentCount <- function(data_predict, long_fit_all, survival_fit_all,
     list(event_time = ev, type = ty)
   }
 
+  ### a later episode under a gamma frailty: its length by inverting the
+  ### baseline cumulative hazard at E / (Z exp(lp)), E standard exponential,
+  ### and its type from the event-type model at that length
+  draw_stage_frailty <- function(rows, who, Z, active) {
+    ev <- ty <- matrix(NA_real_, n_p, n_sim)
+    lp <- survival_lp(survival_fit_all, rows)
+    target <- matrix(stats::rexp(n_p * n_sim), n_p, n_sim) / (Z * exp(lp_rows_to_patients(lp, who)))
+    cells <- which(active, arr.ind = TRUE)
+    if (nrow(cells) == 0) return(list(event_time = ev, type = ty))
+    row_of_cell <- match(cells[, 1], who)
+    cum_basehaz_all <- survival_cum_basehaz(survival_fit_all)
+    strata <- survival_patient_strata(survival_fit_all, rows)
+    gap <- rep(NA_real_, nrow(cells))
+    if (is.null(strata)) {
+      gap <- invert_cum_basehaz(cum_basehaz_all, target[cells])
+    } else {
+      for (st in unique(strata[row_of_cell])) {
+        k <- which(strata[row_of_cell] == st)
+        gap[k] <- invert_cum_basehaz(cum_basehaz_all[cum_basehaz_all$strata == st, c("hazard", "time")],
+                                     target[cells][k])
+      }
+    }
+    ev[cells] <- gap
+    ty[cells] <- 0
+    if (has_cr) {
+      finite <- which(is.finite(gap))
+      if (length(finite) > 0) {
+        d <- rows[row_of_cell[finite], , drop = FALSE]
+        d[[survival_variable]] <- gap[finite]
+        ty[cells[finite, , drop = FALSE]] <- stats::rbinom(length(finite), 1,
+                                                           event_type_prob(survival_fit_all, d))
+      }
+    }
+    list(event_time = ev, type = ty)
+  }
+  lp_rows_to_patients <- function(lp, who) {
+    out <- rep(NA_real_, n_p)
+    out[who] <- lp
+    out
+  }
+
   ## stage 1: the open episode, given its biomarkers
   s1 <- draw_stage(data_predict, prediction_time)
   no_draw <- pids[rowSums(!is.na(s1$event_time)) == 0]
@@ -265,6 +311,35 @@ predictRecurrentCount <- function(data_predict, long_fit_all, survival_fit_all,
   shared <- Reduce(intersect, lapply(last_rows, names))
   last_rows <- lapply(last_rows, function(r) r[, shared, drop = FALSE])
 
+  ### with a gamma frailty, each path draws the patient's frailty given their
+  ### history and the open episode's drawn length, and carries it on to the
+  ### later episodes, which are then drawn from the conditional hazard
+  frail <- survival_fit_all$frailty
+  if (!is.null(frail)) {
+    last_df <- do.call(rbind, last_rows)
+    if (any(has_episode) && episode_variable %in% names(last_df) && is.numeric(last_df[[episode_variable]])) {
+      known <- if (is.null(frail$posterior) || !frail$variable %in% names(last_df)) rep(FALSE, n_p) else
+        id_label(last_df[[frail$variable]]) %in% frail$posterior$group
+      later <- !known & last_df[[episode_variable]] > 1
+      if (any(later)) {
+        warning(sprintf(paste0(
+          "%d of %d patient(s) are past their first episode (`%s` > 1) but have no earlier episodes ",
+          "attached to the survival sub-model: their frailty is taken from the population, ignoring their ",
+          "history. Pass `survival_fit_all` through updateFrailty() with their earlier episodes."),
+          sum(later), n_p, episode_variable), call. = FALSE)
+      }
+    }
+    lp_open <- survival_lp(survival_fit_all, last_df)
+    frail_open <- frailty_params(survival_fit_all, last_df)
+    ### the frailty given the history and the open episode's drawn length (on
+    ### the episode clock): one more event, and its cumulative hazard
+    g1 <- s1$event_time
+    g1[is.na(g1)] <- 0
+    h1 <- cum_basehaz_by_strata(survival_fit_all, survival_patient_strata(survival_fit_all, last_df), g1)
+    Z <- matrix(stats::rgamma(n_p * n_sim, shape = frail_open$shape + 1,
+                              rate = frail_open$rate + exp(lp_open) * h1), n_p, n_sim)
+  }
+
   stage <- 1L
   capped <- FALSE
   repeat {
@@ -289,7 +364,8 @@ predictRecurrentCount <- function(data_predict, long_fit_all, survival_fit_all,
       row[[time_variable]] <- 0
       row
     }))
-    s2 <- draw_stage(new_rows, 0)
+    s2 <- if (is.null(frail)) draw_stage(new_rows, 0) else
+      draw_stage_frailty(new_rows, who, Z, active)
     if (any(active & is.na(s2$event_time))) {
       stop("A later episode could not be simulated for some patient(s); check that `data_predict`'s covariates ",
            "(including the episode counter) are complete.", call. = FALSE)
@@ -321,6 +397,16 @@ predictRecurrentCount <- function(data_predict, long_fit_all, survival_fit_all,
               capped_fraction = capped_fraction)
   class(out) <- "predictRecurrentCount.BJM"
   out
+}
+
+## probability of event type 1 (the glm's response) for each row of `d`, which
+## holds the survival time: the event-type model of survivalSub() evaluated
+## as conditionalDT() does
+event_type_prob <- function(survival_fit_all, d) {
+  glm_fit <- survival_fit_all$glm_fit
+  rhs <- stats::delete.response(stats::terms(glm_fit))
+  mf <- model.frame(rhs, d, na.action = stats::na.pass, xlev = glm_fit$xlevels)
+  stats::plogis(c(model.matrix(rhs, mf) %*% glm_fit$coefficients))
 }
 
 ## first n elements (base R only: utils is not imported)

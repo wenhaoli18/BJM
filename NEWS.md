@@ -2,6 +2,35 @@
 
 ## New features
 
+* Recurrent events: the survival sub-model of `buildRecurrentEpisodes()`
+  episodes can now have a gamma frailty shared by each patient's episodes,
+  `Surv(gap, event_any) ~ covariates + frailty(id)`, and the new
+  `updateFrailty()` -- **experimental** -- attaches each patient's frailty
+  distribution given their earlier episodes (gamma, with shape
+  `1/theta + D` and rate `1/theta + H`: their number of events and the
+  cumulative hazard they were exposed to) for `predictRisk()`,
+  `predictRecurrentCount()` and the other prediction functions to average
+  over. `predictRecurrentCount()` draws the frailty on each simulated path,
+  given the earlier episodes and the length drawn for the open one, and
+  carries it on to the later episodes. In simulations with a strong
+  frailty (2,000 patients to fit, 6 repetitions), the coefficients of age
+  and sex went from about 40% too small to within 10% of the truth, the
+  inflated effect of the episode number (+36%) to -2%, and the calibration
+  slope of the expected count at the 2nd discharge from 0.84 to 0.93 (0.97-0.99
+  with no frailty to model); see the recurrent-events article. The
+  next-event predictions ranked patients better with the history but were
+  too moderate (calibration slope 1.2-1.5) when the biomarker also depends
+  on the frailty; putting the gap history in the longitudinal sub-model too
+  brought them to 1.03-1.26, at the cost of more extreme expected counts at
+  the 2nd discharge (0.87).
+  `survivalSub()` computes the baseline hazard of a frailty fit with the
+  fitted frailties as offsets: before, a `frailty(id)` term was accepted
+  but `survival::basehaz()`, which leaves them out, gave a baseline hazard
+  about a third of the right one in the simulations, and predictions came
+  out too low. Only a gamma frailty is supported; `transportBJM()`,
+  `survivalSubExternal()`, `fitImputedBJM()` and interval-censored outcomes
+  refuse a frailty term.
+
 * `fitImputedBJM()` now defaults to `n_imputations = 3, n_thin = 1` (was
   5 and 2): 8 stochastic-EM iterations instead of 14, about 1.5 times
   faster. In temporal hold-outs on `pbc2` and `prothro` (burn-in 1-10,
@@ -161,13 +190,14 @@
 
 ## Documentation
 
-* `predictRecurrentCount()`'s limitation under a patient-level frailty is
-  now described as simulations showed it -- the fitted episode effect
+* `predictRecurrentCount()`'s help now describes what a patient-level
+  frailty does to it, as simulations showed it -- the fitted episode effect
   absorbs the selection of frail patients into later episodes, and the
-  expected counts come out too extreme, rather than too narrow -- and the
-  recurrent-events article has a new section on putting the observed gap
-  history (first-episode indicator, mean log gap) among the survival
-  sub-model's covariates, with simulation results.
+  expected counts come out too extreme, rather than too narrow -- and how
+  to model it (`updateFrailty()`, above). The recurrent-events article has
+  a new section comparing the frailty with putting the observed gap history
+  (first-episode indicator, mean log gap) among the survival sub-model's
+  covariates, with simulation results.
 
 * Help pages that give a percentage (e.g. `cifPlot()`'s `conf_int`,
   `calibrationPlot()`, `imputeLongitudinal()`) no longer lose the rest of
