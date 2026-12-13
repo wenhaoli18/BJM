@@ -25,7 +25,14 @@
 #' survival outcome T.
 #' @keywords internal
 conditionalDT = function(data_predict_all, long_fit_all, survival_fit_all, l_i){
-  
+
+  ### beyond survivalSub()'s cr_time_cap (by default the largest event time
+  ### the model was fit on) the time effect is held constant rather than
+  ### extrapolated: in a pbc3 hold-out with 3 years of follow-up a linear
+  ### effect carried on to 10 years doubled the predicted incidence of
+  ### transplantation and cut that of death by a third
+  l_i = cap_event_type_time(l_i, survival_fit_all)
+
   ### extract data to calculate the conditional probability
   num <- as.character(nlme::splitFormula(long_fit_all$long_sub_random[[1]], "|")[[2]])[2]
   data.surv =  data_predict_all[[1]][!duplicated(data_predict_all[[1]][num]), ]

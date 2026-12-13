@@ -109,6 +109,11 @@
     cat(sprintf("  Residual deviance : %.2f  on %d df\n",
                 stats::deviance(glm_fit), glm_fit$df.residual))
     cat(sprintf("  AIC : %.2f\n", stats::AIC(glm_fit)))
+    cap <- x$cr_time_cap
+    if (!is.null(cap) && is.finite(cap)) {
+      cat(sprintf("  Time effect held constant beyond %s = %s (cr_time_cap)\n",
+                  survival_time_variable(x), format(signif(cap, digits))))
+    }
 
     if (extended) {
       cat(sprintf("  BIC : %.2f\n", stats::BIC(glm_fit)))

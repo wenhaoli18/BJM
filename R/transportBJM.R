@@ -134,7 +134,9 @@ transportBJM <- function(survival_fit_all, method = c("baseline", "recalibrate",
 
   out <- source_fit
   if (method != "unlabeled" && isTRUE(update_event_type) && length(source_fit$form_conditional_cr) != 0) {
-    out$glm_fit <- refit_event_type(source_fit, data_target)
+    refit <- refit_event_type(source_fit, data_target)
+    out$glm_fit <- refit$glm_fit
+    out$cr_time_cap <- refit$cr_time_cap
     transport$event_type_updated <- TRUE
   }
   out$transport <- transport
@@ -200,13 +202,23 @@ transport_labeled <- function(source_fit, data_target, method) {
 }
 
 #' Refit the event-type model on the target
+#' @return A list with the refit \code{glm_fit} and its \code{cr_time_cap}:
+#'   recomputed from the target's event times when the source's was
+#'   \code{"auto"}, the source's otherwise.
 #' @keywords internal
 refit_event_type <- function(source_fit, data_target) {
   y <- target_surv(source_fit, data_target)
   assert_vars_in_data(all.vars(source_fit$form_conditional_cr), data_target,
                       "form_conditional_cr", "data_target")
-  stats::glm(source_fit$form_conditional_cr, data_target[y$status == 1 & !is.na(y$status), , drop = FALSE],
-             family = stats::binomial)
+  events <- data_target[y$status == 1 & !is.na(y$status), , drop = FALSE]
+  time_var <- survival_time_variable(source_fit)
+  cap <- source_fit$cr_time_cap
+  if (isTRUE(source_fit$cr_time_cap_auto)) {
+    cap <- resolve_cr_time_cap("auto", source_fit$form_conditional_cr, time_var, y$time[y$status == 1])
+  }
+  glm_fit <- fit_event_type_glm(source_fit$form_conditional_cr, events, time_var, cap)
+  warn_few_event_type(glm_fit)
+  list(glm_fit = glm_fit, cr_time_cap = cap)
 }
 
 #' The "unlabeled" method of transportBJM()

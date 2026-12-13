@@ -249,7 +249,10 @@ fitImputedBJM <- function(data_survival, data_fit_all, form_marginal_surv,
     d[[event_time]][cens] <- unname(T_values[bounds$id])
     d[[event_type]][cens] <- unname(D_values[bounds$id])
     out <- survival_fit_all
-    out$glm_fit <- stats::glm(form_conditional_cr, data = d, family = stats::binomial)
+    ### the drawn times of the censored lie beyond their censoring times,
+    ### often beyond the cap: capped as at prediction, they do not tilt the
+    ### time effect within the follow-up
+    out$glm_fit <- fit_event_type_glm(form_conditional_cr, d, event_time, survival_fit_all$cr_time_cap)
     out
   }
   # the survival model's tail warning would repeat for every censored subject

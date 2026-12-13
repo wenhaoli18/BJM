@@ -111,6 +111,9 @@ test_that("fitImputedBJM refits the event-type model on the draws and accepts a 
   expect_true(any(grepl("^cr\\.", colnames(fit$trace))))
   # the marginal model is the one passed in
   expect_identical(fit$survival_fit_all$coxph_fit, sf$coxph_fit)
+  # the drawn event times beyond the last observed event enter the refit capped
+  expect_equal(fit$survival_fit_all$cr_time_cap, sf$cr_time_cap)
+  expect_lte(max(fit$survival_fit_all_list[[1]]$glm_fit$data$years), sf$cr_time_cap)
 })
 
 test_that("fitImputedBJM handles an ordinal biomarker", {
