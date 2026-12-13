@@ -56,7 +56,7 @@ summary(survival_fit_all)
 #>  Marginal Survival Sub-model  [Cox PH]
 #> -----------------------------------------------------------------
 #>  Formula: Surv(years, status3) ~ age + sex
-#> <environment: 0x62195e131620>
+#> <environment: 0x63a7b8b191c0>
 #> 
 #>          Coef exp(Coef)        SE      z p-value   
 #> age  0.020411  1.020621  0.007584  2.691 0.00712 **
@@ -77,7 +77,7 @@ summary(survival_fit_all)
 #>  Conditional Competing-Risks Sub-model  [Logistic GLM]
 #> -----------------------------------------------------------------
 #>  Formula: status4 ~ years + age + sex
-#> <environment: 0x62195e131620>
+#> <environment: 0x63a7b8b191c0>
 #> 
 #>                 Coef       SE      z  p-value    
 #> (Intercept)  5.65622  1.70478  3.318 0.000907 ***
@@ -90,6 +90,7 @@ summary(survival_fit_all)
 #>   Null deviance     : 154.94  on 168 df
 #>   Residual deviance : 115.05  on 165 df
 #>   AIC : 123.05
+#>   Time effect held constant beyond years = 13.89 (cr_time_cap)
 #>   BIC : 135.57
 #>   McFadden R2 : 0.2574
 #> =================================================================

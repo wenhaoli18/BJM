@@ -85,6 +85,7 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/cov_logdens.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/cov_logdens_grid.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/cox_fixed_generation.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/cr_time_cap_helpers.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/cumulative_baseline_at.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/default_next_covariates.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/density_mode.html</loc></url>
@@ -233,6 +234,7 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/transport_unlabeled.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/unlabeled_alpha.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/unsafe_formula_calls.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/warn_few_event_type.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/warn_unsafe_formula_terms.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/window_status_probs.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/with_generation.html</loc></url>

@@ -98,7 +98,7 @@ aggregate(cbind(risk_3_years = event == 1 & event_time <= landmark + 3) ~ landma
           data = futures, FUN = mean)
 #>   landmark risk_3_years
 #> 1        1        0.036
-#> 2        3        0.102
+#> 2        3        0.094
 #> 3        5        0.212
 ```
 
@@ -249,8 +249,8 @@ aggregate(cbind(death_5_years = event == 1 & status4 == 0 & event_time <= 5,
                 event_free_14_years = event == 0) ~ id,
           data = virtual_futures, FUN = mean)
 #>       id death_5_years transplant_5_years event_free_14_years
-#> 1 age 40         0.167              0.109               0.387
-#> 2 age 70         0.420              0.002               0.207
+#> 1 age 40         0.158              0.107               0.421
+#> 2 age 70         0.420              0.002               0.208
 ```
 
 The cumulative incidence of each event type, computed from the draws:
@@ -325,7 +325,7 @@ prognosis <- aggregate(cbind(twin_serBilir = serBilir) ~ id, data = trial_twins,
 trial <- merge(visit_2y, prognosis, by = "id")
 
 cor(trial$twin_serBilir, trial$serBilir_2y)
-#> [1] 0.8127241
+#> [1] 0.8132816
 ```
 
 The treatment effect on bilirubin at year 2, without and with the twin’s
@@ -339,13 +339,13 @@ rbind(unadjusted = coef(summary(unadjusted))["drugD-penicil", ],
       twin_adjusted = coef(summary(adjusted))["drugD-penicil", ])
 #>                  Estimate Std. Error    t value  Pr(>|t|)
 #> unadjusted    -0.03056175 0.15509068 -0.1970573 0.8439663
-#> twin_adjusted -0.07974984 0.09044913 -0.8817093 0.3789096
+#> twin_adjusted -0.07850924 0.09033125 -0.8691260 0.3857385
 
 # sample size the unadjusted analysis would need for the same precision,
 # relative to the trial's
 (coef(summary(unadjusted))["drugD-penicil", "Std. Error"] /
    coef(summary(adjusted))["drugD-penicil", "Std. Error"])^2
-#> [1] 2.940103
+#> [1] 2.947782
 ```
 
 Both analyses agree that D-penicillamine has no clear effect on

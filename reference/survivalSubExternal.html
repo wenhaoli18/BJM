@@ -175,7 +175,8 @@ no <code>generation</code> column it is taken as 1.</p>
 <span>  form_conditional_cr <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  generation <span class="op">=</span> <span class="st">"generation"</span>,</span>
 <span>  tail_hr <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  splice <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span>  splice <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  cr_time_cap <span class="op">=</span> <span class="st">"auto"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -208,6 +209,15 @@ study against the external cohort, or a positive number to fix it.</p></dd>
 <dd><p>If <code>TRUE</code> (default), use the study's own baseline up to
 its last follow-up and the external shape only beyond it (see Details).
 Not available for a stratified Cox model.</p></dd>
+
+
+<dt id="arg-cr-time-cap">cr_time_cap<a class="anchor" aria-label="anchor" href="#arg-cr-time-cap"></a></dt>
+<dd><p>As in <code><a href="survivalSub.html">survivalSub</a></code>. The event-type model
+is fit to both cohorts (without the generation term), so with
+<code>"auto"</code> its time effect is estimated up to, and held constant
+beyond, the last event of either cohort. This is how a study with few
+events of one type, or short follow-up, borrows the event-type
+probabilities, and their change over time, from the external cohort.</p></dd>
 
 </dl></div>
     <div class="section level2">

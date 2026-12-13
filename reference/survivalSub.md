@@ -27,7 +27,8 @@ survivalSub(
   form_conditional_cr,
   event_time = NULL,
   baseline = c("spline", "piecewise"),
-  df = NULL
+  df = NULL,
+  cr_time_cap = "auto"
 )
 ```
 
@@ -51,12 +52,9 @@ survivalSub(
   `event_type ~ covariates`, passed to
   [`glm`](https://rdrr.io/r/stats/glm.html) with `family = binomial`.
   Set to `NULL` when there is only a single event type (no competing
-  risks). The survival time may enter through a transformation or an
-  interaction. Prediction integrates over event times beyond the last
-  follow-up, where a linear time effect extrapolates the event-type
-  probabilities on the logit scale; with short follow-up, holding it
-  constant beyond a time \\\tau\\, e.g. `status ~ pmin(time, 5) + age`,
-  is often safer.
+  risks). The survival time may enter as a plain term, through a
+  transformation (e.g. a spline) or in an interaction. Beyond
+  `cr_time_cap` its effect is held constant (see there).
 
 - event_time:
 
@@ -74,6 +72,28 @@ survivalSub(
 
   Only for an interval-censored outcome: spline degrees of freedom
   (default 3) or number of pieces (default 6).
+
+- cr_time_cap:
+
+  The event time beyond which the event-type model holds the effect of
+  the survival time constant: the event-type probabilities at any later
+  time are those at `cr_time_cap`, as if the formula had
+  `pmin(time, cr_time_cap)` in place of `time`. Prediction integrates
+  over event times beyond the last follow-up, where the fitted time
+  effect would otherwise be extrapolated on the logit scale. In a
+  temporal hold-out on `pbc3` (follow-up cut at 3 years; death against
+  transplantation; `status4 ~ years + age + sex`; risks from time 0 by
+  the survival sub-model alone), the predicted 8-10-year cumulative
+  incidence of transplantation was 1.9-2.4 times the observed with the
+  linear effect extrapolated and 0.91-1.01 times with it held constant;
+  that of death, 0.57-0.70 and 0.86-0.93 times (all-cause, which the
+  event-type model does not affect: 0.88-0.93 times). `"auto"` (default)
+  uses the largest event time the model is fit on (for an
+  interval-censored outcome, the largest right end of an observed
+  event's interval), so the fit itself is unchanged and only the
+  extrapolation is. A number sets the time instead; the model is then
+  fit with the survival time capped there. `Inf` extrapolates the fitted
+  time effect, as earlier versions of BJM did.
 
 ## Value
 
@@ -98,6 +118,19 @@ An object of class `"survivalSub.BJM"`, a named list with elements:
 - form_conditional_cr:
 
   The `form_conditional_cr` formula, as supplied (or `NULL`).
+
+- cr_time_cap:
+
+  The time beyond which the event-type model's time effect is held
+  constant (`Inf` when it is not, or when the model does not use the
+  survival time; `NULL` without competing risks).
+
+- cr_time_cap_auto:
+
+  Whether `cr_time_cap` was `"auto"`, so that a refit of the event-type
+  model on other data (e.g. by
+  [`transportBJM`](https://wenhaoli18.github.io/BJM/reference/transportBJM.md))
+  recomputes it there.
 
 ## Details
 
@@ -128,6 +161,26 @@ places these subjects' event times according to that extrapolation.
 are of this kind: when they are a large share of all events (in
 simulations, around a third or more), results can depend noticeably on
 the assumed shape of the early hazard.
+
+**Few events of one type.** The event-type model is a logistic
+regression among the subjects with an event, so its precision is set by
+the rarer event type. With fewer than 10 events of one type,
+`survivalSub()` warns: no form of the model can then say how the chance
+of that type changes over time, and the predicted risk of each type (not
+the all-cause risk) is unreliable, more so beyond the last follow-up. In
+the `pbc3` hold-out of `cr_time_cap` (8 transplants), bootstrap refits
+with the time effect held constant predicted a 10-year cumulative
+incidence of transplantation of 1.01 times the observed in the median,
+but 95% of them lay between 0.41 and 1.66 times, against 0.62-1.30 with
+the 29 transplants of the full follow-up. Leaving the time effect out
+(`status4 ~ age + sex`) narrowed the range at the cost of bias (median
+0.69). The information has to come from elsewhere: an external cohort
+with longer follow-up
+([`survivalSubExternal`](https://wenhaoli18.github.io/BJM/reference/survivalSubExternal.md)
+fits the event-type model to both cohorts). With half of `pbc3` as the
+study (cut at 3 years, about 4 transplants) and the other half as the
+external cohort, the range narrowed from 0.36-2.06 to 0.56-1.22 times
+the observed.
 
 ## Examples
 

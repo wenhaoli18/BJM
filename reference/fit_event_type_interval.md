@@ -16,6 +16,14 @@ fit_event_type_interval(
   data,
   form_marginal_surv,
   form_conditional_cr,
-  event_time
+  event_time,
+  cap = NULL
 )
 ```
+
+## Arguments
+
+- cap:
+
+  The fit's `cr_time_cap` (see
+  [`fit_event_type_glm()`](https://wenhaoli18.github.io/BJM/reference/cr_time_cap_helpers.md)).

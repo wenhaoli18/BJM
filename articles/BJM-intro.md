@@ -107,6 +107,7 @@ survival_fit_all
 #>   Null deviance     : 154.94  on 168 df
 #>   Residual deviance : 115.05  on 165 df
 #>   AIC : 123.05
+#>   Time effect held constant beyond years = 13.89 (cr_time_cap)
 #> =================================================================
 ```
 

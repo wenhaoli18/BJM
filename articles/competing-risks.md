@@ -87,9 +87,11 @@ fits both, from one row per patient:
 - `form_marginal_surv`, a Cox model for the time to the first event of
   either type (`status3`);
 - `form_conditional_cr`, a logistic regression for the event type
-  (`status4`) among the patients who had an event. It must contain the
-  event time (`years`), as a plain linear term: this is how the chance
-  of each type can change over time.
+  (`status4`) among the patients who had an event. With the event time
+  (`years`) in it, the chance of each type can change over time; it may
+  enter as a plain term, a transformation or a spline. Beyond the last
+  event time the model was fit on, the time effect is held constant (see
+  “Things to watch for”).
 
 ``` r
 
@@ -143,6 +145,7 @@ survival_fit
 #>   Null deviance     : 154.94  on 168 df
 #>   Residual deviance : 115.05  on 165 df
 #>   AIC : 123.05
+#>   Time effect held constant beyond years = 13.89 (cr_time_cap)
 #> =================================================================
 ```
 
@@ -302,7 +305,7 @@ risk_by_type <- predictRisk(list(patient, patient), long_fit_by_type, survival_f
                             survival_variable_all = list(), survival_trans_function = list())
 c(death = unname(risk_by_type$risk_prob_1), transplant = unname(risk_by_type$risk_prob_2))
 #>      death transplant 
-#> 0.22569139 0.01561191
+#> 0.22569431 0.01561211
 ```
 
 ## Step 4: future biomarker values with `predictLongitudinal()`
@@ -444,8 +447,26 @@ an example on held-out data.
 - **Censored patients** have an `NA` event type. They are used by the
   Cox model but not by the event-type model, and not by the biomarker
   models, which are fit on the patients with an event.
-- **The event time in the event-type model** must be a plain linear term
-  (`years`, not `log(years)` or a spline): the predictions integrate
-  over it.
+- **The event time in the event-type model, beyond the follow-up.** The
+  predictions integrate over event times after the last follow-up, where
+  the event-type model has no data. There
+  [`survivalSub()`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)
+  holds the time effect at its value at the last event time the model
+  was fit on (`cr_time_cap = "auto"`, reported by
+  [`print()`](https://rdrr.io/r/base/print.html)) instead of
+  extrapolating it. In a hold-out on `pbc3` with 3 years of follow-up,
+  extrapolating a linear `years` effect doubled the predicted 8-10-year
+  incidence of transplantation and cut that of death by a third; held
+  constant, both were within 14% of the observed. `cr_time_cap = 5`
+  holds it constant from 5 years on, `cr_time_cap = Inf` extrapolates
+  it.
+- **Few events of one type.**
+  [`survivalSub()`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)
+  warns when one event type has fewer than 10 events. The risk of each
+  type (not the all-cause risk) is then unreliable whatever the form of
+  the event-type model; an external cohort with longer follow-up,
+  through
+  [`survivalSubExternal()`](https://wenhaoli18.github.io/BJM/reference/survivalSubExternal.md),
+  can supply the missing information.
 - **The outcome columns are unknown for a new patient.** Set `years` and
   `status4` to `NA` in the prediction data, or leave `status4` out.

@@ -52,7 +52,8 @@ survivalSubExternal(
   form_conditional_cr = NULL,
   generation = "generation",
   tail_hr = NULL,
-  splice = TRUE
+  splice = TRUE,
+  cr_time_cap = "auto"
 )
 ```
 
@@ -85,6 +86,17 @@ survivalSubExternal(
   If `TRUE` (default), use the study's own baseline up to its last
   follow-up and the external shape only beyond it (see Details). Not
   available for a stratified Cox model.
+
+- cr_time_cap:
+
+  As in
+  [`survivalSub`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md).
+  The event-type model is fit to both cohorts (without the generation
+  term), so with `"auto"` its time effect is estimated up to, and held
+  constant beyond, the last event of either cohort. This is how a study
+  with few events of one type, or short follow-up, borrows the
+  event-type probabilities, and their change over time, from the
+  external cohort.
 
 ## Value
 

@@ -212,8 +212,10 @@ first event of either type (<code>status3</code>);</li>
 <li>
 <code>form_conditional_cr</code>, a logistic regression for the
 event type (<code>status4</code>) among the patients who had an event.
-It must contain the event time (<code>years</code>), as a plain linear
-term: this is how the chance of each type can change over time.</li>
+With the event time (<code>years</code>) in it, the chance of each type
+can change over time; it may enter as a plain term, a transformation or
+a spline. Beyond the last event time the model was fit on, the time
+effect is held constant (see “Things to watch for”).</li>
 </ul>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">survival_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/survivalSub.html">survivalSub</a></span><span class="op">(</span></span>
@@ -266,6 +268,7 @@ term: this is how the chance of each type can change over time.</li>
 <span><span class="co">#&gt;   Null deviance     : 154.94  on 168 df</span></span>
 <span><span class="co">#&gt;   Residual deviance : 115.05  on 165 df</span></span>
 <span><span class="co">#&gt;   AIC : 123.05</span></span>
+<span><span class="co">#&gt;   Time effect held constant beyond years = 13.89 (cr_time_cap)</span></span>
 <span><span class="co">#&gt; =================================================================</span></span></code></pre></div>
 <p>“Cause 1” is the event type coded 0, death, and “cause 2” the type
 coded 1, transplantation, the same order the predictions below use. The
@@ -396,7 +399,7 @@ about which event is coming:</p>
 <span>                            survival_variable_all <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, survival_trans_function <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>death <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">risk_by_type</span><span class="op">$</span><span class="va">risk_prob_1</span><span class="op">)</span>, transplant <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">risk_by_type</span><span class="op">$</span><span class="va">risk_prob_2</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      death transplant </span></span>
-<span><span class="co">#&gt; 0.22569139 0.01561191</span></span></code></pre></div>
+<span><span class="co">#&gt; 0.22569431 0.01561211</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="step-4-future-biomarker-values-with-predictlongitudinal">Step 4: future biomarker values with
@@ -505,9 +508,25 @@ type. They are used by the Cox model but not by the event-type model,
 and not by the biomarker models, which are fit on the patients with an
 event.</li>
 <li>
-<strong>The event time in the event-type model</strong> must be a
-plain linear term (<code>years</code>, not <code>log(years)</code> or a
-spline): the predictions integrate over it.</li>
+<strong>The event time in the event-type model, beyond the
+follow-up.</strong> The predictions integrate over event times after the
+last follow-up, where the event-type model has no data. There
+<code><a href="../reference/survivalSub.html">survivalSub()</a></code> holds the time effect at its value at the
+last event time the model was fit on (<code>cr_time_cap = "auto"</code>,
+reported by <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>) instead of extrapolating it. In a
+hold-out on <code>pbc3</code> with 3 years of follow-up, extrapolating a
+linear <code>years</code> effect doubled the predicted 8-10-year
+incidence of transplantation and cut that of death by a third; held
+constant, both were within 14% of the observed.
+<code>cr_time_cap = 5</code> holds it constant from 5 years on,
+<code>cr_time_cap = Inf</code> extrapolates it.</li>
+<li>
+<strong>Few events of one type.</strong> <code><a href="../reference/survivalSub.html">survivalSub()</a></code>
+warns when one event type has fewer than 10 events. The risk of each
+type (not the all-cause risk) is then unreliable whatever the form of
+the event-type model; an external cohort with longer follow-up, through
+<code><a href="../reference/survivalSubExternal.html">survivalSubExternal()</a></code>, can supply the missing
+information.</li>
 <li>
 <strong>The outcome columns are unknown for a new patient.</strong>
 Set <code>years</code> and <code>status4</code> to <code>NA</code> in

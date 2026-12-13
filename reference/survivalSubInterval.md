@@ -12,6 +12,7 @@ survivalSubInterval(
   form_conditional_cr,
   event_time,
   baseline,
-  df
+  df,
+  cr_time_cap = "auto"
 )
 ```

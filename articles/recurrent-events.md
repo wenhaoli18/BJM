@@ -300,10 +300,10 @@ count <- predictRecurrentCount(open, long_fit, surv_fit, prediction_time = 0, ho
                                n_sim = 400, max_stages = 30, seed = 1)
 count
 #> Predicted recurrences in (0, 6], 3 patient(s), 400 simulated paths each
-#> mean expected count 1.624; P(>=1) 0.738; P(>=2) 0.434; P(death) 0.779
+#> mean expected count 1.623; P(>=1) 0.738; P(>=2) 0.433; P(death) 0.779
 #> 
 #>  episode_id mean_count p_count_0 p_count_1 p_count_2 p_count_3plus p_ge1 p_ge2
-#>      9001:1       1.74     0.245     0.285     0.165         0.305 0.755 0.470
+#>      9001:1       1.74     0.245     0.287     0.163         0.305 0.755 0.468
 #>      9002:1       1.53     0.270     0.315     0.180         0.235 0.730 0.415
 #>      9003:2       1.60     0.273     0.310     0.175         0.242 0.728 0.417
 #>  p_death

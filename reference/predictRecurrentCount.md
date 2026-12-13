@@ -261,10 +261,10 @@ counts <- predictRecurrentCount(
 )
 counts
 #> Predicted recurrences in (0.7, 3.7], 1 patient(s), 50 simulated paths each
-#> mean expected count 0.480; P(>=1) 0.380; P(>=2) 0.080; P(death) 0.880
+#> mean expected count 0.500; P(>=1) 0.380; P(>=2) 0.100; P(death) 0.860
 #> 
 #>  episode_id mean_count p_count_0 p_count_1 p_count_2 p_count_3plus p_ge1 p_ge2
-#>      9999:2       0.48      0.62       0.3      0.06          0.02  0.38  0.08
+#>      9999:2        0.5      0.62      0.28      0.08          0.02  0.38   0.1
 #>  p_death
-#>     0.88
+#>     0.86
 ```
