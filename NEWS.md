@@ -2,24 +2,65 @@
 
 ## New features
 
-* `fitImputedBJM()` gains `method = "em"`, now the default: the exact
+* New `fitBJM()`, the package's main function, fits both sub-models, the
+  longitudinal one to **every** subject, the censored included, and the
+  new `predict()` method makes dynamic predictions with the fit:
+  `predict(fit, newdata = history, prediction_time = 3, horizon = 3)` for
+  the risk of each event type, `type = "longitudinal"` for a biomarker's
+  future value and `type = "event_time"` for the distribution of the event
+  time. `predict()` passes the sub-models, the time variable and the
+  event-time transformations of the fit to `predictRisk()`,
+  `predictLongitudinal()` and `predictEventTime()`, and a patient's history
+  needs no event-time or event-type column. The usual fit estimates
+  `f(Y | T)` on the subjects with an event, which with many censored
+  subjects are the early events, so prediction extrapolates the event-time
+  effect to long event times and tends to overestimate risk, more so at
+  later landmarks. `fitBJM()` maximizes the observed-data likelihood, in
+  which a censored subject's `f(Y | T)` is averaged over the survival
+  sub-model's distribution of `T > C`. It takes any right-censored data:
+  without censored subjects it is the `nlme::lme()` maximum-likelihood fit,
+  and an interval-censored outcome, `Surv(L, R, type = "interval2")`, is
+  passed to `fitIntervalBJM()`, whose fits now have class
+  `c("fitIntervalBJM", "fitBJM")` and work with `predict()` too. The
+  README and the introductory vignette now use `fitBJM()` and `predict()`.
+  During development the function was called `fitImputedBJM()`, which
+  still works, with a deprecation warning.
+
+* `fitBJM()` fits by exact EM (`method = "em"`, the default): the
   maximum-likelihood fit of the longitudinal sub-model to every subject,
-  the censored included, in place of stochastic EM. A censored subject's
-  likelihood integrates `f(Y | T)` over the survival sub-model's own
-  distribution of `T > C` (its Breslow jumps, merged into `n_grid` cells);
-  with Gaussian biomarkers the random effects integrate out in closed form,
-  so the E-step needs no simulation. The EM is accelerated by SQUAREM, gives
-  the same fit on every run, refits the competing-risks event-type model in
-  the same likelihood, estimates the random-effects covariance jointly across
-  biomarkers, and reports the observed-data log-likelihood (`$loglik`, to
-  compare forms of the event-time effect), the number of parameters and
-  standard errors of the fixed effects from the observed information
-  (Louis' method). Without censoring it reproduces `nlme::lme()`'s ML fit. It
-  is 5-15 times faster than `method = "sem"` (2 s against 35 s with 500
-  subjects and one biomarker, 7 s against 29 s on `pbc3` with three
+  in place of stochastic EM. A censored subject's likelihood integrates
+  `f(Y | T)` over the survival sub-model's own distribution of `T > C` (its
+  Breslow jumps, merged into `n_grid` cells); with Gaussian biomarkers the
+  random effects integrate out in closed form, so the E-step needs no
+  simulation. The EM is accelerated by SQUAREM, gives the same fit on every
+  run, refits the competing-risks event-type model in the same likelihood,
+  estimates the random-effects covariance jointly across biomarkers, and
+  reports the observed-data log-likelihood (`$loglik`, to compare forms of
+  the event-time effect), the number of parameters and standard errors of
+  the fixed effects from the observed information (Louis' method). It is
+  5-15 times faster than `method = "sem"` (2 s against 35 s with 500
+  subjects and one biomarker, 5 s against 27 s on `pbc3` with three
   biomarkers and competing risks). Ordinal biomarkers fall back to `"sem"`.
 
-* `fitImputedBJM()` gains `event_time_cap`, by default the survival
+* `fitBJM(method = "sem")` draws each censored subject's `T > C` from
+  `f(Y | T) f(T)` (with competing risks, `T` and the event type jointly),
+  refits on everyone by stochastic EM and pools the imputations, as
+  `fitIntervalBJM()` does for interval censoring.
+
+* The event-type model that `fitBJM()` refits with competing risks now
+  prints standard errors from the observed information (exact EM; Louis'
+  method) or by Rubin's rules (stochastic EM), and the numbers of events of
+  each type. It used to print the `glm()` summary of the data expanded over
+  the censored subjects' event times, whose standard errors were too small
+  (by about a quarter on `pbc3`) and whose event counts included the
+  expanded rows.
+
+* `fitBJM()` checks `survival_variable_all` and `survival_trans_function`
+  against the data when it fits, as the prediction functions do: a
+  transformed event-time column that its function does not reproduce is an
+  error at fit time.
+
+* `fitBJM()` caps the event time at `event_time_cap`, by default the survival
   sub-model's last follow-up time `tau`: an event time beyond it enters the
   longitudinal and event-type sub-models at `tau`, in the fit and in every
   prediction made with it (`predictRisk()`, `predictLongitudinal()`,
@@ -40,7 +81,22 @@
   spline in the event time, safe now that the censored subjects are in the
   fit, did best.
 
-* `fitImputedBJM(method = "sem")` now defaults to `n_imputations = 3, n_thin = 1` (was
+* In 5-fold cross-validation on `pbc3` (three biomarkers, death with
+  transplantation competing, landmarks 1-3 years, 3-year window, 10 random
+  splits), predicted over observed cumulative incidence of death was 1.04,
+  1.11 and 1.18 for the usual fit and 0.95, 1.00 and 0.99 for `fitBJM()`
+  with `I(exp(-years / 5))` (0.93-1.00 with a natural spline; 0.96-1.01
+  with stochastic EM), with the same or slightly higher AUC. With `years`
+  entering linearly, `fitBJM()` underestimated instead (0.79-0.87), and its
+  log-likelihood was 22 lower at the same number of parameters: compare
+  forms on `fit$loglik`. The bounded form alone also corrects the mean of
+  the events-only fit on `pbc3` (0.97-1.03), but not its individual risks:
+  in the simulation above their correlation with the true risk fell to
+  0.66 at landmark 3, against 0.87-0.97 with `fitBJM()`. See the "Many
+  censored subjects" article on the package website and
+  `simulations/pbc3-cv` in the source repository.
+
+* `fitBJM(method = "sem")` now defaults to `n_imputations = 3, n_thin = 1` (was
   5 and 2): 8 stochastic-EM iterations instead of 14, about 1.5 times
   faster. In temporal hold-outs on `pbc2` and `prothro` (burn-in 1-10,
   imputations 1-5, three seeds each) predictions did not change beyond
@@ -85,25 +141,12 @@
   of the event-type model helps when the follow-up holds too few events of
   one type (8 transplants with a 3-year cut).
 
-* New `fitImputedBJM()` -- **experimental** -- also uses the censored
-  subjects in the longitudinal sub-model. The usual fit estimates
-  `f(Y | T)` on the subjects with an event, which with many censored
-  subjects are the early events, so prediction extrapolates the event-time
-  effect to long event times and tends to overestimate risk, more so at
-  later landmarks. `fitImputedBJM()` draws each censored subject's `T > C`
-  from `f(Y | T) f(T)` (with competing risks, `T` and the event type
-  jointly), refits on everyone by stochastic EM and pools the imputations,
-  as `fitIntervalBJM()` does for interval censoring. On `pbc3` (landmarks
-  1-3 years, 3-year window, 5-fold cross-validation) predicted over observed
-  cumulative incidence of death goes from 1.08-1.32 to 0.99-1.07, with the
-  same AUC (see the "Many censored subjects" article on the package website).
-
 * New `observedLongLogLik()` gives the observed-data log-likelihood of the
   longitudinal sub-model, with the censored subjects contributing through
   `T > C`, to compare longitudinal fits -- for instance the scale of a
   bounded event-time effect such as `I(exp(-years / 5))`.
 
-* `fitImputedBJM()` no longer stops when the starting fit on the subjects
+* `fitBJM()` no longer stops when the starting fit on the subjects
   with an event is singular (few events): the chain then starts from
   everyone. Its help page now says plainly that beyond the last follow-up
   it is only as good as the survival tail -- in simulations it
@@ -114,11 +157,11 @@
   prediction reaches beyond the survival sub-model's last follow-up time.
   `options(BJM.check_extrapolation = FALSE)` turns it off.
 
-* `fitImputedBJM()` takes `biomarker_type`, so ordinal biomarkers are fit
+* `fitBJM()` takes `biomarker_type`, so ordinal biomarkers are fit
   with `ordinal::clmm()` as in `longitudinalSub()` (they were fit as
   continuous), and `observedLongLogLik()` uses the copula densities for them.
 
-* `fitImputedBJM()` refits the competing-risks event-type model on every
+* `fitBJM()` refits the competing-risks event-type model on every
   draw (`refit_event_type = TRUE`), accepts a ready survival sub-model
   (`survival_fit_all`, e.g. from `survivalSubExternal()`), and reports the
   survival tail's truncation warning once instead of once per subject and
@@ -140,7 +183,7 @@
 * `predictRisk()` now warns, once per session, when the longitudinal
   sub-model has no more subjects than the survival sub-model has events
   while at least 30% of the subjects are censored, pointing to
-  `fitImputedBJM()`. `options(BJM.check_complete_case = FALSE)` turns it off.
+  `fitBJM()`. `options(BJM.check_complete_case = FALSE)` turns it off.
 
 * Internal: `imputeEventTime()` draws the event type of a right-censored
   subject under competing risks (returned in the `"event_type"` attribute).
@@ -199,6 +242,10 @@
 
 ## Documentation
 
+* The reference index on the package website starts with `fitBJM()` and
+  `predict()`, then the sub-models and the lower-level prediction
+  functions.
+
 * `predictRecurrentCount()`'s limitation under a patient-level frailty is
   now described as simulations showed it -- the fitted episode effect
   absorbs the selection of frail patients into later episodes, and the
@@ -208,8 +255,8 @@
   sub-model's covariates, with simulation results.
 
 * Help pages that give a percentage (e.g. `cifPlot()`'s `conf_int`,
-  `calibrationPlot()`, `imputeLongitudinal()`) no longer lose the rest of
-  the line after the `%` sign.
+  `calibrationPlot()`, `imputeLongitudinal()`, `predictEventTime()`,
+  `fitBJM()`) no longer lose the rest of the line after the `%` sign.
 
 # BJM 0.3.1
 

@@ -34,9 +34,11 @@ coefficients are attenuated. This article shows the experimental
 interval-censoring support in BJM:
 
 - `survivalSub()` fits the survival sub-model to `Surv(L, R, type = "interval2")`;
-- `fitIntervalBJM()` fits the longitudinal sub-model by imputing $T$;
-- `predictRisk()` and `predictLongitudinal()` account for the event being
-  possibly already present, but not yet detected, at the prediction time;
+- `fitIntervalBJM()` fits the longitudinal sub-model by imputing $T$
+  (`fitBJM()` passes an interval-censored outcome to it);
+- `predict()`, like `predictRisk()` and `predictLongitudinal()`, accounts
+  for the event being possibly already present, but not yet detected, at
+  the prediction time;
 - `performancePlot()` and `calibrationPlot()` evaluate the predictions.
 
 ```{r setup, message = FALSE}
@@ -127,6 +129,9 @@ multiple imputation:
 
 Step 3 uses the backward model's own structure: $f(Y \mid T)$ on a grid of
 event times is exactly what dynamic prediction already computes.
+`fitBJM()`, the package's main fitting function, calls `fitIntervalBJM()`
+when `form_marginal_surv` is interval-censored, so the same call with
+`fitBJM()` gives the same fit.
 
 ```{r fit}
 fit <- fitIntervalBJM(
@@ -175,12 +180,14 @@ years the midpoint bias grew to about 9%, and `fitIntervalBJM()` left about
 
 ## Dynamic prediction between visits
 
-`fit$survival_fit_all` and `fit$long_fit_all` plug into the usual prediction
-functions; `fit$long_fit_all` combines the imputations (the pooled fixed
-effects and the averaged variances), so a prediction does not hinge on any
-single imputation. One thing changes: an event is only detected at a visit, so at a
+`predict(fit, ...)` passes `fit$survival_fit_all` and `fit$long_fit_all`,
+with the fit's settings, to the usual prediction functions;
+`fit$long_fit_all` combines the imputations (the pooled fixed effects and
+the averaged variances), so a prediction does not hinge on any single
+imputation. One thing changes: an event is only detected at a visit, so at a
 prediction time $s$ between visits, a patient is known to be event-free only
-up to their last visit $V$, not up to $s$. `predictRisk()` therefore returns
+up to their last visit $V$, not up to $s$. The predicted risk
+(`predictRisk()`) therefore holds
 
 - `risk_prob_1`: $P(s < T \le s + \text{horizon} \mid T > V, \text{history})$;
 - `prob_undetected_1`: $P(V < T \le s \mid T > V, \text{history})$, the
@@ -192,10 +199,8 @@ at_risk <- with(study$surv, id[(is.na(R) & L >= 4) | (!is.na(R) & R > 4)])[1:6]
 history <- study$long[study$long$id %in% at_risk & study$long$year <= 4, ]
 history$Tev <- NA          # unknown for a patient still being followed
 tapply(history$year, history$id, max)   # each patient's last visit V
-risk <- predictRisk(list(history), fit$long_fit_all, fit$survival_fit_all,
-                    prediction_time = 4, horizon = 2, time_variable = "year",
-                    survival_variable_all = NULL, survival_trans_function = NULL,
-                    bandcount1 = 20, bandcount2 = 40)
+risk <- predict(fit, newdata = history, prediction_time = 4, horizon = 2,
+                bandcount1 = 20, bandcount2 = 40)
 risk
 ```
 
