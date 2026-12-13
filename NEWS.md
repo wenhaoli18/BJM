@@ -50,6 +50,13 @@
   5-15 times faster than `method = "sem"` (2 s against 35 s with 500
   subjects and one biomarker, 5 s against 27 s on `pbc3` with three
   biomarkers and competing risks). Ordinal biomarkers fall back to `"sem"`.
+  The fitted `lme()` objects in `fit$long_fit_all` carry the EM's
+  coefficients, residual variance and standard errors, but still hold the
+  starting fit's residuals, random effects and log-likelihood. With censored
+  subjects, its printout therefore gives the numbers of subjects and
+  observations the EM used, the censored included, in place of `lme()`'s
+  log-likelihood, AIC and BIC, and `plot()` draws only the random-effects
+  correlations (`which = "corr"`, then the default).
 
 * `fitBJM(method = "sem")` draws each censored subject's `T > C` from
   `f(Y | T) f(T)` (with competing risks, `T` and the event type jointly),
@@ -230,6 +237,10 @@
   risks without a biomarker) returned a plot that failed when drawn
   ("object 'scale_prob' not found"). Its help page said `NULL` draws the
   first biomarker; it draws the risks alone.
+
+* `summary()` of a longitudinal sub-model with a single random effect (one
+  biomarker with a random intercept only) failed when computing the
+  correlations of the random-effects covariance.
 
 * `imputeLongitudinal(method = "miwae"/"diffusion", history = TRUE)` no
   longer breaks down when some subjects were never measured for a

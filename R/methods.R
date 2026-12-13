@@ -291,7 +291,10 @@ summary.survivalSub.BJM <- function(object, digits = 4, ...) {
     for (m in seq_len(M)) {
       nm <- if (!is.null(names(long_sub_fixed)[m]) && names(long_sub_fixed)[m] != "")
               names(long_sub_fixed)[m] else paste0("Outcome ", m)
-      if (biomarker_type[m] == "continuous") {
+      if (!is.null(x$em_counts)) {
+        n_subj <- x$em_counts[[m]][["subjects"]]
+        n_obs  <- x$em_counts[[m]][["observations"]]
+      } else if (biomarker_type[m] == "continuous") {
         n_subj <- lfit[[m]]$dims$ngrps[1]
         n_obs  <- lfit[[m]]$dims$N
       } else {
@@ -334,12 +337,20 @@ summary.survivalSub.BJM <- function(object, digits = 4, ...) {
 
       cat("\n")
       cat(sprintf("  Residual std. error (sigma): %.4f\n", fit_m$sigma))
-      cat(sprintf("  n (subjects) = %d,  N (observations) = %d\n",
-                  fit_m$dims$ngrps[1], fit_m$dims$N))
-      cat(sprintf("  Log-likelihood: %.2f\n", stats::logLik(fit_m)[1]))
-      cat(sprintf("  AIC: %.2f,  BIC: %.2f\n", stats::AIC(fit_m), stats::BIC(fit_m)))
+      if (!is.null(x$em_counts)) {
+        ### fit by fitBJM()'s EM: the lme object still describes the
+        ### starting fit, so its counts and log-likelihood are not this fit's
+        cat(sprintf("  n (subjects) = %d,  N (observations) = %d, the censored included\n",
+                    as.integer(x$em_counts[[m]][["subjects"]]), as.integer(x$em_counts[[m]][["observations"]])))
+        cat("  Fit by fitBJM() (exact EM); its observed-data log-likelihood is the fit's $loglik\n")
+      } else {
+        cat(sprintf("  n (subjects) = %d,  N (observations) = %d\n",
+                    fit_m$dims$ngrps[1], fit_m$dims$N))
+        cat(sprintf("  Log-likelihood: %.2f\n", stats::logLik(fit_m)[1]))
+        cat(sprintf("  AIC: %.2f,  BIC: %.2f\n", stats::AIC(fit_m), stats::BIC(fit_m)))
+      }
 
-      if (extended) {
+      if (extended && is.null(x$em_counts)) {
         vc <- nlme::getVarCov(fit_m)
         cat("\n  Random-effects variance-covariance (subject level):\n")
         print(round(vc, digits))
@@ -388,8 +399,10 @@ summary.survivalSub.BJM <- function(object, digits = 4, ...) {
 
   if (extended) {
     cat("\n  Correlations:\n")
-    D <- Sigma_fit
-    corr_mat <- diag(1 / sqrt(diag(D))) %*% D %*% diag(1 / sqrt(diag(D)))
+    ### cov2cor(): diag() of a single variance would build an identity
+    ### matrix of that size, which failed for one random intercept
+    D <- as.matrix(Sigma_fit)
+    corr_mat <- stats::cov2cor(D)
     dimnames(corr_mat) <- dimnames(D)
     print(round(corr_mat, digits))
   }
@@ -417,12 +430,17 @@ print.longitudinalSub.BJM <- function(x, digits = 4, ...) {
 #' Summary method for \code{longitudinalSub.BJM} objects
 #'
 #' Like \code{print} but adds per-outcome random-effects variance components
-#' and the full correlation matrix of D.
+#' and the full correlation matrix of D. For the longitudinal sub-model of a
+#' \code{\link{fitBJM}} fit by exact EM, the per-outcome variance components
+#' are left out: the mixed models still hold the starting fit's, while D
+#' (\code{Sigma_fit}) is the EM's.
 #'
 #' @param object A \code{longitudinalSub.BJM} object.
 #' @param digits Number of significant digits. Default is 4.
 #' @param ... Additional arguments (currently unused).
 #' @return Invisibly returns a list of per-outcome \code{summary.lme} objects.
+#'   For a fit by exact EM their fixed effects are the EM's, but their
+#'   log-likelihood, residuals and random effects are the starting fit's.
 #' @keywords internal
 #' @export
 summary.longitudinalSub.BJM <- function(object, digits = 4, ...) {

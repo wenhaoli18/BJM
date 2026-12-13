@@ -326,6 +326,13 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
   dimnames(D) <- dimnames(as.matrix(start_fit$Sigma_fit))
   long_fit_all$Sigma_fit <- D
   long_fit_all$imputed_censored <- TRUE
+  ## the lme objects keep the starting fit's data, residuals, random effects
+  ## and log-likelihood: record what the EM was fit to, for print() and plot().
+  ## Without censored subjects the starting fit is the ML fit on everyone,
+  ## which the EM reproduces, so the lme objects then describe this fit.
+  if (any(status == 0)) {
+    long_fit_all$em_counts <- lapply(blk, function(b) c(subjects = length(unique(b$subj)), observations = b$N))
+  }
   long_fit_all$event_time_cap <- tau
   if (has_cr) {
     if (refit_event_type) {

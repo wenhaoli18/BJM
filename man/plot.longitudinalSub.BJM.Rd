@@ -36,6 +36,15 @@ subject-level deviations of the different biomarkers move together.}
 Residual plots are drawn for continuous biomarkers only; an ordinal
 biomarker (fit by \code{ordinal::clmm()}) has no residuals on the
 response scale and is left out of them with a message.
+
+For the longitudinal sub-model of a \code{\link{fitBJM}} fit by exact EM
+(the default \code{method = "em"}) to data with censored subjects, only
+\code{"corr"} is available: the EM updates the mixed models'
+coefficients, residual variance and \code{Sigma_fit}, while the residuals
+and random effects stored in them are still those of the starting fit
+on the subjects with an event; \code{which} then defaults to
+\code{"corr"}. (Without censored subjects the EM fit is the mixed
+models' own maximum-likelihood fit, and every plot is available.)
 }
 \examples{
 \donttest{

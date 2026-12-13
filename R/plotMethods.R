@@ -19,6 +19,15 @@
 #' biomarker (fit by \code{ordinal::clmm()}) has no residuals on the
 #' response scale and is left out of them with a message.
 #'
+#' For the longitudinal sub-model of a \code{\link{fitBJM}} fit by exact EM
+#' (the default \code{method = "em"}) to data with censored subjects, only
+#' \code{"corr"} is available: the EM updates the mixed models'
+#' coefficients, residual variance and \code{Sigma_fit}, while the residuals
+#' and random effects stored in them are still those of the starting fit
+#' on the subjects with an event; \code{which} then defaults to
+#' \code{"corr"}. (Without censored subjects the EM fit is the mixed
+#' models' own maximum-likelihood fit, and every plot is available.)
+#'
 #' @param x A \code{longitudinalSub.BJM} object returned by
 #' \code{\link{longitudinalSub}}.
 #' @param which Which plot to draw: \code{"residuals"} (default),
@@ -44,7 +53,17 @@
 #'
 #' @export
 plot.longitudinalSub.BJM <- function(x, which = c("residuals", "qq", "ranef", "corr"), ...) {
+  if (missing(which) && !is.null(x$em_counts)) {
+    message("Only which = \"corr\" is available for a fit by fitBJM()'s exact EM; drawing it.")
+    which <- "corr"
+  }
   which <- match.arg(which)
+  if (which != "corr" && !is.null(x$em_counts)) {
+    stop(sprintf(paste0("which = \"%s\" is not available for a fit by fitBJM()'s exact EM: the residuals and ",
+                        "random effects stored in its mixed models are those of the starting fit on the ",
+                        "subjects with an event, not of the EM fit. which = \"corr\" shows the EM fit's ",
+                        "random-effects correlations."), which), call. = FALSE)
+  }
   lfit <- x$lfit
   M <- length(lfit)
   bio_names <- unname(vapply(x$long_sub_fixed, function(f) deparse(formula(f)[[2]]), character(1)))

@@ -84,6 +84,10 @@ test_that("fitBJM without censored subjects is the maximum-likelihood fit", {
   expect_equal(sqrt(diag(fit$long_fit_all$lfit[[1]]$varFix)), sqrt(diag(ref$lfit[[1]]$varFix)),
                tolerance = 1e-5)
   expect_equal(fit$loglik, as.numeric(logLik(ref$lfit[[1]])), tolerance = 1e-8)
+  # the mixed models are this fit, so print() and plot() use them as usual
+  expect_null(fit$long_fit_all$em_counts)
+  expect_true(any(grepl("Log-likelihood", capture.output(print(fit$long_fit_all)))))
+  expect_s3_class(plot(fit$long_fit_all, which = "residuals"), "ggplot")
   # nothing to impute: method = "sem" returns the fit on everyone
   sem <- fitBJM(d$surv, d$long, Surv(Tobs, status) ~ x, f, ~ 1 | id, "year", method = "sem")
   expect_equal(sem$long_fit_all$lfit[[1]]$coefficients$fixed, ref$lfit[[1]]$coefficients$fixed)
@@ -423,6 +427,38 @@ test_that("fitBJM(method = 'em') increases the observed-data likelihood and hold
   printed <- capture.output(print(fit))
   expect_true(any(grepl("exact EM", printed)))
   expect_true(any(grepl("converged", printed)))
+})
+
+test_that("an EM fit's longitudinal sub-model prints and plots what the EM fit", {
+  skip_on_cran()
+  d <- sim_right_censored(n = 80, seed = 5)
+  fit <- suppressWarnings(fitBJM(d$surv, d$long, Surv(Tobs, status) ~ x,
+                                 y ~ year + I(exp(-Tobs / 3)) + x, ~ 1 | id, "year"))
+  lf <- fit$long_fit_all
+  # the mixed models still hold the starting fit on the subjects with an event
+  expect_lt(lf$lfit[[1]]$dims$N, nrow(d$long))
+  expect_equal(unname(lf$em_counts[[1]]), c(nrow(d$surv), nrow(d$long)))
+  printed <- capture.output(print(lf))
+  expect_true(any(grepl(sprintf("n \\(subjects\\) = %d,  N \\(observations\\) = %d, the censored included",
+                                nrow(d$surv), nrow(d$long)), printed)))
+  expect_true(any(grepl("exact EM", printed)))
+  expect_false(any(grepl("Log-likelihood|AIC", printed)))
+  summarized <- capture.output(summary(lf))
+  expect_true(any(grepl(sprintf("subjects = %d,  observations = %d", nrow(d$surv), nrow(d$long)), summarized)))
+  expect_false(any(grepl("Log-likelihood|AIC", summarized)))
+  # residuals and random effects would be the starting fit's: only "corr", the default here
+  expect_error(plot(lf, which = "residuals"), "not available for a fit by fitBJM\\(\\)'s exact EM")
+  expect_error(plot(lf, which = "qq"), "not available")
+  expect_error(plot(lf, which = "ranef"), "not available")
+  expect_message(p <- plot(lf), "Only which = \"corr\"")
+  expect_s3_class(p, "ggplot")
+  expect_s3_class(plot(lf, which = "corr"), "ggplot")
+  # the stochastic EM refits the mixed models on everyone: every plot as usual
+  sem <- suppressWarnings(fitBJM(d$surv, d$long, Surv(Tobs, status) ~ x,
+                                 y ~ year + I(exp(-Tobs / 3)) + x, ~ 1 | id, "year",
+                                 method = "sem", n_burnin = 2, n_imputations = 1, seed = 1))
+  expect_null(sem$long_fit_all$em_counts)
+  expect_s3_class(plot(sem$long_fit_all, which = "residuals"), "ggplot")
 })
 
 test_that("fitBJM(method = 'em') fits competing risks and several biomarkers", {
