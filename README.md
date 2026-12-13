@@ -65,6 +65,9 @@ predict(fit, newdata = history, prediction_time = 5, horizon = 1)
 bio <- predict(fit, newdata = history, prediction_time = 5, horizon = 1,
                type = "longitudinal", bio_i = 1)
 bio$Y_predict
+
+## 3. Plot their serum bilirubin and risks within 2 years of landmarks 2, 3, 4
+riskPlot(pbc3[pbc3$id == 2, ], fit, prediction_time = c(2, 3, 4), horizon = 2, bio_i = 1)
 ```
 
 The longitudinal sub-model `f(Y | T)` has the event time `T` as a
@@ -88,9 +91,9 @@ penalize by `fit$n_parameters`, as in AIC).
 
 `fit$survival_fit_all` and `fit$long_fit_all` are the two sub-models,
 which `survivalSub()` and `longitudinalSub()` also fit one at a time; the
-lower-level `predictRisk()`, `predictLongitudinal()` and the plotting and
-performance functions take them. The event time can enter
-`long_sub_fixed` through transformations, named in
+lower-level `predictRisk()` and `predictLongitudinal()` take them, and the
+plotting and performance functions take either them or the fit. The
+event time can enter `long_sub_fixed` through transformations, named in
 `survival_variable_all` with the functions in `survival_trans_function`;
 `survivalTrans(c(1, 3, 5, 7))` builds the common choice, the distances
 from fixed cut points.

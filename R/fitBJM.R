@@ -617,15 +617,7 @@ predict.fitBJM <- function(object, newdata, prediction_time, horizon,
   }
   long_fit_all <- object$long_fit_all
   survival_fit_all <- object$survival_fit_all
-  if (is.data.frame(newdata)) newdata <- rep(list(newdata), length(long_fit_all$lfit))
-  ### a patient being predicted has not had the event yet: an absent
-  ### event-time column (or event type) is unknown
-  unknown <- c(survival_time_variable(survival_fit_all),
-               if (!is.null(survival_fit_all$glm_fit)) all.vars(survival_fit_all$form_conditional_cr[[2]])[1])
-  if (is.list(newdata)) newdata <- lapply(newdata, function(d) {
-    if (is.data.frame(d)) for (v in setdiff(unknown, names(d))) d[[v]] <- rep(NA_real_, nrow(d))
-    d
-  })
+  newdata <- add_unknown_outcome(newdata, survival_fit_all, length(long_fit_all$lfit))
   switch(type,
          risk = predictRisk(newdata, long_fit_all, survival_fit_all, prediction_time = prediction_time,
                             horizon = horizon, time_variable = object$time_variable,
@@ -642,6 +634,95 @@ predict.fitBJM <- function(object, newdata, prediction_time, horizon,
                                        time_variable = object$time_variable,
                                        survival_variable_all = object$survival_variable_all,
                                        survival_trans_function = object$survival_trans_function, ...))
+}
+
+#' Add the outcome columns a patient being predicted does not have yet
+#'
+#' @description A patient being predicted has not had the event yet: an
+#' absent event-time column (and, with competing risks, event-type column)
+#' is added as unknown (\code{NA}). Used by \code{predict()} and, given a
+#' \code{\link{fitBJM}} fit, by \code{predictPlot()} and \code{riskPlot()}.
+#' @param newdata One data frame, or a list with one per biomarker.
+#' @param survival_fit_all The survival sub-model.
+#' @param M The number of biomarkers: a single data frame is used for each.
+#' @return A list of \code{M} data frames (anything else unchanged, for the
+#'   prediction function's own checks to report).
+#' @keywords internal
+add_unknown_outcome <- function(newdata, survival_fit_all, M) {
+  if (is.data.frame(newdata)) newdata <- rep(list(newdata), M)
+  if (!is.list(newdata)) return(newdata)
+  unknown <- c(survival_time_variable(survival_fit_all),
+               if (!is.null(survival_fit_all$glm_fit)) all.vars(survival_fit_all$form_conditional_cr[[2]])[1])
+  lapply(newdata, function(d) {
+    if (is.data.frame(d)) for (v in setdiff(unknown, names(d))) d[[v]] <- rep(NA_real_, nrow(d))
+    d
+  })
+}
+
+#' Take the sub-models and settings from a fitBJM fit
+#'
+#' @description \code{predictPlot()}, \code{riskPlot()},
+#' \code{performancePlot()} and \code{calibrationPlot()} take a
+#' \code{\link{fitBJM}} fit in place of \code{long_fit_all}. The fit then
+#' supplies \code{survival_fit_all}, which must be left out, and
+#' \code{time_variable}, \code{survival_variable_all} and
+#' \code{survival_trans_function}, which may be left out or given as in the
+#' fit.
+#' @param fit A \code{fitBJM} fit.
+#' @param survival_fit_all,time_variable,survival_variable_all,survival_trans_function
+#'   The caller's arguments, passed on whether missing or not.
+#' @param caller The calling function's name, for the error message.
+#' @return A list with \code{long_fit_all}, \code{survival_fit_all},
+#'   \code{time_variable}, \code{survival_variable_all} and
+#'   \code{survival_trans_function}.
+#' @keywords internal
+fitBJM_parts <- function(fit, survival_fit_all, time_variable, survival_variable_all,
+                         survival_trans_function, caller) {
+  if (!missing(survival_fit_all)) {
+    stop(sprintf(paste0("`long_fit_all` is a fitBJM fit, which supplies survival_fit_all: leave it out and ",
+                        "name the other arguments, e.g. %s(data, fit, prediction_time = ..., horizon = ...)."),
+                 caller), call. = FALSE)
+  }
+  if (is.null(fit$time_variable)) {
+    stop("This fit does not record its time variable; refit it with fitBJM().", call. = FALSE)
+  }
+  parts <- list(long_fit_all = fit$long_fit_all, survival_fit_all = fit$survival_fit_all,
+                time_variable = fit$time_variable, survival_variable_all = fit$survival_variable_all,
+                survival_trans_function = fit$survival_trans_function)
+  differs <- function(arg) sprintf("`%s` differs from the fit's; with a fitBJM fit it can be left out.", arg)
+  if (!missing(time_variable) && !identical(as.character(time_variable), parts$time_variable)) {
+    stop(differs("time_variable"), call. = FALSE)
+  }
+  if (!missing(survival_variable_all) &&
+      !identical(as.character(unlist(survival_variable_all)), as.character(unlist(parts$survival_variable_all)))) {
+    stop(differs("survival_variable_all"), call. = FALSE)
+  }
+  if (!missing(survival_trans_function) &&
+      !same_trans_functions(survival_trans_function, parts$survival_trans_function)) {
+    stop(differs("survival_trans_function"), call. = FALSE)
+  }
+  parts
+}
+
+#' Whether two lists of event-time transformations agree
+#'
+#' @description Compares the functions by their values over a range of
+#' event times, so that the same transformations built twice (e.g. by two
+#' calls of \code{survivalTrans()}) agree.
+#' @param a,b Lists of functions (or \code{NULL}).
+#' @return \code{TRUE} or \code{FALSE}.
+#' @keywords internal
+same_trans_functions <- function(a, b) {
+  if (length(a) != length(b)) return(FALSE)
+  probe <- c(0.1, 0.5, 1, 2, 3, 5, 8, 13, 20)
+  values <- function(f) tryCatch(vapply(probe, function(x) as.numeric(f(x))[1], numeric(1)),
+                                 error = function(e) NULL)
+  for (k in seq_along(a)) {
+    va <- values(a[[k]])
+    vb <- values(b[[k]])
+    if (is.null(va) || is.null(vb) || !isTRUE(all.equal(va, vb))) return(FALSE)
+  }
+  TRUE
 }
 
 #' Observed-data log-likelihood of the longitudinal sub-model

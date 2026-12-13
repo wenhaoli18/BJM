@@ -206,6 +206,85 @@ test_that("predict() on a fitBJM fit is predictRisk() and friends with the fit's
   expect_error(predict(fit, newdata = history, horizon = 3), "prediction_time")
 })
 
+test_that("predictPlot, riskPlot, performancePlot and calibrationPlot take a fitBJM fit", {
+  skip_on_cran()
+  data(pbc3, envir = environment())
+  ds <- pbc3[!duplicated(pbc3$id), ]
+  trans <- survivalTrans(c(1, 3, 5, 7))
+  fit <- suppressWarnings(fitBJM(ds, pbc3, Surv(years, status3) ~ age + sex,
+                                 list(serBilir ~ year + age + Tyears2, albumin ~ year + age + years),
+                                 list(~ year | id, ~ 1 | id), "year",
+                                 form_conditional_cr = status4 ~ years + age + sex,
+                                 survival_variable_all = trans$survival_variable_all,
+                                 survival_trans_function = trans$survival_trans_function))
+  lf <- fit$long_fit_all
+  sf <- fit$survival_fit_all
+  built <- function(p) ggplot2::ggplot_build(p)$data
+  patient <- pbc3[pbc3$id == 2, ]
+
+  # the same plots as from the sub-models and the fit's settings
+  a <- riskPlot(patient, fit, prediction_time = c(2, 3), bio_i = 1, horizon = 2,
+                bandcount1 = 10, bandcount2 = 20)
+  b <- riskPlot(patient, lf, sf, prediction_time = c(2, 3), bio_i = 1, horizon = 2, time_variable = "year",
+                survival_variable_all = trans$survival_variable_all,
+                survival_trans_function = trans$survival_trans_function, bandcount1 = 10, bandcount2 = 20)
+  expect_equal(built(a), built(b))
+  a <- predictPlot(patient, fit, prediction_time = 3, horizon = c(1, 2), bio_his = 1, bio_pred = 1,
+                   bandcount1 = 10, bandcount2 = 20, bandcount3 = 50)
+  b <- predictPlot(patient, lf, sf, prediction_time = 3, horizon = c(1, 2), time_variable = "year",
+                   survival_variable_all = trans$survival_variable_all,
+                   survival_trans_function = trans$survival_trans_function,
+                   bio_his = 1, bio_pred = 1, bandcount1 = 10, bandcount2 = 20, bandcount3 = 50)
+  expect_equal(built(a), built(b))
+
+  # as for predict(), the event time and type of the patient may be left out
+  history <- patient[patient$year <= 3, c("id", "year", "age", "sex", "serBilir", "albumin")]
+  unknown <- history
+  unknown$years <- NA_real_
+  unknown$status4 <- NA_real_
+  a <- riskPlot(history, fit, prediction_time = c(2, 3), bio_i = 2, horizon = 2,
+                bandcount1 = 10, bandcount2 = 20)
+  b <- riskPlot(unknown, lf, sf, prediction_time = c(2, 3), bio_i = 2, horizon = 2, time_variable = "year",
+                survival_variable_all = trans$survival_variable_all,
+                survival_trans_function = trans$survival_trans_function, bandcount1 = 10, bandcount2 = 20)
+  expect_equal(built(a), built(b))
+  expect_s3_class(predictPlot(history, fit, prediction_time = 3, horizon = 1, bandcount1 = 10,
+                              bandcount2 = 20, bio_pred = NULL), "ggplot")
+
+  ev <- pbc3[pbc3$id %in% unique(pbc3$id)[1:80], ]
+  # (too few transplantations among 80 subjects for every AUC)
+  a <- suppressMessages(performancePlot(ev, fit, prediction_time = c(1, 3), horizon = 2,
+                                        bandcount1 = 10, bandcount2 = 20))
+  b <- suppressMessages(performancePlot(ev, lf, sf, c(1, 3), 2, "year", trans$survival_variable_all,
+                                        trans$survival_trans_function, bandcount1 = 10, bandcount2 = 20))
+  expect_equal(a$data, b$data)
+  a <- calibrationPlot(ev, fit, prediction_time = 3, horizon = 2, n_groups = 3, bandcount1 = 10, bandcount2 = 20)
+  b <- calibrationPlot(ev, lf, sf, 3, 2, "year", trans$survival_variable_all, trans$survival_trans_function,
+                       n_groups = 3, bandcount1 = 10, bandcount2 = 20)
+  expect_equal(a$data, b$data)
+
+  # settings that agree with the fit's may be given, the transformations rebuilt included
+  t2 <- survivalTrans(c(1, 3, 5, 7))
+  b <- calibrationPlot(ev, fit, prediction_time = 3, horizon = 2, time_variable = "year",
+                       survival_variable_all = t2$survival_variable_all,
+                       survival_trans_function = t2$survival_trans_function,
+                       n_groups = 3, bandcount1 = 10, bandcount2 = 20)
+  expect_equal(a$data, b$data)
+  # others are errors: the third argument is survival_fit_all, which the fit supplies
+  expect_error(performancePlot(ev, fit, c(1, 3), 2), "leave it out and name the other arguments")
+  expect_error(riskPlot(patient, fit, sf, prediction_time = 3, horizon = 2), "leave it out")
+  expect_error(performancePlot(ev, fit, prediction_time = 3, horizon = 2, time_variable = "years"),
+               "`time_variable` differs from the fit's")
+  expect_error(calibrationPlot(ev, fit, prediction_time = 3, horizon = 2,
+                               survival_variable_all = list("Tyears1")),
+               "`survival_variable_all` differs from the fit's")
+  expect_error(predictPlot(patient, fit, prediction_time = 3, horizon = 1,
+                           survival_trans_function = t2$survival_trans_function[c(2, 1, 3, 4)]),
+               "`survival_trans_function` differs from the fit's")
+  expect_error(riskPlot(patient, list(lfit = 1), prediction_time = 3, horizon = 2),
+               "longitudinalSub\\(\\) or fitBJM\\(\\)")
+})
+
 test_that("predictRisk warns once when the longitudinal fit ignores many censored subjects", {
   fx <- setup_dp_fixture()
   old_opt <- options(BJM.check_complete_case = TRUE)

@@ -26,6 +26,15 @@
   During development the function was called `fitImputedBJM()`, which
   still works, with a deprecation warning.
 
+* `predictPlot()`, `riskPlot()`, `performancePlot()` and `calibrationPlot()`
+  also take a `fitBJM()` fit in place of `long_fit_all`. The fit supplies
+  the survival sub-model, the time variable and the event-time
+  transformations, so `riskPlot(patient, fit, prediction_time = c(2, 3, 4),
+  horizon = 2)` and `performancePlot(data, fit, prediction_time = c(1, 3, 5),
+  horizon = 2)` need nothing else. As for `predict()`, the history passed
+  to `predictPlot()` and `riskPlot()` needs no event-time or event-type
+  column. Sub-models and settings work as before.
+
 * `fitBJM()` fits by exact EM (`method = "em"`, the default): the
   maximum-likelihood fit of the longitudinal sub-model to every subject,
   in place of stochastic EM. A censored subject's likelihood integrates
@@ -216,6 +225,11 @@
   result replaces `survival_fit_all` everywhere in the package.
 
 ## Bug fixes
+
+* `riskPlot()` with competing risks and the default `bio_i = NULL` (the
+  risks without a biomarker) returned a plot that failed when drawn
+  ("object 'scale_prob' not found"). Its help page said `NULL` draws the
+  first biomarker; it draws the risks alone.
 
 * `imputeLongitudinal(method = "miwae"/"diffusion", history = TRUE)` no
   longer breaks down when some subjects were never measured for a

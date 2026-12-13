@@ -181,6 +181,16 @@ covariates of the formulas, but not the patient's event time or event
 type, which are unknown at the time of prediction. Several patients are
 predicted at once by passing all their rows.
 
+`riskPlot()` draws a patient's predicted risks at several landmarks, each
+from the history up to it, with a biomarker's observed values (`bio_i`).
+Given the whole follow-up, it also marks how that ended. Patient 81's
+risk of death within a year rose with their serum bilirubin, and they died
+shortly before year 7:
+
+```{r risk-plot, fig.width = 10, fig.height = 6, out.width = "100%"}
+riskPlot(pbc3[pbc3$id == 81, ], fit, prediction_time = 1:6, horizon = 1, bio_i = 1)
+```
+
 ## Predict a future biomarker value
 
 `type = "longitudinal"` answers a different question: not *whether* an
@@ -232,9 +242,9 @@ predictRisk(history, fit$long_fit_all, fit$survival_fit_all,
             survival_variable_all = NULL, survival_trans_function = NULL)
 ```
 
-The plotting and performance functions (`predictPlot()`, `riskPlot()`,
-`performancePlot()`, `calibrationPlot()`, `plot()`, ...) take the
-sub-models too.
+`predictPlot()`, `riskPlot()`, `performancePlot()` and
+`calibrationPlot()` take either the fit, as above, or the sub-models with
+these settings.
 
 The event time can also enter `long_sub_fixed` through transformations:
 columns named in `survival_variable_all`, computed from the event time by
