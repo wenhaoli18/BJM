@@ -1,0 +1,30 @@
+Bias over 12 replicates (standard error of the mean)
+
+frailty
+                    truth    bias     se     sd
+(Intercept)           5.0  0.0062 0.0040 0.0139
+time_in_episode       0.0  0.0017 0.0049 0.0170
+x                     0.2 -0.0025 0.0041 0.0141
+gap                   0.3  0.0002 0.0011 0.0039
+time_in_episode:gap  -0.1  0.0001 0.0007 0.0026
+sd_b                  0.5  0.0013 0.0044 0.0153
+
+none
+                    truth    bias     se     sd
+(Intercept)           5.0  0.0050 0.0040 0.0140
+time_in_episode       0.0  0.0051 0.0050 0.0172
+x                     0.2 -0.0001 0.0041 0.0142
+gap                   0.3 -0.0056 0.0012 0.0042
+time_in_episode:gap  -0.1  0.0001 0.0008 0.0026
+sd_b                  0.5  0.0010 0.0045 0.0156
+
+events_only
+                    truth    bias     se     sd
+(Intercept)           5.0  0.0063 0.0053 0.0185
+time_in_episode       0.0  0.0048 0.0062 0.0215
+x                     0.2 -0.0048 0.0055 0.0190
+gap                   0.3 -0.0016 0.0025 0.0087
+time_in_episode:gap  -0.1 -0.0007 0.0015 0.0052
+sd_b                  0.5  0.0017 0.0056 0.0192
+
+frailty variance 0.98 (truth 1); 1716 episodes per replicate, 600 open; EM iterations 24.5 (frailty), 22.5 (none)

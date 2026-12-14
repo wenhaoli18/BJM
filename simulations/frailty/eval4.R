@@ -5,9 +5,15 @@
 # 0.8 per unit of log frailty; S2 the same without the shift; S3 gamma
 # frailty with variance 0.7 and the shift; S4 without it; S5 the article's
 # example data (log-normal, SD 0.5, with the shift); S0 no frailty.
+# These four fit the biomarker model by longitudinalSub() on the episodes
+# that ended in an event; the arms ending in `_em` (current_em, frailty_em,
+# shared_em, oracle_em) fit the same models with fitBJM() on every episode,
+# the open ones averaged over their unknown gap (and, with frailty(id), over
+# the patient's frailty).
 # Usage: Rscript eval4.R <setting> <rep> <arms, comma-separated> [tag [n_train]]
 # e.g. Rscript eval4.R S1 1 current,frailty,shared,oracle, or with 300
-# training patients instead of 2000: Rscript eval4.R S5 1 current,frailty,shared n300 300
+# training patients instead of 2000: Rscript eval4.R S5 1 current,frailty,shared n300 300;
+# the fitBJM() arms: Rscript eval4.R S1 1 current_em,frailty_em,shared_em,oracle_em em
 # Writes results/eval4_<setting>_r<rep>[_<tag>].rds.
 source("count_eval.R")
 args <- commandArgs(TRUE)
@@ -31,17 +37,34 @@ fit_arm <- function(tr, arm) {
                                                    restart_variable = "discharge", lookback = Inf))
   ep <- built$episode_data
   ld <- built$long_data[built$long_data$event_any == 1, ]
+  stay_lengths <- with(tr$events, discharge[status == 1] - time[status == 1])
+  em <- grepl("_em$", arm)
+  arm <- sub("_em$", "", arm)
   surv_form <- switch(arm,
     current = Surv(gap, event_any) ~ age + sex + episode,
     oracle = Surv(gap, event_any) ~ age + sex + episode + b,
     Surv(gap, event_any) ~ age + sex + episode + frailty(id))
+  if (em) {
+    long_form <- switch(arm, shared = update(LONG_FORM, . ~ . + frailty_score), oracle = update(LONG_FORM, . ~ . + b),
+                        LONG_FORM)
+    t0 <- Sys.time()
+    warned <- character(0)
+    fit <- withCallingHandlers(
+      fitBJM(ep, built$long_data, surv_form, long_form, ~ time_in_episode | episode_id, "time_in_episode",
+             form_conditional_cr = event_type ~ gap + age + sex + episode),
+      warning = function(w) { warned <<- c(warned, conditionMessage(w)); invokeRestart("muffleWarning") })
+    return(list(surv_fit = fit$survival_fit_all, long_fit = fit$long_fit_all, stay_lengths = stay_lengths,
+                em = list(iterations = fit$settings$iterations, converged = fit$settings$converged,
+                          n_censored = fit$settings$n_censored, secs = as.numeric(Sys.time() - t0, units = "secs"),
+                          warnings = paste(unique(warned), collapse = " | "))))
+  }
   sf <- suppressWarnings(survivalSub(ep, surv_form, event_type ~ gap + age + sex + episode))
   lf <- switch(arm,
     shared = longitudinalSub(ld, update(LONG_FORM, . ~ . + frailty_score), ~ time_in_episode | episode_id,
                              frailty = sf),
     oracle = longitudinalSub(ld, update(LONG_FORM, . ~ . + b), ~ time_in_episode | episode_id),
     longitudinalSub(ld, LONG_FORM, ~ time_in_episode | episode_id))
-  list(surv_fit = sf, long_fit = lf, stay_lengths = with(tr$events, discharge[status == 1] - time[status == 1]))
+  list(surv_fit = sf, long_fit = lf, stay_lengths = stay_lengths)
 }
 
 tr <- do.call(make_training, c(list(n = n_train, seed = 7000 + r), st))
@@ -55,7 +78,12 @@ info <- do.call(rbind, lapply(arms, function(a) {
              long_score = if (length(score)) lfx[[score]] else NA,
              G11 = lf$Sigma_fit[1, 1],
              G11_unc = if (is.null(lf$frailty_link)) NA else lf$frailty_link$Sigma_uncorrected[1, 1],
-             correction = if (is.null(lf$frailty_link)) NA else lf$frailty_link$correction)
+             correction = if (is.null(lf$frailty_link)) NA else lf$frailty_link$correction,
+             em_iterations = if (is.null(fits[[a]]$em)) NA else fits[[a]]$em$iterations,
+             em_converged = if (is.null(fits[[a]]$em)) NA else fits[[a]]$em$converged,
+             n_censored = if (is.null(fits[[a]]$em)) NA else fits[[a]]$em$n_censored,
+             fit_secs = if (is.null(fits[[a]]$em)) NA else fits[[a]]$em$secs,
+             fit_warnings = if (is.null(fits[[a]]$em)) NA else fits[[a]]$em$warnings)
 }))
 out <- list(); risk_out <- list()
 for (k in 2:3) {

@@ -65,7 +65,11 @@ details.}
 \code{\link{survivalSub}} with a gamma frailty term (e.g.
 \code{Surv(gap, event_any) ~ age + episode + frailty(id)}) whose frailty
 the biomarkers share, for recurrent episodes from
-\code{\link{buildRecurrentEpisodes}}. See the section below.}
+\code{\link{buildRecurrentEpisodes}}. See the section below.
+\code{\link{fitBJM}} fits the same model to every episode, the ones still
+open at the end of follow-up included, with the frailty in
+\code{form_marginal_surv} and \code{frailty_score} in
+\code{long_sub_fixed}.}
 }
 \value{
 An object of class \code{"longitudinalSub.BJM"}, a named list with elements:

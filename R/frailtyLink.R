@@ -325,9 +325,10 @@ frailty_corrected_sigma <- function(Sigma, correction) {
 #' Check that a frailty-linked longitudinal sub-model meets its survival sub-model
 #'
 #' @description For \code{predictRisk()} and \code{predictRecurrentCount()}:
-#' a longitudinal sub-model fit with \code{longitudinalSub(frailty = )} must
-#' be used with a survival sub-model that has the same frailty (grouping
-#' variable); a different variance \eqn{\theta} is warned about. Then the
+#' a longitudinal sub-model fit with \code{frailty_score} (by \code{fitBJM()}
+#' or \code{longitudinalSub(frailty = )}) must be used with a survival
+#' sub-model that has the same frailty (grouping variable); a different
+#' variance \eqn{\theta} is warned about. Then the
 #' frailty-score column of the prediction data is set to 0: the prediction
 #' integrates over the frailty instead.
 #' @return \code{data_list}, with the column set.
@@ -339,15 +340,16 @@ frailty_link_prepare <- function(data_list, long_fit_all, survival_fit_all) {
   if (is.null(frail) || !identical(frail$variable, link$group)) {
     stop(sprintf(paste0(
       "`long_fit_all` shares the frailty of a survival sub-model with frailty(%s) (it was fit with ",
-      "longitudinalSub(frailty = )), but `survival_fit_all` has %s. Pass that survival sub-model, ",
-      "through updateFrailty() with the patients' earlier episodes."),
+      "`frailty_score`, by fitBJM() or longitudinalSub(frailty = )), but `survival_fit_all` has %s. Pass ",
+      "that survival sub-model, through updateFrailty() with the patients' earlier episodes."),
       link$group, if (is.null(frail)) "no frailty term" else sprintf("frailty(%s)", frail$variable)),
       call. = FALSE)
   }
   if (abs(frail$theta - link$theta) > 1e-6 * max(1, link$theta)) {
     warning(sprintf(paste0(
       "`long_fit_all` was fit with the frailty of a survival sub-model with variance %.4g, but ",
-      "`survival_fit_all` has %.4g: fit them together, longitudinalSub(frailty = survival_fit_all)."),
+      "`survival_fit_all` has %.4g: fit them together, with fitBJM() or ",
+      "longitudinalSub(frailty = survival_fit_all)."),
       link$theta, frail$theta), call. = FALSE)
   }
   lapply(data_list, function(d) {
@@ -361,8 +363,9 @@ frailty_link_prepare <- function(data_list, long_fit_all, survival_fit_all) {
 assert_not_frailty_linked <- function(long_fit_all) {
   if (!is.null(long_fit_all$frailty_link)) {
     stop(paste0(
-      "`long_fit_all` shares the survival sub-model's frailty (it was fit with longitudinalSub(frailty = )); ",
-      "of the prediction functions, only predictRisk() and predictRecurrentCount() support such a fit."),
+      "`long_fit_all` shares the survival sub-model's frailty (it was fit with `frailty_score`); of the ",
+      "prediction functions, only predictRisk() and predictRecurrentCount() support such a fit (predict() ",
+      "with type = \"risk\" or \"recurrent_count\")."),
       call. = FALSE)
   }
   invisible(TRUE)

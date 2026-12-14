@@ -54,7 +54,16 @@ Run from this directory with BJM from this branch installed; set
   process per replicate (`S0`: without `oracle`). A tag and a training size
   as 4th and 5th arguments fit fewer patients:
   `Rscript eval4.R S5 <replicate> current,frailty,shared n300 300` writes
-  `results/eval4_S5_r<replicate>_n300.rds`.
+  `results/eval4_S5_r<replicate>_n300.rds`. These four fit the biomarker
+  model with `longitudinalSub()` to the episodes that ended in an event;
+  the arms `current_em`, `frailty_em`, `shared_em` and `oracle_em` fit the
+  same models with `fitBJM()` to every episode, the open ones included:
+  `Rscript eval4.R S1 <replicate> current_em,frailty_em,shared_em,oracle_em em`
+  (`results/eval4_S1_r<replicate>_em.rds`; `n300em 300` for 300 patients).
+- `em_bias.R`: whether `fitBJM()`'s EM with `frailty(id)` is unbiased when
+  its model is right (the backward model, with a gamma frailty), against
+  `fitBJM()` without the frailty and `longitudinalSub()` on the episodes
+  that ended. `Rscript em_bias.R > results/em_bias.txt`.
 - `summarize4.R`: tables from `results/eval4_*.rds`
   (`results/eval4_summary.txt`).
 - `true_check.R`: in setting S3, where the fit's model is right, the

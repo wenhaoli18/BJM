@@ -155,8 +155,8 @@
   but `survival::basehaz()`, which leaves them out, gave a baseline hazard
   about a third of the right one in the simulations, and predictions came
   out too low. Only a gamma frailty is supported; `transportBJM()`,
-  `survivalSubExternal()`, `fitBJM()` and interval-censored outcomes refuse
-  a frailty term.
+  `survivalSubExternal()` and interval-censored outcomes refuse a frailty
+  term.
 
 * Recurrent events: the longitudinal sub-model can now share the survival
   sub-model's frailty -- **experimental**.
@@ -182,6 +182,30 @@
   fit, and only for continuous biomarkers. The other functions that use the
   longitudinal sub-model refuse it, and `poolLongitudinalSub()` cannot pool
   it yet.
+
+* Recurrent events: `fitBJM()` takes a frailty -- **experimental**. With
+  `form_marginal_surv = Surv(gap, event_any) ~ covariates + frailty(id)`,
+  the exact EM averages an episode still open at the end of follow-up over
+  the gaps of its own patient, given the patient's frailty from all of
+  their episodes: a patient whose other gaps were short is expected to
+  recur sooner. With `frailty_score` in `long_sub_fixed`, the biomarker
+  shares the frailty, as with `longitudinalSub(frailty = )`: `fitBJM()`
+  adds the column, the open episodes included, corrects the random
+  intercept's variance, and fits without the score, with a warning, when
+  the data cannot determine its coefficient. `updateFrailty()` takes the
+  fit and attaches the patients' earlier episodes, and `predict()` then
+  makes the predictions (`type = "risk"` and `"recurrent_count"` for a fit
+  with `frailty_score`). A frailty needs `method = "em"` and continuous
+  biomarkers. In a simulation of the backward model with a gamma frailty
+  (variance 1) and a third of the episodes open at the end of follow-up,
+  the EM's fixed effects were unbiased with `frailty(id)` (every bias
+  within 1.5 standard errors); without it the effect of the gap was biased
+  (-0.006, 4.7 standard errors), and the biomarker model fit to the
+  episodes that ended was unbiased but its standard errors 1.3-2.2 times
+  as large (`simulations/frailty/em_bias.R`). `fitBJM()` now also stops
+  when `data_survival` has more than one row per subject of
+  `long_sub_random`, as for episodes with the random effects grouped by
+  patient (`~ 1 | id`) instead of by episode, which gave a meaningless fit.
 
 * `fitBJM(method = "sem")` now defaults to `n_imputations = 3, n_thin = 1` (was
   5 and 2): 8 stochastic-EM iterations instead of 14, about 1.5 times
@@ -374,9 +398,10 @@
 * The recurrent-events article fits its main example with `fitBJM()`, so
   the biomarker model also uses the episodes still open at the end of
   follow-up, and predicts both the next event and the number of
-  readmissions with `predict()` (`type = "recurrent_count"`). The sections
-  on a frailty still fit the sub-models one at a time and call
-  `predictRecurrentCount()`, as `fitBJM()` does not take a frailty yet.
+  readmissions with `predict()` (`type = "recurrent_count"`). So do the
+  sections on a frailty (see `fitBJM()` with a frailty, above), with
+  `updateFrailty()` on the fit; their simulation results are now those of
+  `fitBJM()`.
 
 * The reference index on the package website starts with `fitBJM()` and
   `predict()`, then the sub-models and the lower-level prediction

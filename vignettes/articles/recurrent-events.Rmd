@@ -285,8 +285,6 @@ drawn from the model given the patient's covariates, with the episode number
 advanced (and, with a frailty term, given the patient's frailty: see
 [below](#a-frailty-in-the-survival-sub-model)). BJM has no model of how long
 a stay lasts, so you supply observed stay lengths, which are resampled.
-`predict()` does this with `predictRecurrentCount()`, which also takes the
-two sub-models, as in the sections on a frailty below.
 
 ```{r predict-count}
 stay_lengths <- with(events, discharge[status == 1] - time[status == 1])
@@ -362,49 +360,49 @@ predicted to recur least.
 
 ### A frailty in the survival sub-model
 
-`fitBJM()` does not take a frailty yet, so this section and the next fit the
-two sub-models one at a time, with `survivalSub()` and `longitudinalSub()`,
-and pass them to the prediction functions. The biomarker model is then fit
-on the episodes that ended in an event, as in the simulations below. Give
-the episodes of each patient a shared gamma frailty, `frailty(id)`:
+Give the episodes of each patient a shared gamma frailty, `frailty(id)`, in
+the survival sub-model:
 
-```{r frailty-fit, warning = FALSE}
-surv_frail <- survivalSub(built$episode_data,
-                          Surv(gap, event_any) ~ age + sex + episode + frailty(id),
-                          event_type ~ gap + age + sex + episode)
-surv_frail$frailty$theta   # the variance of the frailty
-
-long_fit <- longitudinalSub(built$long_data[built$long_data$event_any == 1, ],
-                            biomarker ~ time_in_episode + age + sex + gap + gap:time_in_episode,
-                            ~ time_in_episode | episode_id)
+```{r frailty-fit}
+fit_frail <- fitBJM(built$episode_data, built$long_data,
+                    form_marginal_surv = Surv(gap, event_any) ~ age + sex + episode + frailty(id),
+                    form_conditional_cr = event_type ~ gap + age + sex + episode,
+                    long_sub_fixed = biomarker ~ time_in_episode + age + sex + gap + gap:time_in_episode,
+                    long_sub_random = ~ time_in_episode | episode_id,
+                    time_variable = "time_in_episode")
+fit_frail$survival_fit_all$frailty$theta   # the variance of the frailty
 ```
 
-The coefficients are now those of a patient with a given frailty. To
-predict, the model also needs what each patient's earlier episodes were:
-a patient whose earlier gaps were short is probably frail. `updateFrailty()`
-turns the earlier episodes into each patient's frailty distribution and
-attaches it to the survival sub-model, which then goes into the prediction
-functions as before. Pass only the episodes *before* the open one:
+The coefficients are now those of a patient with a given frailty. An
+episode still open at the end of follow-up has its unknown `gap` averaged
+over the gaps of *its patient*: given all of the patient's episodes, a
+patient whose other gaps were short is probably frail, and the open episode
+probably ends soon.
+
+To predict, the model also needs what each patient's earlier episodes were.
+`updateFrailty()` turns the earlier episodes into each patient's frailty
+distribution and attaches it to the fit, which then goes into `predict()`
+as before. Pass only the episodes *before* the open one:
 
 ```{r frailty-predict}
 earlier <- now$episode_data[now$episode_data$event_any == 1, ]
-surv_now <- updateFrailty(surv_frail, earlier)
-surv_now$frailty$posterior
+fit_now <- updateFrailty(fit_frail, earlier)
+fit_now$survival_fit_all$frailty$posterior
 
-count_frail <- predictRecurrentCount(open, long_fit, surv_now, prediction_time = 0, horizon = 6,
-                                     time_variable = "time_in_episode", stay_lengths = stay_lengths,
-                                     n_sim = 400, max_stages = 30, seed = 1)
+count_frail <- predict(fit_now, newdata = open, prediction_time = 0, horizon = 6, type = "recurrent_count",
+                       stay_lengths = stay_lengths, n_sim = 400, max_stages = 30, seed = 1)
 count_frail$summary
 ```
 
-`predictRisk()` takes `surv_now` in the same way. The two patients at their
+`predict(fit_now, newdata = open, prediction_time = 0, horizon = 1)` gives
+the risks of the next event in the same way. The two patients at their
 first discharge have no earlier episodes and are given the population's
 frailty distribution. In the count prediction each simulated path draws the
 patient's frailty -- given their earlier episodes and the length drawn for
 the current one -- and keeps it for the later episodes, so a path that starts
 with a short gap tends to continue with short ones. Leave `survival::basehaz()`
 alone with such a fit: it leaves the frailties out of the baseline hazard,
-which `survivalSub()` puts back in (`surv_frail$frailty$cum_basehaz`).
+which BJM puts back in (`fit_frail$survival_fit_all$frailty$cum_basehaz`).
 
 ### The same frailty in the biomarker
 
@@ -415,21 +413,24 @@ given that length alone, so the prediction functions read a frail patient's
 high labs as a sign of a long episode, against what their short earlier gaps
 say; their predicted risks of the next event come out too moderate. Give the
 longitudinal sub-model the same frailty: put `frailty_score` among its
-covariates, and pass the survival sub-model as `frailty`.
+covariates.
 
 ```{r frailty-shared}
-long_frail <- longitudinalSub(built$long_data[built$long_data$event_any == 1, ],
-                              biomarker ~ time_in_episode + age + sex + gap + gap:time_in_episode +
-                                frailty_score,
-                              ~ time_in_episode | episode_id, frailty = surv_frail)
-long_frail$frailty_link$coefficients   # the biomarker's shift per unit of log frailty
+fit_shared <- fitBJM(built$episode_data, built$long_data,
+                     form_marginal_surv = Surv(gap, event_any) ~ age + sex + episode + frailty(id),
+                     form_conditional_cr = event_type ~ gap + age + sex + episode,
+                     long_sub_fixed = biomarker ~ time_in_episode + age + sex + gap + gap:time_in_episode +
+                       frailty_score,
+                     long_sub_random = ~ time_in_episode | episode_id,
+                     time_variable = "time_in_episode")
+fit_shared$long_fit_all$frailty_link$coefficients   # the biomarker's shift per unit of log frailty
 ```
 
 The biomarker's mean now moves with the patient's log frailty, the frailty
 of the survival sub-model. `frailty_score` is not a column of your data.
-`longitudinalSub()` adds it: each training patient's expected log frailty
-given all their episodes. It then corrects the random intercept's variance
-for the error of that estimate (`long_frail$frailty_link`).
+`fitBJM()` adds it: each training patient's expected log frailty given all
+their episodes. It then corrects the random intercept's variance for the
+error of that estimate (`fit_shared$long_fit_all$frailty_link`).
 
 The coefficient is per unit of the fitted log frailty, so it goes with the
 frailty's variance, and with 300 patients both are rough. Here they came
@@ -442,27 +443,26 @@ left `frailty_score` out, with a warning: the data could not determine its
 coefficient. Even so, the frailty in both sub-models compared with the
 other versions much as with 2,000 patients (see the simulation below).
 
-The prediction functions take the fit as before, with the survival
-sub-model from `updateFrailty()`; it must come from the same `surv_frail`:
+`predict()` takes the fit as before, after `updateFrailty()`:
 
 ```{r frailty-shared-predict}
-risk_shared <- predictRisk(open, long_frail, surv_now, prediction_time = 0, horizon = 1,
-                           time_variable = "time_in_episode",
-                           survival_variable_all = list(), survival_trans_function = list())
+shared_now <- updateFrailty(fit_shared, earlier)
+risk_shared <- predict(shared_now, newdata = open, prediction_time = 0, horizon = 1)
 round(data.frame(readmission = risk_shared$risk_prob_1, death = risk_shared$risk_prob_2), 3)
 
-count_shared <- predictRecurrentCount(open, long_frail, surv_now, prediction_time = 0, horizon = 6,
-                                      time_variable = "time_in_episode", stay_lengths = stay_lengths,
-                                      n_sim = 400, max_stages = 30, seed = 1)
+count_shared <- predict(shared_now, newdata = open, prediction_time = 0, horizon = 6,
+                        type = "recurrent_count", stay_lengths = stay_lengths,
+                        n_sim = 400, max_stages = 30, seed = 1)
 count_shared$summary
 ```
 
-They now average over each patient's frailty given both the earlier
-episodes and the labs of the open one. In the count prediction, the open
-episode's length and the frailty are drawn together, so what the labs say
-about the frailty also reaches the later episodes. So far only
-`predictRisk()` and `predictRecurrentCount()` take such a fit, and only for
-continuous biomarkers; the other prediction functions refuse it.
+The predictions now average over each patient's frailty given both the
+earlier episodes and the labs of the open one. In the count prediction, the
+open episode's length and the frailty are drawn together, so what the labs
+say about the frailty also reaches the later episodes. For such a fit
+`predict()` gives these two types, the risk and the count, and refuses
+`"longitudinal"` and `"event_time_distribution"`; a frailty also needs
+continuous biomarkers.
 
 ### How well these work: a simulation
 

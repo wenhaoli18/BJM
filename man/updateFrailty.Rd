@@ -77,7 +77,8 @@ end in an event count as censored episodes, with a warning.
 
 Here the information about the frailty comes from the event times alone.
 If the biomarker also depends on the frailty -- frailer patients have
-different biomarker levels -- fit the longitudinal sub-model with
+different biomarker levels -- put \code{frailty_score} among the
+biomarker's covariates, in \code{\link{fitBJM}} or in
 \code{longitudinalSub(..., frailty = survival_fit_all)}, so that the
 biomarker shares the frailty (see \code{\link{longitudinalSub}}):
 \code{\link{predictRisk}} and \code{\link{predictRecurrentCount}} then

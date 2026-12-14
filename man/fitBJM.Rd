@@ -34,7 +34,8 @@ fitBJM(
 }
 \arguments{
 \item{data_survival}{One row per subject: event or censoring time, event
-indicator, the survival covariates and the subject id.}
+indicator, the survival covariates and the subject id (the grouping
+variable of \code{long_sub_random}; for recurrent events, the episode).}
 
 \item{data_fit_all}{As in \code{\link{longitudinalSub}}: one data frame
 per biomarker (or one shared data frame), long format, for
@@ -220,10 +221,12 @@ defaults unless given.
 \code{\link{buildRecurrentEpisodes}}, \code{form_marginal_surv} can have a
 gamma frailty, \code{Surv(gap, event_any) ~ covariates + frailty(id)}, for
 patients who differ in how often they recur (see \code{\link{updateFrailty}}).
-A censored (open) episode's length beyond its censoring time is then
-averaged over its patient's frailty given all of their episodes: a patient
-whose other gaps were short is expected to recur sooner. With
-\code{frailty_score} among the covariates of a biomarker in
+The subjects are still the episodes, so group the random effects by
+episode (e.g. \code{~ time_in_episode | episode_id}); the frailty links
+a patient's episodes. A censored (open) episode's length beyond its
+censoring time is then averaged over its patient's frailty given all of
+their episodes: a patient whose other gaps were short is expected to recur
+sooner. With \code{frailty_score} among the covariates of a biomarker in
 \code{long_sub_fixed}, the biomarker shares the frailty, as with
 \code{longitudinalSub(frailty = )} (see \code{\link{longitudinalSub}}):
 \code{fitBJM()} adds the column (each patient's expected log frailty given
