@@ -101,6 +101,7 @@
 #' )
 #' }
 #'
+#' @keywords internal
 #' @export
 checkBandcountConvergence <- function(predict_fun, ..., bandcount_args, multiplier = 2, tol = 0.01) {
   is_predict_risk <- identical(predict_fun, predictRisk)

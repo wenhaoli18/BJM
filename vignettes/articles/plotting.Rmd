@@ -119,8 +119,6 @@ long_sub_fixed <- list(
 )
 long_sub_random <- list("serBilir" = ~ year | id, "albumin" = ~ year | id)
 long_fit_all <- longitudinalSub(pbc3[pbc3$status3 == 1, ], long_sub_fixed, long_sub_random)
-
-trans <- survivalTrans(c(1, 3, 5, 7))
 ```
 
 ### Survival sub-model: `plot(survival_fit_all)`
@@ -196,7 +194,7 @@ type, and the predicted future bilirubin.
 ```{r predict-plot, message = FALSE, warning = FALSE, fig.width = 10, fig.height = 5.5, fig.alt = "Prediction plot for patient 2 at year 5: the observed bilirubin history up to year 5, the predicted future bilirubin with widening uncertainty bands from year 5 to 8, and the predicted risk of the two event types growing with the horizon, death to about 0.25 by year 8 and transplantation staying near 0."}
 predictPlot(list(patient, patient), long_fit_all, survival_fit_all,
             prediction_time = 5, horizon = seq(0, 3, 0.5), time_variable = "year",
-            trans$survival_variable_all, trans$survival_trans_function,
+            NULL, NULL,
             bandcount1 = 10, bandcount2 = 20, bandcount3 = 50)
 ```
 
@@ -208,8 +206,7 @@ uses more of the patient's history.
 ```{r risk-plot, message = FALSE, warning = FALSE, fig.width = 10, fig.height = 5.5, fig.alt = "Patient 2's bilirubin history from year 0 to 5 together with the predicted one-year risks of the two event types at landmarks 1 to 5; the risk of death rises slowly as bilirubin increases, and the transplantation risk stays near 0."}
 riskPlot(list(patient, patient), long_fit_all, survival_fit_all,
          prediction_time = c(1, 2, 3, 4, 5), bio_i = 1, horizon = 1,
-         time_variable = "year", trans$survival_variable_all,
-         trans$survival_trans_function, bandcount1 = 10, bandcount2 = 20)
+         time_variable = "year", NULL, NULL, bandcount1 = 10, bandcount2 = 20)
 ```
 
 ### Predicted biomarker distribution: `plot(predictLongitudinal(...))`
@@ -223,7 +220,7 @@ three$years <- NA
 three$status4 <- NA
 pred <- predictLongitudinal(list(three, three), long_fit_all, survival_fit_all,
                             prediction_time = 3, horizon = 1, time_variable = "year",
-                            trans$survival_variable_all, trans$survival_trans_function,
+                            NULL, NULL,
                             bio_i = 1, bandcount2 = 20, bandcount3 = 50)
 plot(pred)
 ```
@@ -242,7 +239,7 @@ Patient 2's history up to year 5, as above, with 500 futures over years
 ```{r simulate-patient}
 sims <- simulateTrajectory(list(patient, patient), long_fit_all, survival_fit_all,
                            prediction_time = 5, times = seq(5, 12, 0.5), time_variable = "year",
-                           trans$survival_variable_all, trans$survival_trans_function,
+                           NULL, NULL,
                            n_sim = 500, seed = 1)
 ```
 
@@ -280,7 +277,7 @@ cohort$serBilir <- NA
 cohort$albumin <- NA
 synthetic <- simulateTrajectory(cohort, long_fit_all, survival_fit_all,
                                 prediction_time = 0, times = 0:10, time_variable = "year",
-                                trans$survival_variable_all, trans$survival_trans_function,
+                                NULL, NULL,
                                 n_sim = 1, seed = 1)
 ```
 
@@ -331,7 +328,7 @@ Censoring is handled by inverse probability of censoring weighting.
 ```{r performance, warning = FALSE, fig.alt = "Time-dependent AUC and Brier score at landmarks 1 to 5 for death and transplantation on the test patients; AUCs are well above the chance line of 0.5 and Brier scores stay below 0.1, with the transplantation AUC missing at landmark 1."}
 performancePlot(test, long_train, survival_train,
                 prediction_time = c(1, 2, 3, 4, 5), horizon = 2, time_variable = "year",
-                trans$survival_variable_all, trans$survival_trans_function,
+                NULL, NULL,
                 bandcount1 = 20, bandcount2 = 80)
 ```
 
@@ -351,7 +348,7 @@ model overestimates the risk, above it, it underestimates it.
 ```{r calibration, warning = FALSE, fig.height = 6, fig.alt = "Calibration plots for landmarks 2 and 4 and the two event types: mean predicted against observed risk in four risk groups with 95% confidence intervals; the points lie near the diagonal, with wide intervals where few events occurred."}
 calibrationPlot(test, long_train, survival_train,
                 prediction_time = c(2, 4), horizon = 2, time_variable = "year",
-                trans$survival_variable_all, trans$survival_trans_function,
+                NULL, NULL,
                 n_groups = 4, bandcount1 = 20, bandcount2 = 80)
 ```
 

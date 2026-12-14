@@ -93,10 +93,9 @@ penalize by `fit$n_parameters`, as in AIC).
 which `survivalSub()` and `longitudinalSub()` also fit one at a time; the
 lower-level `predictRisk()` and `predictLongitudinal()` take them, and the
 plotting and performance functions take either them or the fit. The
-event time can enter `long_sub_fixed` through transformations, named in
-`survival_variable_all` with the functions in `survival_trans_function`;
-`survivalTrans(c(1, 3, 5, 7))` builds the common choice, the distances
-from fixed cut points.
+event time enters `long_sub_fixed` like any covariate, transformed in the
+formula itself (`I(exp(-years / 5))`, `ns(years, knots = c(2, 5))`, or
+`backwardTimeBasis()` for terms in the time left to the event).
 
 `predictPlot()` and `riskPlot()` visualize these predictions for a
 single patient; `cmtPlot()` plots observed longitudinal trajectories

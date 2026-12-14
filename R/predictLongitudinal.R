@@ -70,7 +70,7 @@
 #' tried is returned anyway (not an error), so this never silently loops
 #' for an unbounded amount of time. Pass an explicit number for either
 #' argument to skip auto-tuning it and use a fixed value instead, or call
-#' \code{checkBandcountConvergence()} directly for more control over the
+#' \code{\link{checkBandcountConvergence}()} directly for more control over the
 #' tolerance and doubling count. See also
 #' \code{vignette("BJM-intro", package = "BJM")} for a worked example.
 #'

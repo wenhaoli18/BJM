@@ -28,14 +28,11 @@ reference:
   - predictRisk
   - predictLongitudinal
   - simulateTrajectory
-  - checkBandcountConvergence
-  - survivalTrans
   - backwardTimeBasis
 
 - title: Censored subjects and long-term prediction (experimental)
-  desc: Compare longitudinal fits on the observed-data likelihood, borrow the survival tail from an external cohort, and predict the whole distribution of the event time.
+  desc: Borrow the survival tail from an external cohort, and predict the whole distribution of the event time.
   contents:
-  - observedLongLogLik
   - survivalSubExternal
   - predictEventTime
 

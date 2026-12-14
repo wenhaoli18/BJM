@@ -287,15 +287,20 @@
   `predict()`, then the sub-models and the lower-level prediction
   functions.
 
-* The `plot()` methods of fitted sub-models, `predictLongitudinal()` and
-  `simulateTrajectory()`, and `fitIntervalBJM()`, which `fitBJM()` calls for
-  an interval-censored outcome, are left out of the help index, the PDF
-  manual and the website's reference index. Their help pages remain
-  (`?plot.longitudinalSub.BJM`, `?fitIntervalBJM`) and are linked from
-  `fitBJM()`, `longitudinalSub()`, `survivalSub()`, `predictLongitudinal()`
-  and `simulateTrajectory()`; the plotting article covers the `plot()`
-  methods. The interval-censoring article now calls `fitBJM()`, with the
-  same results.
+* Fewer topics in the help index, the PDF manual and the website's
+  reference index: the `plot()` methods of fitted sub-models,
+  `predictLongitudinal()` and `simulateTrajectory()`; `fitIntervalBJM()`,
+  which `fitBJM()` calls for an interval-censored outcome;
+  `checkBandcountConvergence()`, as the bandcounts are tuned automatically;
+  `observedLongLogLik()`, as a `fitBJM()` fit has `$loglik`; and
+  `survivalTrans()`, as the event time is best transformed in the formula.
+  All remain exported with their help pages (e.g.
+  `?plot.longitudinalSub.BJM`, `?fitIntervalBJM`), linked from the pages
+  of the functions they go with. The interval-censoring article now calls
+  `fitBJM()`; the plotting and digital-twins articles no longer pass
+  event-time transformations their formulas do not use; the README, the
+  intro vignette and the nonlinear-terms vignette describe transforming
+  the event time in the formula. Their results are unchanged.
 
 * `predictRecurrentCount()`'s limitation under a patient-level frailty is
   now described as simulations showed it -- the fitted episode effect

@@ -46,3 +46,4 @@ sharing \code{survival_fit_all} are meaningful. Higher is better; the fits
 compared should have the same number of parameters, or the difference be
 judged with that in mind.
 }
+\keyword{internal}

@@ -756,6 +756,7 @@ same_trans_functions <- function(a, b) {
 #'   \code{\link{predictRisk}}.
 #' @param n_grid Grid points per censored subject.
 #' @return The log-likelihood (a number).
+#' @keywords internal
 #' @export
 observedLongLogLik <- function(fit, data_survival, data_fit_all, time_variable,
                                survival_variable_all = NULL, survival_trans_function = NULL,
