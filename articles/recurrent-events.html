@@ -105,13 +105,15 @@ how many recurrences there will be.</p>
 <tr class="odd">
 <td>Is the <strong>next</strong> event a readmission or a death, and by
 when?</td>
-<td><code><a href="../reference/predictRisk.html">predictRisk()</a></code></td>
+<td>
+<code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> on a <code><a href="../reference/fitBJM.html">fitBJM()</a></code> fit</td>
 </tr>
 <tr class="even">
 <td>
 <strong>How many</strong> readmissions will there be in the next 6
 months?</td>
-<td><code><a href="../reference/predictRecurrentCount.html">predictRecurrentCount()</a></code></td>
+<td>
+<code>predict(type = "recurrent_count")</code> on the same fit</td>
 </tr>
 </tbody>
 </table>
@@ -273,11 +275,14 @@ still at risk.</p>
 <div class="section level2">
 <h2 id="step-2-fit">Step 2: fit<a class="anchor" aria-label="anchor" href="#step-2-fit"></a>
 </h2>
-<p>This is the usual two sub-models, fit on episodes instead of
-patients. The survival sub-model uses <code>gap</code> as the time and
-<code>event_any</code> as the event, with the episode number as a
-covariate; the biomarker model is fit on the episodes that ended in an
-event, as with <code>pbc3</code>.</p>
+<p><code><a href="../reference/fitBJM.html">fitBJM()</a></code> fits the usual two sub-models, on episodes
+instead of patients. The survival sub-model uses <code>gap</code> as the
+time and <code>event_any</code> as the event, with the episode number as
+a covariate, and the event-type model which kind of event ended the
+episode. The biomarker model is fit on every episode: one that was still
+open at the end of follow-up enters with its unknown <code>gap</code>
+averaged over the survival sub-model’s distribution of it, as for a
+censored patient with <code>pbc3</code>.</p>
 <p>One choice matters: <strong>group the biomarker model’s random
 effects by episode (<code>episode_id</code>), not by patient
 (<code>id</code>)</strong>. A patient’s biomarker level is generally
@@ -290,12 +295,12 @@ plain logistic regression on the last lab value (AUC for a readmission
 within a month 0.65 against 0.75); grouping by episode closed the gap
 (0.75 against 0.75).</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">surv_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/survivalSub.html">survivalSub</a></span><span class="op">(</span><span class="va">built</span><span class="op">$</span><span class="va">episode_data</span>, <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">gap</span>, <span class="va">event_any</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">episode</span>,</span>
-<span>                        <span class="va">event_type</span> <span class="op">~</span> <span class="va">gap</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">episode</span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">long_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span><span class="va">built</span><span class="op">$</span><span class="va">long_data</span><span class="op">[</span><span class="va">built</span><span class="op">$</span><span class="va">long_data</span><span class="op">$</span><span class="va">event_any</span> <span class="op">==</span> <span class="fl">1</span>, <span class="op">]</span>,</span>
-<span>                            <span class="va">biomarker</span> <span class="op">~</span> <span class="va">time_in_episode</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">gap</span> <span class="op">+</span> <span class="va">gap</span><span class="op">:</span><span class="va">time_in_episode</span>,</span>
-<span>                            <span class="op">~</span> <span class="va">time_in_episode</span> <span class="op">|</span> <span class="va">episode_id</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitBJM.html">fitBJM</a></span><span class="op">(</span><span class="va">built</span><span class="op">$</span><span class="va">episode_data</span>, <span class="va">built</span><span class="op">$</span><span class="va">long_data</span>,</span>
+<span>              form_marginal_surv <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">gap</span>, <span class="va">event_any</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">episode</span>,</span>
+<span>              form_conditional_cr <span class="op">=</span> <span class="va">event_type</span> <span class="op">~</span> <span class="va">gap</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">episode</span>,</span>
+<span>              long_sub_fixed <span class="op">=</span> <span class="va">biomarker</span> <span class="op">~</span> <span class="va">time_in_episode</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">gap</span> <span class="op">+</span> <span class="va">gap</span><span class="op">:</span><span class="va">time_in_episode</span>,</span>
+<span>              long_sub_random <span class="op">=</span> <span class="op">~</span> <span class="va">time_in_episode</span> <span class="op">|</span> <span class="va">episode_id</span>,</span>
+<span>              time_variable <span class="op">=</span> <span class="st">"time_in_episode"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="step-3-describe-the-patients-to-predict-for">Step 3: describe the patients to predict for<a class="anchor" aria-label="anchor" href="#step-3-describe-the-patients-to-predict-for"></a>
@@ -347,19 +352,17 @@ pass in should not repeat).</p>
 <div class="section level2">
 <h2 id="step-4-the-next-event">Step 4: the next event<a class="anchor" aria-label="anchor" href="#step-4-the-next-event"></a>
 </h2>
-<p><code><a href="../reference/predictRisk.html">predictRisk()</a></code> is used exactly as before.
+<p><code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> is used exactly as before.
 <code>prediction_time = 0</code> is the discharge; if you predict some
 time after it, give the time elapsed since the discharge, and include
 the labs up to then.</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">risk</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/predictRisk.html">predictRisk</a></span><span class="op">(</span><span class="va">open</span>, <span class="va">long_fit</span>, <span class="va">surv_fit</span>, prediction_time <span class="op">=</span> <span class="fl">0</span>, horizon <span class="op">=</span> <span class="fl">1</span>,</span>
-<span>                    time_variable <span class="op">=</span> <span class="st">"time_in_episode"</span>,</span>
-<span>                    survival_variable_all <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, survival_trans_function <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">risk</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="va">open</span>, prediction_time <span class="op">=</span> <span class="fl">0</span>, horizon <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>readmission <span class="op">=</span> <span class="va">risk</span><span class="op">$</span><span class="va">risk_prob_1</span>, death <span class="op">=</span> <span class="va">risk</span><span class="op">$</span><span class="va">risk_prob_2</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt;        readmission death</span></span>
-<span><span class="co">#&gt; 9001:1       0.413 0.108</span></span>
-<span><span class="co">#&gt; 9002:1       0.327 0.068</span></span>
-<span><span class="co">#&gt; 9003:2       0.509 0.171</span></span></code></pre></div>
+<span><span class="co">#&gt; 9001:1       0.393 0.103</span></span>
+<span><span class="co">#&gt; 9002:1       0.324 0.067</span></span>
+<span><span class="co">#&gt; 9003:2       0.492 0.165</span></span></code></pre></div>
 <p>These are the probabilities that the <em>next</em> event happens
 within a month and is a readmission, or a death. A longer
 <code>horizon</code> gives, for instance, the probability of at least
@@ -368,31 +371,32 @@ one readmission in 3 months.</p>
 <div class="section level2">
 <h2 id="step-5-the-number-of-readmissions">Step 5: the number of readmissions<a class="anchor" aria-label="anchor" href="#step-5-the-number-of-readmissions"></a>
 </h2>
-<p><code><a href="../reference/predictRecurrentCount.html">predictRecurrentCount()</a></code> simulates each patient forward,
-episode by episode, and counts. The first episode is drawn given the
-patient’s labs (the same distribution <code><a href="../reference/predictRisk.html">predictRisk()</a></code> uses);
-later ones are drawn from the model given the patient’s covariates, with
-the episode number advanced (and, with a frailty term, given the
-patient’s frailty: see <a href="#a-frailty-in-the-survival-sub-model">below</a>). BJM has no model
+<p>With <code>type = "recurrent_count"</code>, <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>
+simulates each patient forward, episode by episode, and counts. The
+first episode is drawn given the patient’s labs (the same distribution
+as for the risk above); later ones are drawn from the model given the
+patient’s covariates, with the episode number advanced (and, with a
+frailty term, given the patient’s frailty: see <a href="#a-frailty-in-the-survival-sub-model">below</a>). BJM has no model
 of how long a stay lasts, so you supply observed stay lengths, which are
-resampled.</p>
+resampled. <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> does this with
+<code><a href="../reference/predictRecurrentCount.html">predictRecurrentCount()</a></code>, which also takes the two
+sub-models, as in the sections on a frailty below.</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">stay_lengths</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/with.html" class="external-link">with</a></span><span class="op">(</span><span class="va">events</span>, <span class="va">discharge</span><span class="op">[</span><span class="va">status</span> <span class="op">==</span> <span class="fl">1</span><span class="op">]</span> <span class="op">-</span> <span class="va">time</span><span class="op">[</span><span class="va">status</span> <span class="op">==</span> <span class="fl">1</span><span class="op">]</span><span class="op">)</span></span>
-<span><span class="va">count</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/predictRecurrentCount.html">predictRecurrentCount</a></span><span class="op">(</span><span class="va">open</span>, <span class="va">long_fit</span>, <span class="va">surv_fit</span>, prediction_time <span class="op">=</span> <span class="fl">0</span>, horizon <span class="op">=</span> <span class="fl">6</span>,</span>
-<span>                               time_variable <span class="op">=</span> <span class="st">"time_in_episode"</span>, stay_lengths <span class="op">=</span> <span class="va">stay_lengths</span>,</span>
-<span>                               n_sim <span class="op">=</span> <span class="fl">400</span>, max_stages <span class="op">=</span> <span class="fl">30</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">count</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="va">open</span>, prediction_time <span class="op">=</span> <span class="fl">0</span>, horizon <span class="op">=</span> <span class="fl">6</span>, type <span class="op">=</span> <span class="st">"recurrent_count"</span>,</span>
+<span>                 stay_lengths <span class="op">=</span> <span class="va">stay_lengths</span>, n_sim <span class="op">=</span> <span class="fl">400</span>, max_stages <span class="op">=</span> <span class="fl">30</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">count</span></span>
 <span><span class="co">#&gt; Predicted recurrences in (0, 6], 3 patient(s), 400 simulated paths each</span></span>
-<span><span class="co">#&gt; mean expected count 1.623; P(&gt;=1) 0.738; P(&gt;=2) 0.433; P(death) 0.779</span></span>
+<span><span class="co">#&gt; mean expected count 1.613; P(&gt;=1) 0.733; P(&gt;=2) 0.432; P(death) 0.784</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  episode_id mean_count p_count_0 p_count_1 p_count_2 p_count_3plus p_ge1 p_ge2</span></span>
-<span><span class="co">#&gt;      9001:1       1.74     0.245     0.287     0.163         0.305 0.755 0.468</span></span>
-<span><span class="co">#&gt;      9002:1       1.53     0.270     0.315     0.180         0.235 0.730 0.415</span></span>
-<span><span class="co">#&gt;      9003:2       1.60     0.273     0.310     0.175         0.242 0.728 0.417</span></span>
+<span><span class="co">#&gt;      9001:1       1.73     0.253     0.285     0.147         0.315 0.748 0.463</span></span>
+<span><span class="co">#&gt;      9002:1       1.53     0.275     0.310     0.175         0.240 0.725 0.415</span></span>
+<span><span class="co">#&gt;      9003:2       1.57     0.275     0.305     0.185         0.235 0.725 0.420</span></span>
 <span><span class="co">#&gt;  p_death</span></span>
-<span><span class="co">#&gt;    0.772</span></span>
-<span><span class="co">#&gt;    0.667</span></span>
-<span><span class="co">#&gt;    0.897</span></span></code></pre></div>
+<span><span class="co">#&gt;    0.782</span></span>
+<span><span class="co">#&gt;    0.677</span></span>
+<span><span class="co">#&gt;    0.892</span></span></code></pre></div>
 <p>The simulated mortality here is far higher than in real heart
 failure, so read the output as a format, not as clinical numbers.
 <code>count$summary</code> has the expected number of readmissions, the
@@ -438,9 +442,9 @@ a patient was not back at risk, so <code><a href="../reference/buildRecurrentEpi
 ends their episodes at that readmission (with a message): record the
 stay’s <code>discharge</code> as the time of death or of the end of
 follow-up when they were never discharged. A death in hospital is
-therefore not an out-of-hospital death, and
-<code><a href="../reference/predictRecurrentCount.html">predictRecurrentCount()</a></code>’s probability of death is that of
-dying after discharge.</li>
+therefore not an out-of-hospital death, and the count prediction’s
+probability of death (<code>p_death</code>) is that of dying after
+discharge.</li>
 <li>
 <strong>The outcome columns must exist</strong> in the prediction
 data. When it comes from <code><a href="../reference/buildRecurrentEpisodes.html">buildRecurrentEpisodes()</a></code> they do
@@ -456,22 +460,31 @@ sub-model that leaves it out goes wrong in two ways. Its coefficients
 describe the population rather than the patient and are attenuated
 towards zero. And the patients who reach a 3rd or 4th discharge are
 mostly the frail ones, so the fitted effect of <code>episode</code>
-absorbs that selection and comes out too large: when
-<code><a href="../reference/predictRecurrentCount.html">predictRecurrentCount()</a></code> rolls a patient forward, it raises
-the risk of each later episode too steeply, and the expected counts come
-out too extreme – too high for the patients predicted to recur most, too
-low for those predicted to recur least.</p>
+absorbs that selection and comes out too large: when the count
+prediction rolls a patient forward, it raises the risk of each later
+episode too steeply, and the expected counts come out too extreme – too
+high for the patients predicted to recur most, too low for those
+predicted to recur least.</p>
 <div class="section level3">
 <h3 id="a-frailty-in-the-survival-sub-model">A frailty in the survival sub-model<a class="anchor" aria-label="anchor" href="#a-frailty-in-the-survival-sub-model"></a>
 </h3>
-<p>Give the episodes of each patient a shared gamma frailty,
+<p><code><a href="../reference/fitBJM.html">fitBJM()</a></code> does not take a frailty yet, so this section
+and the next fit the two sub-models one at a time, with
+<code><a href="../reference/survivalSub.html">survivalSub()</a></code> and <code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code>, and pass
+them to the prediction functions. The biomarker model is then fit on the
+episodes that ended in an event, as in the simulations below. Give the
+episodes of each patient a shared gamma frailty,
 <code>frailty(id)</code>:</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">surv_frail</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/survivalSub.html">survivalSub</a></span><span class="op">(</span><span class="va">built</span><span class="op">$</span><span class="va">episode_data</span>,</span>
 <span>                          <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">gap</span>, <span class="va">event_any</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">episode</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/pkg/survival/man/frailty.html" class="external-link">frailty</a></span><span class="op">(</span><span class="va">id</span><span class="op">)</span>,</span>
 <span>                          <span class="va">event_type</span> <span class="op">~</span> <span class="va">gap</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">episode</span><span class="op">)</span></span>
 <span><span class="va">surv_frail</span><span class="op">$</span><span class="va">frailty</span><span class="op">$</span><span class="va">theta</span>   <span class="co"># the variance of the frailty</span></span>
-<span><span class="co">#&gt; [1] 0.08943597</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] 0.08943597</span></span>
+<span></span>
+<span><span class="va">long_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span><span class="va">built</span><span class="op">$</span><span class="va">long_data</span><span class="op">[</span><span class="va">built</span><span class="op">$</span><span class="va">long_data</span><span class="op">$</span><span class="va">event_any</span> <span class="op">==</span> <span class="fl">1</span>, <span class="op">]</span>,</span>
+<span>                            <span class="va">biomarker</span> <span class="op">~</span> <span class="va">time_in_episode</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">gap</span> <span class="op">+</span> <span class="va">gap</span><span class="op">:</span><span class="va">time_in_episode</span>,</span>
+<span>                            <span class="op">~</span> <span class="va">time_in_episode</span> <span class="op">|</span> <span class="va">episode_id</span><span class="op">)</span></span></code></pre></div>
 <p>The coefficients are now those of a patient with a given frailty. To
 predict, the model also needs what each patient’s earlier episodes were:
 a patient whose earlier gaps were short is probably frail.
@@ -758,11 +771,11 @@ value at the start of that row’s episode:</p>
 <p>then add <code>first + mean_log_gap</code> to both formulas of
 <code><a href="../reference/survivalSub.html">survivalSub()</a></code>, and build the prediction data the same way
 (the last, open row gets the mean over all the patient’s earlier gaps).
-In <code><a href="../reference/predictRecurrentCount.html">predictRecurrentCount()</a></code> leave them at their observed
-values for the later episodes – the default <code>next_covariates</code>
-changes only <code>episode</code>. Replacing them with the gaps
-simulated on each path was tried, and was no better: the observed gaps
-are what carries the information about the patient.</p>
+In the count prediction leave them at their observed values for the
+later episodes – the default <code>next_covariates</code> changes only
+<code>episode</code>. Replacing them with the gaps simulated on each
+path was tried, and was no better: the observed gaps are what carries
+the information about the patient.</p>
 <p>In the first 6 repetitions of the simulation above, the gap history
 in the survival sub-model predicted about as well as
 <code>frailty(id)</code> there. The calibration slopes of the expected
@@ -807,8 +820,8 @@ that estimate.</li>
 everything else.</li>
 <li>Without a frailty term, the survival sub-model treats a patient’s
 episodes as independent given the covariates, and the standard errors in
-<code>summary(surv_fit)</code> ignore the correlation between a
-patient’s episodes and are too small.</li>
+<code>summary(fit$survival_fit_all)</code> ignore the correlation
+between a patient’s episodes and are too small.</li>
 <li>Checks so far are simulations (kept outside the package): ordinary
 BJM with one discharge per patient; several hospitalizations per
 patient, with and without a patient-level frailty; and the count

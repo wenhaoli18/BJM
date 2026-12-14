@@ -197,8 +197,8 @@ follow-up.
 ## Recurrent events (experimental)
 
 Reshape recurrent-event data for the gap-time extension of the backward
-joint model, model a patient-level frailty, and predict the number of
-recurrences.
+joint model, and model a patient-level frailty. predict(type =
+“recurrent_count”) predicts the number of recurrences.
 
 - [`buildRecurrentEpisodes()`](https://wenhaoli18.github.io/BJM/reference/buildRecurrentEpisodes.md)
   : Reshape recurrent-event data into gap-time episodes for the backward
@@ -206,9 +206,6 @@ recurrences.
 - [`updateFrailty()`](https://wenhaoli18.github.io/BJM/reference/updateFrailty.md)
   : Condition a frailty survival sub-model on each patient's earlier
   episodes
-- [`predictRecurrentCount()`](https://wenhaoli18.github.io/BJM/reference/predictRecurrentCount.md)
-  : Predict the number of recurrent events in a window, by rolling
-  episodes forward
 
 ## Transport to a new population (experimental)
 

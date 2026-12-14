@@ -27,15 +27,27 @@ given their biomarker history up to that time:
   so upper quantiles that fall there are only as good as that tail (see
   [`survivalSubExternal`](https://wenhaoli18.github.io/BJM/reference/survivalSubExternal.md)).
 
+- `type = "recurrent_count"`:
+
+  (experimental) for recurrent events, with the model fit to episodes as
+  [`buildRecurrentEpisodes`](https://wenhaoli18.github.io/BJM/reference/buildRecurrentEpisodes.md)
+  lays them out (event type 0 a recurrence, 1 a terminal event): the
+  distribution of the *number* of recurrences in the window, and the
+  probability of a terminal event in it, by simulating each patient
+  forward, episode by episode. `newdata` then holds each patient's open
+  episode, and `prediction_time` is on the episode clock (`0` at the
+  episode's start).
+
 The fit supplies the two sub-models, the visit-time variable and the
 event-time transformations, so they need not be passed again. The
 predictions are made by
 [`predictRisk`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md),
-[`predictLongitudinal`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md)
+[`predictLongitudinal`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md),
+[`predictEventTime`](https://wenhaoli18.github.io/BJM/reference/predictEventTime.md)
 and
-[`predictEventTime`](https://wenhaoli18.github.io/BJM/reference/predictEventTime.md),
+[`predictRecurrentCount`](https://wenhaoli18.github.io/BJM/reference/predictRecurrentCount.md),
 which take the sub-models directly and whose pages give every option and
-the details of the numerical integration.
+the details of the computation.
 
 ## Usage
 
@@ -46,7 +58,7 @@ predict(
   newdata,
   prediction_time,
   horizon,
-  type = c("risk", "longitudinal", "event_time_distribution"),
+  type = c("risk", "longitudinal", "event_time_distribution", "recurrent_count"),
   ...
 )
 ```
@@ -67,7 +79,12 @@ predict(
   Rows after `prediction_time` are left out, with a warning. The
   event-time column, unknown for a patient being predicted, can be left
   out (or `NA`); a patient whose recorded event time is before
-  `prediction_time` is not predicted.
+  `prediction_time` is not predicted. With `type = "recurrent_count"`,
+  the rows of each patient's open episode only (for example the
+  `long_data` rows of
+  [`buildRecurrentEpisodes()`](https://wenhaoli18.github.io/BJM/reference/buildRecurrentEpisodes.md)
+  for the patient's last episode); the patient's last row supplies the
+  covariates of the later episodes.
 
 - prediction_time:
 
@@ -93,7 +110,8 @@ predict(
       window. The default, `"auto"`, doubles them until the result is
       stable, with a warning if it is not; fixed numbers are faster
       ([`checkBandcountConvergence`](https://wenhaoli18.github.io/BJM/reference/checkBandcountConvergence.md)
-      helps choose them).
+      helps choose them). With `"recurrent_count"`, `bandcount2` is the
+      event-time grid of each simulated episode, 100 points by default.
 
   `bio_i`
 
@@ -115,6 +133,29 @@ predict(
   :   (`"event_time_distribution"`) grid cells of the event time up to
       the last horizon or the last follow-up (200), and beyond it (100).
 
+  `stay_lengths`
+
+  :   (`"recurrent_count"`) the times from a recurrence to the start of
+      the next episode (a discharge, say), resampled with replacement;
+      `0`, the default, for none.
+
+  `n_sim`, `max_stages`
+
+  :   (`"recurrent_count"`) paths simulated per patient (200), and most
+      episodes per path (10; a warning tells when paths are still
+      running at it).
+
+  `next_covariates`, `episode_variable`
+
+  :   (`"recurrent_count"`) the covariates of the later episodes: by
+      default the episode counter, `"episode"`, goes up by one per
+      episode, up to its largest value in the data the model was fit on.
+
+  `seed`
+
+  :   (`"recurrent_count"`) an optional seed, leaving the caller's
+      random number stream unchanged.
+
   `n_cores`
 
   :   CPU cores, used with an ordinal biomarker.
@@ -130,7 +171,13 @@ object (a list of them for several biomarkers), which
 for its elements. For `"event_time_distribution"`, a
 `"predictEventTime.BJM"` object: `cdf` (patients x horizons), with
 competing risks `cif` (one such matrix per event type, summing to
-`cdf`), and `quantile` (patients x `probs`, in absolute time).
+`cdf`), and `quantile` (patients x `probs`, in absolute time). For
+`"recurrent_count"`, a `"predictRecurrentCount.BJM"` object: `summary`,
+one row per patient with the expected number of recurrences in the
+window (`mean_count`), the probabilities of 0, 1, 2 and 3 or more, and
+that of a terminal event (`p_death`); and the simulated paths (`counts`,
+`died`); see
+[`predictRecurrentCount`](https://wenhaoli18.github.io/BJM/reference/predictRecurrentCount.md).
 
 ## Examples
 

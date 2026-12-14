@@ -12,15 +12,19 @@
   dynamic predictions with the fit:
   `predict(fit, newdata = history, prediction_time = 3, horizon = 3)`
   for the risk of each event type, `type = "longitudinal"` for a
-  biomarker’s future value and `type = "event_time_distribution"` for
-  the distribution of the event time.
-  [`predict()`](https://rdrr.io/r/stats/predict.html) passes the
+  biomarker’s future value, `type = "event_time_distribution"` for the
+  distribution of the event time and, for recurrent events fit to the
+  episodes of
+  [`buildRecurrentEpisodes()`](https://wenhaoli18.github.io/BJM/reference/buildRecurrentEpisodes.md),
+  `type = "recurrent_count"` for the number of recurrences in the
+  window. [`predict()`](https://rdrr.io/r/stats/predict.html) passes the
   sub-models, the time variable and the event-time transformations of
   the fit to
   [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md),
-  [`predictLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md)
+  [`predictLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md),
+  [`predictEventTime()`](https://wenhaoli18.github.io/BJM/reference/predictEventTime.md)
   and
-  [`predictEventTime()`](https://wenhaoli18.github.io/BJM/reference/predictEventTime.md),
+  [`predictRecurrentCount()`](https://wenhaoli18.github.io/BJM/reference/predictRecurrentCount.md),
   and a patient’s history needs no event-time or event-type column. The
   usual fit estimates `f(Y | T)` on the subjects with an event, which
   with many censored subjects are the early events, so prediction
@@ -484,6 +488,17 @@
 
 ### Documentation
 
+- The recurrent-events article fits its main example with
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md), so
+  the biomarker model also uses the episodes still open at the end of
+  follow-up, and predicts both the next event and the number of
+  readmissions with [`predict()`](https://rdrr.io/r/stats/predict.html)
+  (`type = "recurrent_count"`). The sections on a frailty still fit the
+  sub-models one at a time and call
+  [`predictRecurrentCount()`](https://wenhaoli18.github.io/BJM/reference/predictRecurrentCount.md),
+  as [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  does not take a frailty yet.
+
 - The reference index on the package website starts with
   [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) and
   [`predict()`](https://rdrr.io/r/stats/predict.html), then the
@@ -509,9 +524,10 @@
   [`survivalTrans()`](https://wenhaoli18.github.io/BJM/reference/survivalTrans.md),
   as the event time is best transformed in the formula; and
   [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md),
-  [`predictLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md)
+  [`predictLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md),
+  [`predictEventTime()`](https://wenhaoli18.github.io/BJM/reference/predictEventTime.md)
   and
-  [`predictEventTime()`](https://wenhaoli18.github.io/BJM/reference/predictEventTime.md),
+  [`predictRecurrentCount()`](https://wenhaoli18.github.io/BJM/reference/predictRecurrentCount.md),
   which [`predict()`](https://rdrr.io/r/stats/predict.html) calls, and
   whose options [`predict()`](https://rdrr.io/r/stats/predict.html)’s
   help page now lists. All remain exported with their help pages (e.g.

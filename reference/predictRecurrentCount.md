@@ -10,7 +10,11 @@ forward `n_sim` times, episode after episode, until the window closes or
 the patient dies.
 [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
 answers "is the *next* event a recurrence or a terminal event, and
-when"; this answers "how many recurrences".
+when"; this answers "how many recurrences". With a
+[`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) fit,
+`predict(fit, type = "recurrent_count")` (see
+[`predict.fitBJM`](https://wenhaoli18.github.io/BJM/reference/predict.fitBJM.md))
+calls this function.
 
 ## Usage
 
@@ -65,7 +69,10 @@ predictRecurrentCount(
   (censored) episodes too. A fit also supplies `survival_fit_all`,
   `time_variable`, `survival_variable_all` and
   `survival_trans_function`: leave them out and name the arguments that
-  follow, as in the example. A gamma frailty needs the sub-models
+  follow, as in the example, or call
+  `predict(fit, newdata = data_predict, ...,`
+  `type = "recurrent_count")`, which gives the same. A gamma frailty
+  needs the sub-models
   ([`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
   does not fit one): pass the survival sub-model through
   [`updateFrailty`](https://wenhaoli18.github.io/BJM/reference/updateFrailty.md)
@@ -282,7 +289,8 @@ fit_recur <- fitBJM(
   time_variable = "time_in_episode"
 )
 
-## The number of recurrences over the next 3 time units
+## The number of recurrences over the next 3 time units; predict(fit_recur,
+## newdata = open, ..., type = "recurrent_count") gives the same
 open <- built$long_data[built$long_data$id == 9999 & built$long_data$event_any == 0, ]
 counts <- predictRecurrentCount(
   open, fit_recur, prediction_time = max(open$time_in_episode), horizon = 3,

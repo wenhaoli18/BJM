@@ -7,7 +7,9 @@ horizon], together with the probability of dying in it, by Monte Carlo:
 every patient is simulated forward n_sim times, episode after
 episode, until the window closes or the patient dies. predictRisk()
 answers &quot;is the next event a recurrence or a terminal event, and
-when&quot;; this answers &quot;how many recurrences&quot;."><meta property="og:description" content="Experimental. For a patient at the start of (or partway through)
+when&quot;; this answers &quot;how many recurrences&quot;. With a fitBJM
+fit, predict(fit, type = &quot;recurrent_count&quot;) (see
+predict.fitBJM) calls this function."><meta property="og:description" content="Experimental. For a patient at the start of (or partway through)
 an episode of a gap-time recurrent-event model fit with
 buildRecurrentEpisodes, predicts the distribution of the
 number of recurrences in (prediction_time, prediction_time +
@@ -15,7 +17,9 @@ horizon], together with the probability of dying in it, by Monte Carlo:
 every patient is simulated forward n_sim times, episode after
 episode, until the window closes or the patient dies. predictRisk()
 answers &quot;is the next event a recurrence or a terminal event, and
-when&quot;; this answers &quot;how many recurrences&quot;."></head><body>
+when&quot;; this answers &quot;how many recurrences&quot;. With a fitBJM
+fit, predict(fit, type = &quot;recurrent_count&quot;) (see
+predict.fitBJM) calls this function."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -79,7 +83,9 @@ horizon]</code>, together with the probability of dying in it, by Monte Carlo:
 every patient is simulated forward <code>n_sim</code> times, episode after
 episode, until the window closes or the patient dies. <code><a href="predictRisk.html">predictRisk()</a></code>
 answers "is the <em>next</em> event a recurrence or a terminal event, and
-when"; this answers "how many recurrences".</p>
+when"; this answers "how many recurrences". With a <code><a href="fitBJM.html">fitBJM</a></code>
+fit, <code>predict(fit, type = "recurrent_count")</code> (see
+<code><a href="predict.fitBJM.html">predict.fitBJM</a></code>) calls this function.</p>
     </div>
 
     <div class="section level2">
@@ -128,7 +134,9 @@ a <code><a href="fitBJM.html">fitBJM</a></code> fit on episode data, whose longi
 then uses the open (censored) episodes too. A fit also supplies
 <code>survival_fit_all</code>, <code>time_variable</code>,
 <code>survival_variable_all</code> and <code>survival_trans_function</code>: leave
-them out and name the arguments that follow, as in the example.
+them out and name the arguments that follow, as in the example, or call
+<code>predict(fit, newdata = data_predict, ...,</code>
+<code>type = "recurrent_count")</code>, which gives the same.
 A gamma frailty needs the sub-models (<code><a href="fitBJM.html">fitBJM()</a></code> does not fit
 one): pass the survival sub-model through <code><a href="updateFrailty.html">updateFrailty</a></code>
 with the patients' earlier episodes (a patient past their first episode
@@ -325,7 +333,8 @@ tumour recurrence, say); for hospitalizations pass observed stay lengths
 <span class="r-in"><span>  time_variable <span class="op">=</span> <span class="st">"time_in_episode"</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co">## The number of recurrences over the next 3 time units</span></span></span>
+<span class="r-in"><span><span class="co">## The number of recurrences over the next 3 time units; predict(fit_recur,</span></span></span>
+<span class="r-in"><span><span class="co">## newdata = open, ..., type = "recurrent_count") gives the same</span></span></span>
 <span class="r-in"><span><span class="va">open</span> <span class="op">&lt;-</span> <span class="va">built</span><span class="op">$</span><span class="va">long_data</span><span class="op">[</span><span class="va">built</span><span class="op">$</span><span class="va">long_data</span><span class="op">$</span><span class="va">id</span> <span class="op">==</span> <span class="fl">9999</span> <span class="op">&amp;</span> <span class="va">built</span><span class="op">$</span><span class="va">long_data</span><span class="op">$</span><span class="va">event_any</span> <span class="op">==</span> <span class="fl">0</span>, <span class="op">]</span></span></span>
 <span class="r-in"><span><span class="va">counts</span> <span class="op">&lt;-</span> <span class="fu">predictRecurrentCount</span><span class="op">(</span></span></span>
 <span class="r-in"><span>  <span class="va">open</span>, <span class="va">fit_recur</span>, prediction_time <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="va">open</span><span class="op">$</span><span class="va">time_in_episode</span><span class="op">)</span>, horizon <span class="op">=</span> <span class="fl">3</span>,</span></span>
