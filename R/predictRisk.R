@@ -59,7 +59,8 @@
 #' @param survival_trans_function The transformation function used for time-to-event outcomes,
 #' in the order of \code{survival_variable_all}. They are checked against the
 #' columns the longitudinal sub-model was fit on, and a mismatch (e.g. two
-#' functions in the wrong order) is an error.
+#' functions in the wrong order) is an error. \code{\link{survivalTrans}}
+#' builds distances from fixed cut points.
 #' @param bandcount1 The number of grid points spanning the prediction window,
 #' from \code{prediction_time} to \code{prediction_time + horizon} (the
 #' numerator of the risk probability). Larger values give a more accurate but
@@ -88,7 +89,7 @@
 #' this never silently loops for an unbounded amount of time. Pass an
 #' explicit number for either argument to skip auto-tuning it and use a
 #' fixed value instead (as in previous package versions), or call
-#' \code{checkBandcountConvergence()} directly for more control over the
+#' \code{\link{checkBandcountConvergence}()} directly for more control over the
 #' tolerance and doubling count. See also \code{vignette("BJM-intro",
 #' package = "BJM")} for a worked example.
 #'
@@ -250,6 +251,7 @@
 #'
 #' }
 #'
+#' @keywords internal
 #' @export
 predictRisk = function(data_predict_all, long_fit_all, survival_fit_all,
                              prediction_time, horizon, time_variable,

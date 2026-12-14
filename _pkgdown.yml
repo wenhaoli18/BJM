@@ -10,34 +10,28 @@ authors:
     html: 'Liang Li &lt;<a href="mailto:LLi15@mdanderson.org">LLi15@mdanderson.org</a>&gt;'
 
 reference:
-- title: Fit sub-models
-  desc: Fit the survival and longitudinal sub-models that dynamic prediction is built on.
+- title: Fit the model and predict
+  desc: Fit the backward joint model, with every subject (the censored included) in the longitudinal sub-model, to right- or interval-censored event times, and make dynamic predictions with the fit.
+  contents:
+  - fitBJM
+  - predict.fitBJM
+
+- title: Sub-models
+  desc: Fit the survival and longitudinal sub-models one at a time.
   contents:
   - survivalSub
   - longitudinalSub
 
-- title: Dynamic prediction
-  desc: Predict event risk and future biomarker values from the fitted sub-models.
+- title: More prediction
+  desc: Simulate whole future trajectories and event times, and build event-time bases for the longitudinal formulas.
   contents:
-  - predictRisk
-  - predictLongitudinal
   - simulateTrajectory
-  - checkBandcountConvergence
-  - survivalTrans
   - backwardTimeBasis
 
 - title: Censored subjects and long-term prediction (experimental)
-  desc: Impute the censored subjects' event times so that the longitudinal sub-model is not fit on the events only, compare longitudinal fits, borrow the survival tail from an external cohort, and predict the whole distribution of the event time.
+  desc: Borrow the survival tail from an external cohort, for predictions (such as predict(type = "event_time_distribution")) that reach beyond the follow-up.
   contents:
-  - fitImputedBJM
-  - observedLongLogLik
   - survivalSubExternal
-  - predictEventTime
-
-- title: Interval-censored events
-  desc: Fit the backward joint model when the event time is only known to lie between two visits.
-  contents:
-  - fitIntervalBJM
 
 - title: Recurrent events (experimental)
   desc: Reshape recurrent-event data for the gap-time extension of the backward joint model, model a patient-level frailty, and predict the number of recurrences.
@@ -58,7 +52,7 @@ reference:
   - poolLongitudinalSub
 
 - title: Plots
-  desc: Visualize predictions, fitted sub-models, observed longitudinal trajectories, and observed event outcomes.
+  desc: Visualize predictions, observed longitudinal trajectories and event outcomes, and predictive performance. plot() of a fitted sub-model, of predictLongitudinal() or of simulateTrajectory() draws diagnostics or the predictions; see the plotting article.
   contents:
   - predictPlot
   - riskPlot
@@ -67,10 +61,6 @@ reference:
   - cifPlot
   - performancePlot
   - calibrationPlot
-  - plot.longitudinalSub.BJM
-  - plot.survivalSub.BJM
-  - plot.predictLongitudinal.BJM
-  - plot.simulateTrajectory.BJM
 
 - title: Data
   contents:
@@ -78,7 +68,7 @@ reference:
 
 articles:
 - title: Basics
-  desc: Fit the two sub-models, predict with or without competing risks, plot, and write the longitudinal formulas.
+  desc: Fit the model, predict with or without competing risks, plot, and write the longitudinal formulas.
   contents:
   - BJM-intro
   - articles/competing-risks

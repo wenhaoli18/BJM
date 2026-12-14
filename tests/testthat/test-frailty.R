@@ -196,6 +196,13 @@ test_that("unsupported uses of a frailty are errors", {
                "at most one frailty term")
   expect_error(updateFrailty(survivalSub(ed, Surv(gap, event_any) ~ age, NULL), fr$history), "no frailty term")
   expect_error(transportBJM(fr$surv_fit, data_target = ed), "frailty")
+  expect_error(fitBJM(ed, fr$long_data, Surv(gap, event_any) ~ age + frailty(id),
+                      list(bio ~ time_in_episode), list(~ 1 | id), "time_in_episode"),
+               "does not support a survival sub-model with a frailty term")
+  expect_error(fitBJM(ed, fr$long_data, Surv(gap, event_any) ~ age,
+                      list(bio ~ time_in_episode), list(~ 1 | id), "time_in_episode",
+                      survival_fit_all = fr$surv_fit),
+               "does not support a survival sub-model with a frailty term")
   h <- fr$history
   h$event_any[2] <- 0L
   expect_warning(updateFrailty(fr$surv_fit, h), "censored episodes")

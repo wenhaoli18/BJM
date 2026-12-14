@@ -68,15 +68,22 @@
 #' type variable of its \code{form_conditional_cr}. The outcome is taken
 #' from the first data frame and is hidden from \code{predictRisk()}.
 #' @param long_fit_all A \code{longitudinalSub.BJM} object from
-#' \code{\link{longitudinalSub}}.
+#' \code{\link{longitudinalSub}}, or a \code{\link{fitBJM}} fit. A fit
+#' also supplies \code{survival_fit_all}, \code{time_variable},
+#' \code{survival_variable_all} and \code{survival_trans_function}: leave
+#' them out and name the arguments that follow, e.g.
+#' \code{prediction_time = c(1, 3, 5), horizon = 2}. (\code{time_variable}
+#' and the event-time transformations may still be given, if they agree
+#' with the fit's.)
 #' @param survival_fit_all A \code{survivalSub.BJM} object from
-#' \code{\link{survivalSub}}.
+#' \code{\link{survivalSub}}; left out with a \code{fitBJM} fit.
 #' @param prediction_time A vector of landmark times.
 #' @param horizon The prediction horizon (a single positive number): the
 #' window after each landmark in which events are counted.
-#' @param time_variable The name of the time variable in the linear mixed models.
+#' @param time_variable The name of the time variable in the linear mixed
+#' models; taken from a \code{fitBJM} fit.
 #' @param survival_variable_all,survival_trans_function As for
-#' \code{\link{predictRisk}}.
+#' \code{\link{predictRisk}}; taken from a \code{fitBJM} fit.
 #' @param bandcount1,bandcount2 As for \code{\link{predictRisk}}; passed to
 #' it at each landmark. \code{"auto"} (the default) re-tunes them in every
 #' call, which over a whole cohort is several times slower than fixed values
@@ -99,18 +106,15 @@
 #' @examples
 #' \donttest{
 #' data(pbc3)
-#' survival_fit_all <- survivalSub(pbc3[!duplicated(pbc3$id), ],
-#'                                 Surv(years, status3) ~ age + sex, NULL)
-#' long_sub_fixed <- list("long1" = serBilir ~ year + age + sex + years)
-#' long_sub_random <- list("long1" = ~ year | id)
-#' long_fit_all <- longitudinalSub(list(pbc3[pbc3$status3 == 1, ]),
-#'                                 long_sub_fixed, long_sub_random)
-#' trans <- survivalTrans(c(1, 3, 5, 7))
+#' fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + sex,
+#'               long_sub_fixed = serBilir ~ year + age + sex + I(exp(-years / 5)) +
+#'                 I(year * exp(-years / 5)),
+#'               long_sub_random = ~ year | id, time_variable = "year")
 #'
-#' # apparent performance on the fitting data, 2-year window
-#' performancePlot(pbc3, long_fit_all, survival_fit_all,
-#'   prediction_time = c(1, 3, 5), horizon = 2, time_variable = "year",
-#'   trans$survival_variable_all, trans$survival_trans_function)
+#' # apparent performance on the fitting data, 2-year window; fixed
+#' # bandcounts, as over a whole cohort "auto" is slow
+#' performancePlot(pbc3, fit, prediction_time = c(1, 3, 5), horizon = 2,
+#'                 bandcount1 = 40, bandcount2 = 160)
 #' }
 #'
 #' @export
@@ -118,6 +122,15 @@ performancePlot <- function(data_predict_all, long_fit_all, survival_fit_all, pr
                             horizon, time_variable, survival_variable_all, survival_trans_function,
                             bandcount1 = "auto", bandcount2 = "auto",
                             interval_method = c("model", "ipcw")) {
+  if (inherits(long_fit_all, "fitBJM")) {
+    parts <- fitBJM_parts(long_fit_all, survival_fit_all, time_variable, survival_variable_all,
+                          survival_trans_function, "performancePlot")
+    long_fit_all <- parts$long_fit_all
+    survival_fit_all <- parts$survival_fit_all
+    time_variable <- parts$time_variable
+    survival_variable_all <- parts$survival_variable_all
+    survival_trans_function <- parts$survival_trans_function
+  }
   interval_method <- match.arg(interval_method)
   interval <- is_interval_censored(survival_fit_all)
   preds <- landmark_predictions(data_predict_all, long_fit_all, survival_fit_all, prediction_time,
@@ -175,6 +188,10 @@ performancePlot <- function(data_predict_all, long_fit_all, survival_fit_all, pr
 #' event-free at \code{s}, with their history up to \code{s} and their
 #' outcome hidden.
 #' @inheritParams performancePlot
+#' @param long_fit_all,survival_fit_all The two sub-models (a
+#' \code{fitBJM} fit has been taken apart by the caller).
+#' @param time_variable,survival_variable_all,survival_trans_function As
+#' for \code{\link{predictRisk}}.
 #' @return A list with one element per landmark that had subjects to
 #' predict, each a list with \code{landmark}, \code{outcome} (see
 #' \code{performance_outcome()}, rows matching the predictions) and
@@ -183,7 +200,7 @@ performancePlot <- function(data_predict_all, long_fit_all, survival_fit_all, pr
 landmark_predictions <- function(data_predict_all, long_fit_all, survival_fit_all, prediction_time,
                                  horizon, time_variable, survival_variable_all, survival_trans_function,
                                  bandcount1, bandcount2, posterior = FALSE) {
-  assert_class(long_fit_all, "longitudinalSub.BJM", "long_fit_all", "longitudinalSub")
+  assert_class(long_fit_all, "longitudinalSub.BJM", "long_fit_all", "longitudinalSub() or fitBJM")
   assert_class(survival_fit_all, "survivalSub.BJM", "survival_fit_all", "survivalSub")
   interval <- is_interval_censored(survival_fit_all)
   assert_data_list(data_predict_all, "data_predict_all", length(long_fit_all$lfit), allow_bare_df = TRUE)

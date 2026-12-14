@@ -1,0 +1,542 @@
+#' Exact EM for the longitudinal sub-model with censored subjects
+#'
+#' @description Internal engine of \code{fitBJM(method = "em")}.
+#' Maximizes the observed-data log-likelihood of the longitudinal sub-model
+#' (and, with competing risks, of the event-type model), in which a subject
+#' with an event contributes \eqn{\log f(Y \mid T, D) + \log P(D \mid T)}
+#' and a censored subject
+#' \eqn{\log \sum_k \sum_d p_k P(d \mid t_k) f(Y \mid t_k, d)}, where
+#' \eqn{p_k} is the survival sub-model's probability of \eqn{T} in cell
+#' \eqn{k} given \eqn{T > C}. The cells are the survival sub-model's own
+#' support -- the Breslow jump times in \eqn{(C, \tau]}, merged into at most
+#' \code{n_grid} cells of about equal mass -- plus one cell for
+#' \eqn{T > \tau}, in which the event time enters the sub-models at
+#' \eqn{\tau} (see \code{event_time_cap} in \code{\link{fitBJM}}).
+#'
+#' With the biomarkers Gaussian given \eqn{T}, the random effects integrate
+#' out in closed form and the E-step is exact: each state's posterior
+#' weight, and the random effects' posterior mean and covariance given the
+#' state. The M-step updates the fixed effects (weighted least squares),
+#' the residual variances, the random-effects covariance (jointly across
+#' biomarkers) and the event-type model (a weighted \code{glm}), so the
+#' log-likelihood never decreases. Fitted without censoring, the fit is the
+#' maximum-likelihood \code{nlme::lme()} fit, with the random-effects
+#' covariance estimated jointly.
+#'
+#' @param data_survival One row per subject, with non-missing status.
+#' @param data_fit_all Longitudinal data, one data frame per biomarker (the
+#'   event-type column filled for every row).
+#' @param id Name of the subject id column.
+#' @param time,status Observed time and event indicator, one per row of
+#'   \code{data_survival}.
+#' @param long_sub_fixed,long_sub_random Lists of formulas, as in
+#'   \code{longitudinalSub()}.
+#' @param survival_fit_all The survival sub-model (fit once).
+#' @param event_time,event_type Names of the event-time and event-type
+#'   columns (\code{event_type} \code{NULL} without competing risks).
+#' @param refit_event_type Refit the event-type model in the EM.
+#' @param survival_variable_all,survival_trans_function As in
+#'   \code{predictRisk()}.
+#' @param tau The event-time cap.
+#' @param n_grid Largest number of cells per censored subject in
+#'   \eqn{(C, \tau]}.
+#' @param max_iter,tol Largest number of iterations; relative change in the
+#'   log-likelihood taken as convergence.
+#' @param start_fit A \code{longitudinalSub()} fit with the same formulas,
+#'   used for the design (terms, contrasts) and as the starting value.
+#' @return A list with \code{long_fit_all}, \code{survival_fit_all},
+#'   \code{loglik}, \code{n_parameters}, \code{iterations},
+#'   \code{converged}, \code{trace} (the log-likelihood by iteration),
+#'   \code{n_states} and \code{posterior} (each censored subject's
+#'   posterior over the states).
+#' @keywords internal
+censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_fixed, long_sub_random,
+                        survival_fit_all, event_time, event_type, refit_event_type,
+                        survival_variable_all, survival_trans_function, tau, n_grid,
+                        max_iter, tol, start_fit) {
+  M <- length(long_sub_fixed)
+  has_cr <- !is.null(event_type)
+  ids <- as.character(data_survival[[id]])
+  n <- length(ids)
+  d_obs <- if (has_cr) data_survival[[event_type]] else rep(NA_real_, n)
+
+  ## ---- states: (subject, event time capped at tau, event type) ----
+  lp <- survival_lp(survival_fit_all, data_survival)
+  strata <- survival_patient_strata(survival_fit_all, data_survival)
+  cbh_all <- survival_cum_basehaz(survival_fit_all)
+  states <- vector("list", n)
+  for (i in seq_len(n)) {
+    if (status[i] == 1) {
+      states[[i]] <- data.frame(subj = i, t = min(time[i], tau), logp = 0, d = d_obs[i])
+      next
+    }
+    cbh <- if (is.null(strata)) cbh_all else cbh_all[cbh_all$strata == strata[i], , drop = FALSE]
+    cbh <- cbh[order(cbh$time), c("hazard", "time")]
+    cells <- censored_cells(cbh, time[i], exp(lp[i]), tau, n_grid)
+    states[[i]] <- if (has_cr) {
+      data.frame(subj = i, t = rep(cells$t, 2), logp = rep(log(cells$p), 2), d = rep(c(0, 1), each = length(cells$t)))
+    } else {
+      data.frame(subj = i, t = cells$t, logp = log(cells$p), d = NA_real_)
+    }
+  }
+  st <- do.call(rbind, states)
+  st <- st[is.finite(st$logp), , drop = FALSE]
+  S <- nrow(st)
+  st$state <- seq_len(S)
+  state_of_subj <- split(st$state, factor(st$subj, levels = seq_len(n)))
+  n_states_subj <- lengths(state_of_subj)
+  state_factor <- factor(st$state, levels = seq_len(S))
+
+  ## state-level survival data for the event-type model
+  if (has_cr) {
+    glm_fit <- survival_fit_all$glm_fit
+    sd <- data_survival[st$subj, , drop = FALSE]
+    ### the event-type model sees the time capped at its cr_time_cap, as at
+    ### prediction: the censored subjects' states beyond it do not tilt the
+    ### time effect within the follow-up
+    sd[[event_time]] <- cap_event_type_time(st$t, survival_fit_all)
+    sd[[event_type]] <- st$d
+    rhs_cr <- stats::delete.response(stats::terms(glm_fit))
+    Xg <- model.matrix(rhs_cr, model.frame(rhs_cr, sd, na.action = stats::na.pass, xlev = glm_fit$xlevels))
+    gamma <- stats::coef(glm_fit)
+    gamma[is.na(gamma)] <- 0
+    log_pd <- function(g) {
+      eta <- drop(Xg %*% g)
+      ifelse(st$d == 1, stats::plogis(eta, log.p = TRUE), stats::plogis(-eta, log.p = TRUE))
+    }
+  }
+
+  ## ---- per-biomarker design over the states ----
+  blk <- vector("list", M)
+  q_off <- 0
+  for (m in seq_len(M)) {
+    lf <- start_fit$lfit[[m]]
+    d <- data_fit_all[[m]]
+    vars <- setdiff(model_vars(long_sub_fixed[[m]], long_sub_random[[m]]),
+                    c(event_time, event_type, unlist(survival_variable_all)))
+    d <- d[stats::complete.cases(d[, intersect(vars, names(d)), drop = FALSE]), , drop = FALSE]
+    si <- match(as.character(d[[id]]), ids)
+    d <- d[!is.na(si), , drop = FALSE]
+    si <- si[!is.na(si)]
+    ff <- nlme::splitFormula(long_sub_random[[m]], "|")[[1]]
+    Z <- model.matrix(ff, model.frame(ff, d))
+    rep_idx <- unlist(state_of_subj[si], use.names = FALSE)
+    row_of <- rep(seq_len(nrow(d)), n_states_subj[si])
+    big <- d[row_of, , drop = FALSE]
+    big[[event_time]] <- st$t[rep_idx]
+    for (k in seq_along(survival_variable_all)) {
+      ut <- unique(st$t)
+      tv <- vapply(ut, function(l) apply_survival_trans(survival_trans_function[[k]], l, k), numeric(1))
+      big[[survival_variable_all[[k]]]] <- tv[match(st$t[rep_idx], ut)]
+    }
+    if (has_cr) big[[event_type]] <- st$d[rep_idx]
+    xlev <- if (!is.null(start_fit$xlevels)) start_fit$xlevels[[m]] else NULL
+    X <- model.matrix(lf$terms, model.frame(lf$terms, big, xlev = xlev, na.action = stats::na.pass),
+                      contrasts.arg = lf$contrasts)
+    if (anyNA(X)) {
+      stop(sprintf("Biomarker %d: the fixed-effects design has missing values at some event times.", m),
+           call. = FALSE)
+    }
+    resp <- as.character(long_sub_fixed[[m]][[2]])
+    beta <- lf$coefficients$fixed
+    if (ncol(X) != length(beta)) {
+      stop(sprintf("Biomarker %d: the fixed-effects design does not match the starting fit.", m), call. = FALSE)
+    }
+    blk[[m]] <- list(X = X, y = big[[resp]], Z = Z[row_of, , drop = FALSE], state = rep_idx, row = row_of,
+                     subj = si, Zo = Z, q_idx = q_off + seq_len(ncol(Z)), beta = beta,
+                     sigma2 = lf$sigma^2, N = nrow(d))
+    q_off <- q_off + ncol(Z)
+  }
+  q <- q_off
+  D <- as.matrix(start_fit$Sigma_fit)
+  if (nrow(D) != q) stop("The random-effects covariance does not match the random-effects design.", call. = FALSE)
+  st_subj <- st$subj
+  in_fit <- sort(unique(unlist(lapply(blk, `[[`, "subj"))))
+  n_fit <- length(in_fit)
+  ## log(2 pi) and the per-subject counts
+  n_i <- numeric(n)
+  for (m in seq_len(M)) n_i <- n_i + tabulate(blk[[m]]$subj, n)
+
+  ## Z_im' Z_im per subject and biomarker (independent of the parameters)
+  ZtZ_raw <- lapply(blk, function(b) {
+    nq <- length(b$q_idx)
+    zz <- b$Zo[, rep(seq_len(nq), each = nq), drop = FALSE] * b$Zo[, rep(seq_len(nq), times = nq), drop = FALSE]
+    sums <- rowsum(zz, b$subj)
+    list(rows = as.integer(rownames(sums)), sums = sums, count = tabulate(b$subj, n))
+  })
+  has_y <- n_i[st_subj] > 0
+
+  ## the E-step at parameters `th` (list of beta, sigma2, D, gamma): the
+  ## log-likelihood and what the M-step and the information need
+  estep <- function(th) {
+    ZtZ <- array(0, c(q, q, n))   # Z_i' S_i^{-1} Z_i
+    logsig <- numeric(n)
+    for (m in seq_len(M)) {
+      qi <- blk[[m]]$q_idx
+      zr <- ZtZ_raw[[m]]
+      for (k in seq_along(zr$rows)) {
+        ZtZ[qi, qi, zr$rows[k]] <- ZtZ[qi, qi, zr$rows[k]] + matrix(zr$sums[k, ], length(qi)) / th$sigma2[m]
+      }
+      logsig <- logsig + zr$count * log(th$sigma2[m])
+    }
+    D_ch <- tryCatch(chol(th$D), error = function(e) NULL)
+    if (is.null(D_ch)) return(list(ll = -Inf))
+    Dinv <- chol2inv(D_ch)
+    ldD <- 2 * sum(log(diag(D_ch)))
+    Minv <- array(0, c(q, q, n))
+    ldM <- numeric(n)
+    for (i in in_fit) {
+      ch <- chol(Dinv + ZtZ[, , i])
+      Minv[, , i] <- chol2inv(ch)
+      ldM[i] <- 2 * sum(log(diag(ch)))
+    }
+    a <- numeric(S)
+    u <- matrix(0, S, q)
+    for (m in seq_len(M)) {
+      b <- blk[[m]]
+      e <- b$y - drop(b$X %*% th$beta[[m]])
+      a <- a + rowsum_states(e^2 / th$sigma2[m], b$state, S)[, 1]
+      u[, b$q_idx] <- u[, b$q_idx] + rowsum_states(b$Z * (e / th$sigma2[m]), b$state, S)
+    }
+    bhat <- matrix(0, S, q)
+    for (j in seq_len(q)) for (k in seq_len(q)) bhat[, j] <- bhat[, j] + Minv[j, k, st_subj] * u[, k]
+    quad <- a - rowSums(bhat * u)
+    log_lik_y <- -0.5 * (quad + (logsig + ldD + ldM + n_i * log(2 * pi))[st_subj])
+    log_lik_y[!has_y] <- 0
+    ll_s <- st$logp + log_lik_y
+    if (has_cr) ll_s <- ll_s + log_pd(th$gamma)
+    mx <- vapply(state_of_subj, function(s) if (length(s)) max(ll_s[s]) else 0, numeric(1))
+    lse <- mx + log(vapply(seq_len(n), function(i) {
+      s <- state_of_subj[[i]]
+      if (length(s)) sum(exp(ll_s[s] - mx[i])) else 1
+    }, numeric(1)))
+    w <- exp(ll_s - lse[st_subj])
+    list(ll = sum(lse), w = w, bhat = bhat, Minv = Minv, ZtZ = ZtZ)
+  }
+  mstep <- function(th, E) {
+    w <- E$w
+    for (m in seq_len(M)) {
+      b <- blk[[m]]
+      ws <- w[b$state]
+      zb <- rowSums(b$Z * E$bhat[b$state, b$q_idx, drop = FALSE])
+      beta <- drop(solve(crossprod(b$X * ws, b$X), crossprod(b$X * ws, b$y - zb)))
+      e <- b$y - drop(b$X %*% beta) - zb
+      qi <- b$q_idx
+      trm <- 0
+      for (i in ZtZ_raw[[m]]$rows) trm <- trm + sum(E$ZtZ[qi, qi, i] * E$Minv[qi, qi, i])
+      th$beta[[m]] <- stats::setNames(beta, names(b$beta))
+      th$sigma2[m] <- (sum(ws * e^2) + trm * th$sigma2[m]) / b$N
+    }
+    wy <- w * has_y
+    D <- (crossprod(E$bhat * wy, E$bhat) + apply(E$Minv[, , in_fit, drop = FALSE], c(1, 2), sum)) / n_fit
+    th$D <- (D + t(D)) / 2
+    if (has_cr && refit_event_type) {
+      g <- suppressWarnings(stats::glm.fit(Xg, st$d, weights = w, family = stats::binomial(),
+                                           start = th$gamma))
+      th$gamma <- g$coefficients
+      th$gamma[is.na(th$gamma)] <- 0
+    }
+    th
+  }
+  ## SQUAREM (Varadhan and Roland, 2008) on an unconstrained parametrization:
+  ## log residual variances and the Cholesky factor of D
+  lower <- lower.tri(diag(q), diag = TRUE)
+  pack <- function(th) c(unlist(th$beta), log(th$sigma2), chol(th$D)[t(lower)], if (has_cr) th$gamma)
+  p_beta <- vapply(blk, function(b) length(b$beta), numeric(1))
+  unpack <- function(v) {
+    th <- list(beta = vector("list", M))
+    pos <- 0
+    for (m in seq_len(M)) {
+      th$beta[[m]] <- stats::setNames(v[pos + seq_len(p_beta[m])], names(blk[[m]]$beta))
+      pos <- pos + p_beta[m]
+    }
+    th$sigma2 <- exp(v[pos + seq_len(M)])
+    pos <- pos + M
+    R <- matrix(0, q, q)
+    R[t(lower)] <- v[pos + seq_len(sum(lower))]
+    th$D <- crossprod(R)
+    pos <- pos + sum(lower)
+    if (has_cr) th$gamma <- v[pos + seq_along(gamma)]
+    th
+  }
+  th <- list(beta = lapply(blk, `[[`, "beta"), sigma2 = vapply(blk, `[[`, numeric(1), "sigma2"), D = D,
+             gamma = if (has_cr) gamma)
+  E <- estep(th)
+  if (!is.finite(E$ll)) stop("The starting random-effects covariance is not positive definite.", call. = FALSE)
+  trace <- E$ll
+  converged <- FALSE
+  it <- 0
+  while (it < max_iter) {
+    th1 <- mstep(th, E)
+    E1 <- estep(th1)
+    th2 <- mstep(th1, E1)
+    E2 <- estep(th2)
+    it <- it + 2
+    v0 <- pack(th)
+    r <- pack(th1) - v0
+    v <- pack(th2) - pack(th1) - r
+    alpha <- -sqrt(sum(r^2)) / sqrt(sum(v^2))
+    th_new <- th2
+    E_new <- E2
+    if (is.finite(alpha) && alpha < -1) {
+      th_acc <- unpack(v0 - 2 * alpha * r + alpha^2 * v)
+      E_acc <- estep(th_acc)
+      if (is.finite(E_acc$ll)) {
+        th_st <- mstep(th_acc, E_acc)   # stabilizing EM step
+        E_st <- estep(th_st)
+        it <- it + 1
+        if (is.finite(E_st$ll) && E_st$ll >= E2$ll) {
+          th_new <- th_st
+          E_new <- E_st
+        }
+      }
+    }
+    trace <- c(trace, E_new$ll)
+    done <- abs(E_new$ll - E$ll) < tol * (abs(E_new$ll) + tol)
+    th <- th_new
+    E <- E_new
+    if (done) {
+      converged <- TRUE
+      break
+    }
+  }
+  ll <- E$ll
+  w <- E$w
+  for (m in seq_len(M)) {
+    blk[[m]]$beta <- th$beta[[m]]
+    blk[[m]]$sigma2 <- th$sigma2[m]
+  }
+  D <- th$D
+  if (has_cr) gamma <- th$gamma
+
+  ## standard errors of the fixed effects: observed information given the
+  ## variance components (Louis, 1982), I = E[complete] - Var[complete score]
+  var_fix <- censored_em_louis(blk, E, st_subj, S, q, M, has_y)
+
+  ## residuals and random effects of the EM fit, for plot(): given the event
+  ## time for a subject with an event, averaged over its posterior for a
+  ## censored subject
+  diagnostics <- censored_em_diagnostics(blk, E, w, st_subj, n, ids, status)
+
+  ## ---- assemble the fits ----
+  long_fit_all <- start_fit
+  for (m in seq_len(M)) {
+    long_fit_all$lfit[[m]]$coefficients$fixed[] <- blk[[m]]$beta
+    long_fit_all$lfit[[m]]$sigma <- sqrt(blk[[m]]$sigma2)
+    long_fit_all$lfit[[m]]$event_time_cap <- tau
+    if (!is.null(var_fix[[m]])) {
+      vf <- var_fix[[m]]
+      dimnames(vf) <- list(names(blk[[m]]$beta), names(blk[[m]]$beta))
+      long_fit_all$lfit[[m]]$varFix <- vf
+    }
+  }
+  dimnames(D) <- dimnames(as.matrix(start_fit$Sigma_fit))
+  long_fit_all$Sigma_fit <- D
+  long_fit_all$imputed_censored <- TRUE
+  ## the lme objects keep the starting fit's data, residuals, random effects
+  ## and log-likelihood: record what the EM was fit to, for print() and plot().
+  ## Without censored subjects the starting fit is the ML fit on everyone,
+  ## which the EM reproduces, so the lme objects then describe this fit.
+  if (any(status == 0)) {
+    long_fit_all$em_counts <- lapply(blk, function(b) c(subjects = length(unique(b$subj)), observations = b$N))
+  }
+  long_fit_all$em_diagnostics <- diagnostics
+  long_fit_all$event_time_cap <- tau
+  if (has_cr) {
+    if (refit_event_type) {
+      new_glm <- suppressWarnings(do.call(stats::glm, list(formula = survival_fit_all$form_conditional_cr,
+                                                           data = sd, weights = w,
+                                                           family = stats::binomial, start = gamma)))
+      new_glm$coefficients[] <- gamma[seq_along(new_glm$coefficients)]
+      ## the glm's own summary treats the weighted states as data: keep the
+      ## observed-information covariance and the event counts for print()
+      vg <- censored_em_louis_glm(Xg, st$d, w, gamma, st$subj)
+      if (!is.null(vg)) dimnames(vg) <- list(names(new_glm$coefficients), names(new_glm$coefficients))
+      events <- status == 1
+      new_glm$refit_info <- list(method = "em", vcov = vg,
+                                 event_counts = c(sum(d_obs[events] == 0), sum(d_obs[events] == 1)))
+      survival_fit_all$glm_fit <- new_glm
+    }
+    survival_fit_all$glm_fit$event_time_cap <- tau
+  }
+  n_par <- sum(vapply(blk, function(b) length(b$beta) + 1, numeric(1))) + q * (q + 1) / 2 +
+    if (has_cr && refit_event_type) length(gamma) else 0
+  cens <- which(status == 0)
+  posterior <- data.frame(id = ids[st$subj], t = st$t, d = st$d, weight = w)[st$subj %in% cens, , drop = FALSE]
+  list(long_fit_all = long_fit_all, survival_fit_all = survival_fit_all, loglik = ll, n_parameters = n_par,
+       iterations = it, converged = converged, trace = trace, n_states = S, posterior = posterior)
+}
+
+#' Sums of rows by state, over every state
+#'
+#' @description \code{rowsum()} gives a row for each state present only.
+#' A subject with no measurement of a biomarker has no rows for it, so its
+#' states would be left out and the sums misaligned with the states (an
+#' error, or a recycling warning); here they are zero instead.
+#' @param x A numeric vector or matrix, one row per measurement.
+#' @param state Each row's state (an integer in \code{1:S}).
+#' @param S The number of states.
+#' @return An \code{S}-row matrix.
+#' @keywords internal
+rowsum_states <- function(x, state, S) {
+  x <- as.matrix(x)
+  out <- matrix(0, S, ncol(x))
+  if (length(state)) {
+    r <- rowsum(x, state)
+    out[as.integer(rownames(r)), ] <- r
+  }
+  out
+}
+
+#' Residuals and random effects of the exact-EM fit
+#'
+#' @description For each biomarker, every row's fitted value and
+#' standardized (Pearson) residual, and every subject's predicted random
+#' effects, at the EM estimates: the posterior means of
+#' \eqn{X(T) \beta + Z b}, of \eqn{(y - X(T) \beta - Z b) / \sigma} and of
+#' \eqn{b} given the subject's data, which for a subject with an event are
+#' the mixed model's usual subject-level fitted values, residuals and
+#' predicted random effects, and for a censored subject average these over
+#' the posterior of its event time (and event type).
+#'
+#' @param blk Per-biomarker designs and estimates (from \code{censored_em()}).
+#' @param E The E-step at the estimates.
+#' @param w Each state's posterior weight.
+#' @param st_subj Each state's subject.
+#' @param n Number of subjects.
+#' @param ids,status Each subject's id and event indicator.
+#' @return A list with \code{residuals} and \code{ranef}, one data frame per
+#'   biomarker: \code{id}, \code{fitted}, \code{resid} and \code{event} (the
+#'   subject had an event) by row of the biomarker's data, and \code{id},
+#'   \code{event} and one column per random effect by subject with data.
+#' @keywords internal
+censored_em_diagnostics <- function(blk, E, w, st_subj, n, ids, status) {
+  b_post <- rowsum_states(E$bhat * w, st_subj, n)
+  residuals <- ranef <- vector("list", length(blk))
+  for (m in seq_along(blk)) {
+    b <- blk[[m]]
+    mu <- drop(b$X %*% b$beta) + rowSums(b$Z * E$bhat[b$state, b$q_idx, drop = FALSE])
+    rows <- sort(unique(b$row))
+    fitted <- rowsum_states(w[b$state] * mu, b$row, b$N)[rows, 1]
+    y <- b$y[!duplicated(b$row)][order(b$row[!duplicated(b$row)])]
+    subj <- b$subj[rows]
+    residuals[[m]] <- data.frame(id = ids[subj], fitted = fitted, resid = (y - fitted) / sqrt(b$sigma2),
+                                 event = status[subj] == 1)
+    s <- sort(unique(b$subj))
+    re <- b_post[s, b$q_idx, drop = FALSE]
+    colnames(re) <- colnames(b$Zo)
+    ranef[[m]] <- data.frame(id = ids[s], event = status[s] == 1, re, check.names = FALSE)
+  }
+  list(residuals = residuals, ranef = ranef)
+}
+
+#' Cells of a censored subject's event time
+#'
+#' @description The survival sub-model's distribution of \eqn{T} given
+#' \eqn{T > C}: its Breslow jumps in \eqn{(C, \tau]}, merged into at most
+#' \code{n_grid} cells of about equal probability (each at its
+#' probability-weighted mean time), and the probability beyond \eqn{\tau}
+#' at \eqn{\tau}.
+#' @param cbh Baseline cumulative hazard (columns \code{hazard}, \code{time}),
+#'   ordered by time.
+#' @param C Censoring time.
+#' @param r Relative hazard, \eqn{\exp(\eta)}.
+#' @param tau The event-time cap.
+#' @param n_grid Largest number of cells in \eqn{(C, \tau]}.
+#' @return A list with \code{t} and \code{p} (summing to 1).
+#' @keywords internal
+censored_cells <- function(cbh, C, r, tau, n_grid) {
+  if (!is.finite(r)) return(list(t = max(C, tau), p = 1))
+  if (C >= tau) return(list(t = tau, p = 1))
+  jumps <- cbh$time[c(cbh$hazard[1] > 0, diff(cbh$hazard) > 0)]
+  tk <- jumps[jumps > C & jumps <= tau]
+  H_C <- cumulative_baseline_at(cbh, C)
+  if (length(tk) == 0) return(list(t = tau, p = 1))
+  Sk <- exp(-(cumulative_baseline_at(cbh, tk) - H_C) * r)
+  pk <- c(1, Sk[-length(Sk)]) - Sk
+  p_tail <- exp(-(cumulative_baseline_at(cbh, tau) - H_C) * r)
+  if (length(tk) > n_grid) {
+    cell <- pmin(n_grid, 1 + floor(cumsum(pk) / sum(pk) * n_grid - 1e-9))
+    tk <- as.numeric(tapply(tk * pk, cell, sum) / tapply(pk, cell, sum))
+    pk <- as.numeric(tapply(pk, cell, sum))
+  }
+  t <- c(tk, tau)
+  p <- c(pk, p_tail)
+  keep <- p > 0
+  if (!any(keep)) return(list(t = tau, p = 1))
+  list(t = t[keep], p = p[keep] / sum(p[keep]))
+}
+
+#' Observed information of the fixed effects after the EM
+#'
+#' @description Louis' (1982) identity for the fixed effects with the
+#' variance components held at their estimates: the posterior expectation of
+#' the complete-data information \eqn{X_s^\top V_i^{-1} X_s} minus the
+#' posterior variance of the complete-data score \eqn{X_s^\top V_i^{-1}
+#' r_s} over each subject's states \eqn{s}.
+#' @param blk Per-biomarker designs and parameters (from \code{censored_em()}).
+#' @param E The E-step at the estimates.
+#' @param st_subj Each state's subject.
+#' @param S,q,M Numbers of states, random effects and biomarkers.
+#' @param has_y Whether each state's subject has any measurement.
+#' @return A list with one covariance matrix per biomarker (\code{NULL} if
+#'   the information is singular).
+#' @keywords internal
+censored_em_louis <- function(blk, E, st_subj, S, q, M, has_y) {
+  p_beta <- vapply(blk, function(b) length(b$beta), numeric(1))
+  P <- sum(p_beta)
+  off <- c(0, cumsum(p_beta))
+  w <- E$w * has_y
+  info <- matrix(0, P, P)
+  G <- matrix(0, S, P)            # per-state complete-data score
+  A <- array(0, c(S, q, P))       # per-state Z' S^{-1} X
+  for (m in seq_len(M)) {
+    b <- blk[[m]]
+    cols <- off[m] + seq_len(p_beta[m])
+    e <- b$y - drop(b$X %*% b$beta) - rowSums(b$Z * E$bhat[b$state, b$q_idx, drop = FALSE])
+    G[, cols] <- rowsum_states(b$X * (e / b$sigma2), b$state, S)
+    ws <- w[b$state]
+    info[cols, cols] <- info[cols, cols] + crossprod(b$X * (ws / b$sigma2), b$X)
+    for (j in seq_along(b$q_idx)) {
+      A[, b$q_idx[j], cols] <- rowsum_states(b$X * (b$Z[, j] / b$sigma2), b$state, S)
+    }
+  }
+  ## minus sum_s w_s A_s' Minv_i A_s
+  for (j in seq_len(q)) for (k in seq_len(q)) {
+    mjk <- E$Minv[j, k, st_subj] * w
+    info <- info - crossprod(A[, j, , drop = TRUE] * mjk, A[, k, , drop = TRUE])
+  }
+  ## minus the posterior variance of the score within each subject
+  Gw <- G * w
+  info <- info - crossprod(G, Gw)
+  gbar <- rowsum(Gw, st_subj)
+  info <- info + crossprod(gbar)
+  V <- tryCatch(solve(info), error = function(e) NULL)
+  lapply(seq_len(M), function(m) {
+    if (is.null(V)) return(NULL)
+    cols <- off[m] + seq_len(p_beta[m])
+    V[cols, cols, drop = FALSE]
+  })
+}
+
+#' Observed information of the event-type model after the EM
+#'
+#' @description Louis' (1982) identity for the event-type coefficients with
+#' the longitudinal sub-model held at its estimates: the posterior
+#' expectation of the logistic complete-data information minus the posterior
+#' variance of the complete-data score over each subject's states.
+#' @param X Design of the event-type model over the states.
+#' @param d Each state's event type (0/1).
+#' @param w Each state's posterior weight.
+#' @param gamma The coefficients.
+#' @param subj Each state's subject.
+#' @return The covariance matrix (\code{NULL} if the information is
+#'   singular).
+#' @keywords internal
+censored_em_louis_glm <- function(X, d, w, gamma, subj) {
+  p <- stats::plogis(drop(X %*% gamma))
+  G <- X * (d - p)
+  Gw <- G * w
+  info <- crossprod(X * (w * p * (1 - p)), X) - crossprod(G, Gw) + crossprod(rowsum(Gw, subj))
+  tryCatch(solve(info), error = function(e) NULL)
+}

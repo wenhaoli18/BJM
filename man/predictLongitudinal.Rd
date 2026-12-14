@@ -184,7 +184,7 @@ by then, a warning reports this and the result at the largest value
 tried is returned anyway (not an error), so this never silently loops
 for an unbounded amount of time. Pass an explicit number for either
 argument to skip auto-tuning it and use a fixed value instead, or call
-\code{checkBandcountConvergence()} directly for more control over the
+\code{\link{checkBandcountConvergence}()} directly for more control over the
 tolerance and doubling count. See also
 \code{vignette("BJM-intro", package = "BJM")} for a worked example.
 
@@ -288,3 +288,8 @@ Y_predict_all = predictLongitudinal(bio_i = NULL, data_predict_all, long_fit_all
 }
 
 }
+\seealso{
+\code{\link{plot.predictLongitudinal.BJM}}: \code{plot()} of the result
+draws the predicted trajectory.
+}
+\keyword{internal}

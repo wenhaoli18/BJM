@@ -222,6 +222,8 @@
 #' \code{"correlations kept"}), and \code{Sigma_fit} before the correction
 #' (\code{Sigma_uncorrected}).
 #'
+#' @seealso \code{\link{plot.longitudinalSub.BJM}}: \code{plot()} of the fit draws
+#'   residual and random-effect diagnostics.
 #' @export
 longitudinalSub <- function(data_fit_all, long_sub_fixed, long_sub_random, biomarker_type = NULL,
                             frailty = NULL) {

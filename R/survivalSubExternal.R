@@ -53,8 +53,14 @@
 #' @param splice If \code{TRUE} (default), use the study's own baseline up to
 #'   its last follow-up and the external shape only beyond it (see Details).
 #'   Not available for a stratified Cox model.
+#' @param cr_time_cap As in \code{\link{survivalSub}}. The event-type model
+#'   is fit to both cohorts (without the generation term), so with
+#'   \code{"auto"} its time effect is estimated up to, and held constant
+#'   beyond, the last event of either cohort. This is how a study with few
+#'   events of one type, or short follow-up, borrows the event-type
+#'   probabilities, and their change over time, from the external cohort.
 #' @return A \code{survivalSub.BJM} fit, usable wherever \code{survivalSub()}'s
-#'   is (e.g. \code{predictRisk()}, \code{fitImputedBJM(survival_fit_all = )}),
+#'   is (e.g. \code{predictRisk()}, \code{fitBJM(survival_fit_all = )}),
 #'   with an \code{external} element: the generation variable, the cohort
 #'   sizes and follow-up, the hazard ratio of the study against the external
 #'   cohort (\code{hazard_ratio}, the one used; \code{hazard_ratio_estimated},
@@ -78,7 +84,7 @@
 #' @export
 survivalSubExternal <- function(data_internal, data_external, form_marginal_surv,
                                 form_conditional_cr = NULL, generation = "generation",
-                                tail_hr = NULL, splice = TRUE) {
+                                tail_hr = NULL, splice = TRUE, cr_time_cap = "auto") {
   assert_data_frame(data_internal, "data_internal")
   assert_data_frame(data_external, "data_external")
   assert_string(generation, "generation")
@@ -108,7 +114,7 @@ survivalSubExternal <- function(data_internal, data_external, form_marginal_surv
   stacked <- rbind(a, b)
   form <- stats::update(form_marginal_surv, stats::as.formula(paste(". ~ . +", generation)))
   environment(form) <- environment(form_marginal_surv)
-  fit <- survivalSub(stacked, form, form_conditional_cr)
+  fit <- survivalSub(stacked, form, form_conditional_cr, cr_time_cap = cr_time_cap)
   hr_estimated <- unname(exp(stats::coef(fit$coxph_fit)[generation]))
   if (!is.null(tail_hr)) fit$coxph_fit <- cox_fixed_generation(fit$coxph_fit, stacked, form, generation, tail_hr)
 

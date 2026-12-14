@@ -90,6 +90,18 @@
 #' draws.
 #'
 #' @inheritParams predictRisk
+#' @param long_fit_all A \code{longitudinalSub.BJM} object from
+#'   \code{\link{longitudinalSub}}, or a \code{\link{fitBJM}} fit. A fit
+#'   also supplies \code{survival_fit_all}, \code{time_variable},
+#'   \code{survival_variable_all} and \code{survival_trans_function}: leave
+#'   them out and name the arguments that follow, e.g.
+#'   \code{simulateTrajectory(history, fit, prediction_time = 3, times = 3:8)}.
+#'   (\code{time_variable} and the event-time transformations may still be
+#'   given, if they agree with the fit's.)
+#' @param survival_fit_all A \code{survivalSub.BJM} object from
+#'   \code{\link{survivalSub}}; left out with a \code{fitBJM} fit.
+#' @param time_variable,survival_variable_all,survival_trans_function As for
+#'   \code{\link{predictRisk}}; taken from a \code{fitBJM} fit.
 #' @param times Numeric vector of times (on the scale of
 #'   \code{time_variable}) at which to simulate the biomarkers, each at least
 #'   \code{prediction_time}.
@@ -130,25 +142,16 @@
 #' @examples
 #' \donttest{
 #' data(pbc3)
-#'
-#' survival_fit_all = survivalSub(pbc3[!duplicated(pbc3$id), ],
-#'                                Surv(years, status3) ~ age + sex, NULL)
-#'
-#' long_sub_fixed = list(
-#'   "long1" = serBilir ~ year + age + sex + (years) + (years) * year,
-#'   "long2" = albumin ~ year + age + sex + (years) + (years) * year)
-#' long_sub_random = list("long1" = ~ year | id, "long2" = ~ year | id)
-#' data_fit_all = list(pbc3[pbc3$status3 == 1, ], pbc3[pbc3$status3 == 1, ])
-#' long_fit_all = longitudinalSub(data_fit_all, long_sub_fixed, long_sub_random)
-#'
-#' trans = survivalTrans(c(1, 3, 5, 7))
+#' fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + sex,
+#'               long_sub_fixed = list(serBilir ~ year + age + sex + I(exp(-years / 5)) +
+#'                                       I(year * exp(-years / 5)),
+#'                                     albumin ~ year + age + sex + I(exp(-years / 5))),
+#'               long_sub_random = list(~ year | id, ~ year | id), time_variable = "year")
 #'
 #' # Patient 2's history up to year 3: 200 possible futures over years 3-8
-#' history = pbc3[pbc3$id == 2 & pbc3$year <= 3, ]
-#' sims = simulateTrajectory(list(history, history), long_fit_all, survival_fit_all,
-#'                           prediction_time = 3, times = seq(3, 8, by = 0.5),
-#'                           time_variable = "year", trans$survival_variable_all,
-#'                           trans$survival_trans_function, n_sim = 200, seed = 1)
+#' history <- pbc3[pbc3$id == 2 & pbc3$year <= 3, ]
+#' sims <- simulateTrajectory(history, fit, prediction_time = 3, times = seq(3, 8, by = 0.5),
+#'                            n_sim = 200, seed = 1)
 #' head(sims)
 #'
 #' # Covariates after the last row are carried forward unless
@@ -156,24 +159,20 @@
 #' # change, so this is only a sensitivity check of the forecast's dependence
 #' # on age; a time-varying covariate such as ascites would be set the same
 #' # way, e.g. data.frame(year = 6, ascites = "Yes").
-#' sims_older = simulateTrajectory(list(history, history), long_fit_all, survival_fit_all,
-#'                                 prediction_time = 3, times = seq(3, 8, by = 0.5),
-#'                                 time_variable = "year", trans$survival_variable_all,
-#'                                 trans$survival_trans_function, n_sim = 200, seed = 1,
-#'                                 future_covariates = data.frame(year = 5, age = history$age[1] + 10))
+#' sims_older <- simulateTrajectory(history, fit, prediction_time = 3, times = seq(3, 8, by = 0.5),
+#'                                  n_sim = 200, seed = 1,
+#'                                  future_covariates = data.frame(year = 5, age = history$age[1] + 10))
 #' tapply(sims_older$serBilir - sims$serBilir, sims$year, mean, na.rm = TRUE)
 #'
 #' # Probability of an event within 2 years, from the draws
-#' first = sims[!duplicated(sims$sim), ]
+#' first <- sims[!duplicated(sims$sim), ]
 #' mean(first$event == 1 & first$event_time <= 5)
 #'
 #' # A new synthetic patient: baseline covariates only, biomarkers NA
-#' new_patient = data.frame(id = "new", year = 0, age = 50, sex = 1,
-#'                          serBilir = NA, albumin = NA)
-#' synthetic = simulateTrajectory(new_patient, long_fit_all, survival_fit_all,
-#'                                prediction_time = 0, times = 0:6, time_variable = "year",
-#'                                trans$survival_variable_all,
-#'                                trans$survival_trans_function, n_sim = 100, seed = 1)
+#' new_patient <- data.frame(id = "new", year = 0, age = 50, sex = 1,
+#'                           serBilir = NA, albumin = NA)
+#' synthetic <- simulateTrajectory(new_patient, fit, prediction_time = 0, times = 0:6,
+#'                                 n_sim = 100, seed = 1)
 #'
 #' plot(sims)
 #' plot(sims, which = "event")
@@ -186,8 +185,18 @@ simulateTrajectory <- function(data_predict_all, long_fit_all, survival_fit_all,
                                survival_variable_all, survival_trans_function,
                                n_sim = 100, bandcount2 = 100, max_event_time = NULL,
                                truncate = TRUE, future_covariates = NULL, seed = NULL) {
+  if (inherits(long_fit_all, "fitBJM")) {
+    parts <- fitBJM_parts(long_fit_all, survival_fit_all, time_variable, survival_variable_all,
+                          survival_trans_function, "simulateTrajectory")
+    long_fit_all <- parts$long_fit_all
+    survival_fit_all <- parts$survival_fit_all
+    time_variable <- parts$time_variable
+    survival_variable_all <- parts$survival_variable_all
+    survival_trans_function <- parts$survival_trans_function
+    data_predict_all <- add_unknown_outcome(data_predict_all, survival_fit_all, length(long_fit_all$lfit))
+  }
 
-  assert_class(long_fit_all, "longitudinalSub.BJM", "long_fit_all", "longitudinalSub")
+  assert_class(long_fit_all, "longitudinalSub.BJM", "long_fit_all", "longitudinalSub() or fitBJM")
   assert_class(survival_fit_all, "survivalSub.BJM", "survival_fit_all", "survivalSub")
   assert_not_frailty_linked(long_fit_all)
   M <- length(long_fit_all$lfit)

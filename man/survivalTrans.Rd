@@ -67,3 +67,4 @@ survival_trans_function <- list(
 sapply(survival_trans_function, function(f) f(2))
 
 }
+\keyword{internal}

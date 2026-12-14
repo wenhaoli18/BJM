@@ -21,19 +21,30 @@
 #' be used in a \code{list}. Alternatively, a single bare \code{data.frame}
 #' (not wrapped in a list) may be supplied directly; it is then reused for
 #' every longitudinal outcome. It is presumed that each data frame is
-#' structured in a long format.
+#' structured in a long format. Only the visits up to \code{prediction_time}
+#' are used. With a \code{\link{fitBJM}} fit, the patient's event time (and
+#' event type) can be left out, as for
+#' \code{\link[=predict.fitBJM]{predict()}}.
 #'
-#' @param long_fit_all Outputs from the model fitting process using the \code{nlme} package,
-#' encompassing the results and parameters obtained from the analysis.
-#' @param survival_fit_all Results and parameters generated from the model fitting 
-#' procedure, utilizing the \code{coxph} function. These outputs include the comprehensive 
-#' findings and variables derived from the analysis.
+#' @param long_fit_all A \code{longitudinalSub.BJM} object from
+#' \code{\link{longitudinalSub}}, or a \code{\link{fitBJM}} fit. A fit
+#' also supplies \code{survival_fit_all}, \code{time_variable},
+#' \code{survival_variable_all} and \code{survival_trans_function}: leave
+#' them out and name the arguments that follow, e.g.
+#' \code{predictPlot(history, fit, prediction_time = 5, horizon = 1:3)}.
+#' (\code{time_variable} and the event-time transformations may still be
+#' given, if they agree with the fit's.)
+#' @param survival_fit_all A \code{survivalSub.BJM} object from
+#' \code{\link{survivalSub}}; left out with a \code{fitBJM} fit.
 #' @param prediction_time Time used to make the prediction.
 #' @param horizon Prediction horizon.
-#' @param time_variable The name of time variable in linear mixed model.
-#' @param survival_variable_all The name of the transformed time-to-event outcomes variable.
-#' @param survival_trans_function The transformation function used for time-to-event outcomes, 
-#' in the order of \code{survival_variable_all}.
+#' @param time_variable The name of time variable in linear mixed model;
+#' taken from a \code{fitBJM} fit.
+#' @param survival_variable_all The name of the transformed time-to-event
+#' outcomes variable; taken from a \code{fitBJM} fit.
+#' @param survival_trans_function The transformation function used for time-to-event outcomes,
+#' in the order of \code{survival_variable_all}; taken from a \code{fitBJM}
+#' fit.
 #' @param bandcount1 The number of grid points spanning the prediction window,
 #' from \code{prediction_time} to \code{prediction_time + horizon}. Larger
 #' values give a more accurate but slower estimate. Defaults to \code{"auto"},
@@ -80,77 +91,41 @@
 #' assembled in) changes.
 #' @return Plot of risk and future biomarker with density using dynamic prediction.
 #' 
-#' @examples 
+#' @examples
 #' \donttest{
 #' data(pbc3)
-#' 
-#' data_survival_fitting =  pbc3[!duplicated(pbc3$id), ]
-#' 
-#' form_marginal_surv = Surv(years, status3) ~ age + sex
-#' form_conditional_cr = NULL
-#' 
-#' survival_fit_all = survivalSub(data_survival_fitting, form_marginal_surv, 
-#'                                form_conditional_cr)
-#' 
-#' long_sub_fixed = list(
-#'   "long1" = serBilir ~ year + age + sex +  (years) + (years) * year,  
-#'   "long2" = prothrombin ~ year + age + sex + (years) + (years) * year,  
-#'   "long3" = albumin ~ year + age + age * year + sex + (years) + (years) * year,  
-#'   "long4" = alkaline ~ year + age + sex + (years) + (years) * year, 
-#'   "long5" = SGOT ~ year + age + sex + (years) + (years) * year, 
-#'   "long6" = platelets ~ year + age + sex + (years)  + (years) * year)
-#' 
-#' long_sub_random =list(
-#'   "long1" =  ~ year| id,   
-#'   "long2" =  ~ year| id,    
-#'   "long3" =  ~ year| id,    
-#'   "long4" =  ~ year| id,    
-#'   "long5" =  ~ year| id,    
-#'   "long6" =  ~ year| id)
-#' 
-#' survival_variable_all = list(
-#'   "Tyears1",  "Tyears2", "Tyears3", "Tyears4"
-#' )
-#' 
-#' survival_trans_function = list(
-#'   fun1 = function(x){abs(x - 1)}, 
-#'   fun2 = function(x){abs(x - 3)}, 
-#'   fun3 = function(x){abs(x - 5)}, 
-#'   fun4 = function(x){abs(x - 7)}
-#' )
-#' 
-#' # Complete case analysis
-#' data_fit_all = list()
-#' for(i in seq_len(length(long_sub_fixed))){
-#'   data_fit_all[[i]] = pbc3[pbc3$status3 == 1, ]
-#' }
-#' 
-#' # fitting longitudinal submodel
-#' long_fit_all = longitudinalSub(data_fit_all, long_sub_fixed, long_sub_random)
-#' 
-#' i_PID = 2
-#' data.raw.predict.plot = pbc3[pbc3$id == i_PID, ]
-#' data_predict_all_one = list(data.raw.predict.plot, data.raw.predict.plot, data.raw.predict.plot,
-#'                             data.raw.predict.plot, data.raw.predict.plot, data.raw.predict.plot)
+#' fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + sex,
+#'               long_sub_fixed = list(serBilir ~ year + age + sex + I(exp(-years / 5)) +
+#'                                       I(year * exp(-years / 5)),
+#'                                     albumin ~ year + age + sex + I(exp(-years / 5))),
+#'               long_sub_random = list(~ year | id, ~ year | id), time_variable = "year")
 #'
-#' # plot biomarker 1 history,  predict future biomarker
-#'
-#' predictPlot(data_predict_all_one, long_fit_all, survival_fit_all,
-#'             prediction_time = 5, bio_his = 1, bio_pred = 1,
-#'             horizon = seq(0.5, 3.0, 0.5), time_variable = "year",
-#'             survival_variable_all, survival_trans_function,
-#'            bandcount1 = 10, bandcount2 = 10, bandcount3 = 200)
-#'        
+#' # patient 2's serum bilirubin up to year 5, its predicted values and the
+#' # risk of an event 0.5, 1, ..., 3 years later
+#' patient <- pbc3[pbc3$id == 2, ]
+#' predictPlot(patient, fit, prediction_time = 5, horizon = seq(0.5, 3, 0.5),
+#'             bio_his = 1, bio_pred = 1, bandcount1 = 10, bandcount2 = 10, bandcount3 = 200)
 #' }
-#'     
+#'
 #' @export
 predictPlot = function(data_predict_all_one, long_fit_all, survival_fit_all,
                     prediction_time = 4, horizon = seq(0.0, 3.0, 0.5), time_variable,
                     survival_variable_all, survival_trans_function,
                     bandcount1 = "auto", bandcount2 = "auto", bandcount3 = "auto",
                     bio_his = 1, bio_pred = 1, density = 1, n_cores = 1){
+  if (inherits(long_fit_all, "fitBJM")) {
+    parts <- fitBJM_parts(long_fit_all, survival_fit_all, time_variable, survival_variable_all,
+                          survival_trans_function, "predictPlot")
+    long_fit_all <- parts$long_fit_all
+    survival_fit_all <- parts$survival_fit_all
+    time_variable <- parts$time_variable
+    survival_variable_all <- parts$survival_variable_all
+    survival_trans_function <- parts$survival_trans_function
+    data_predict_all_one <- add_unknown_outcome(data_predict_all_one, survival_fit_all,
+                                                length(long_fit_all$lfit))
+  }
 
-  assert_class(long_fit_all, "longitudinalSub.BJM", "long_fit_all", "longitudinalSub")
+  assert_class(long_fit_all, "longitudinalSub.BJM", "long_fit_all", "longitudinalSub() or fitBJM")
   assert_class(survival_fit_all, "survivalSub.BJM", "survival_fit_all", "survivalSub")
   assert_index(bio_his, length(long_fit_all$lfit), "bio_his", "longitudinal outcomes in long_fit_all")
   assert_data_list(data_predict_all_one, "data_predict_all_one", length(long_fit_all$lfit), allow_bare_df = TRUE)

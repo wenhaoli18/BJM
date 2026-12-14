@@ -36,10 +36,17 @@ rather than a silent zero. The patient's last row (in the first data
 frame that has the patient) supplies the covariates of later episodes.}
 
 \item{long_fit_all, survival_fit_all}{Fits from \code{\link{longitudinalSub}}
-and \code{\link{survivalSub}}, on episode data. With a gamma frailty in
-the survival sub-model, pass it through \code{\link{updateFrailty}} with the
-patients' earlier episodes (a patient past their first episode without
-them is given the population's frailty distribution, with a warning).}
+and \code{\link{survivalSub}}, on episode data; or, as \code{long_fit_all},
+a \code{\link{fitBJM}} fit on episode data, whose longitudinal sub-model
+then uses the open (censored) episodes too. A fit also supplies
+\code{survival_fit_all}, \code{time_variable},
+\code{survival_variable_all} and \code{survival_trans_function}: leave
+them out and name the arguments that follow, as in the example.
+A gamma frailty needs the sub-models (\code{fitBJM()} does not fit
+one): pass the survival sub-model through \code{\link{updateFrailty}}
+with the patients' earlier episodes (a patient past their first episode
+without them is given the population's frailty distribution, with a
+warning).}
 
 \item{prediction_time}{The time (on the episode clock, as in
 \code{predictRisk()}) the prediction is made at: \code{0} at discharge.}
@@ -48,10 +55,11 @@ them is given the population's frailty distribution, with a warning).}
 same time unit.}
 
 \item{time_variable}{Name of the time variable of the longitudinal
-sub-model (e.g. \code{"time_in_episode"}).}
+sub-model (e.g. \code{"time_in_episode"}); taken from a \code{fitBJM}
+fit.}
 
 \item{survival_variable_all, survival_trans_function}{As in
-\code{\link{predictRisk}}.}
+\code{\link{predictRisk}}; taken from a \code{fitBJM} fit.}
 
 \item{episode_variable}{Name of the episode-counter covariate (default
 \code{"episode"}); used only by the default \code{next_covariates}, and
@@ -190,23 +198,22 @@ data_long <- do.call(rbind, lapply(c(seq_len(n), 9999), function(id) {
 }))
 built <- buildRecurrentEpisodes(data_events, data_long, time_variable_long = "year")
 
-survival_fit_recur <- survivalSub(
-  built$episode_data,
-  Surv(gap, event_any) ~ age + sex + episode,
-  event_type ~ gap + age + sex + episode
-)
-long_fit_recur <- longitudinalSub(
-  built$long_data[built$long_data$event_any == 1, ],
-  biomarker ~ time_in_episode + age + sex + gap + gap * time_in_episode,
-  ~ time_in_episode | episode_id
+## One survival "subject" per episode; the longitudinal sub-model is fit to
+## every episode, the open (censored) ones included
+fit_recur <- fitBJM(
+  built$episode_data, built$long_data,
+  form_marginal_surv = Surv(gap, event_any) ~ age + sex + episode,
+  form_conditional_cr = event_type ~ gap + age + sex + episode,
+  long_sub_fixed = biomarker ~ time_in_episode + age + sex + gap + gap * time_in_episode,
+  long_sub_random = ~ time_in_episode | episode_id,
+  time_variable = "time_in_episode"
 )
 
 ## The number of recurrences over the next 3 time units
 open <- built$long_data[built$long_data$id == 9999 & built$long_data$event_any == 0, ]
 counts <- predictRecurrentCount(
-  open, long_fit_recur, survival_fit_recur,
-  prediction_time = max(open$time_in_episode), horizon = 3,
-  time_variable = "time_in_episode", n_sim = 50, bandcount2 = 30, seed = 1
+  open, fit_recur, prediction_time = max(open$time_in_episode), horizon = 3,
+  n_sim = 50, bandcount2 = 30, seed = 1
 )
 counts
 }

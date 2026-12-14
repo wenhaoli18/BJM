@@ -101,6 +101,9 @@ test_that("performancePlot and calibrationPlot evaluate an interval-censored fit
                              bandcount1 = 15, bandcount2 = 25)
   p_ipcw <- performancePlot(ev, fit$long_fit_all, fit$survival_fit_all, c(2, 4), 2, "year", NULL, NULL,
                             bandcount1 = 15, bandcount2 = 25, interval_method = "ipcw")
+  # the fit itself supplies the sub-models and settings
+  p_fit <- performancePlot(ev, fit, prediction_time = c(2, 4), horizon = 2, bandcount1 = 15, bandcount2 = 25)
+  expect_equal(p_fit$data, p_model$data)
   for (p in list(p_model, p_ipcw)) {
     expect_s3_class(p, "ggplot")
     expect_equal(nrow(p$data), 4)

@@ -11,6 +11,9 @@
   glm_form    <- x$form_conditional_cr
   has_cr      <- !is.null(glm_fit)
   s_cox       <- summary(coxph_fit)
+  ### an event-type model refit by fitBJM() to every subject: its glm treats
+  ### the censored subjects' posterior or drawn event types as data
+  refit       <- if (has_cr) glm_fit$refit_info
 
   # -- Header ------------------------------------------------------------
   cat("\n")
@@ -34,10 +37,11 @@
     resp <- glm_fit$model[[1]]
     type_labels <- if (is.factor(resp)) levels(resp)[1:2] else c("0", "1")
     type_name <- deparse(glm_form[[2]])
+    counts <- if (!is.null(refit)) refit$event_counts else c(sum(glm_fit$y == 0), sum(glm_fit$y == 1))
     cat(sprintf("  Cause-1 events (%s = %s) : %d\n", type_name, type_labels[1],
-                as.integer(sum(glm_fit$y == 0))))
+                as.integer(counts[1])))
     cat(sprintf("  Cause-2 events (%s = %s) : %d\n", type_name, type_labels[2],
-                as.integer(sum(glm_fit$y == 1))))
+                as.integer(counts[2])))
   }
 
   # -- Marginal Survival Sub-model ---------------------------------------
@@ -117,8 +121,13 @@
     print(glm_form)
     cat("\n")
 
-    s_glm   <- summary(glm_fit)
-    tab_glm <- s_glm$coefficients
+    if (!is.null(refit)) {
+      b <- stats::coef(glm_fit)
+      se <- if (is.null(refit$vcov)) rep(NA_real_, length(b)) else sqrt(diag(refit$vcov))
+      tab_glm <- cbind(b, se, b / se, 2 * stats::pnorm(-abs(b / se)))
+    } else {
+      tab_glm <- summary(glm_fit)$coefficients
+    }
     colnames(tab_glm) <- c("Coef", "SE", "z", "p-value")
     stats::printCoefmat(tab_glm,
                  digits       = digits,
@@ -129,13 +138,26 @@
                  tst.ind      = 3)
 
     cat("\n")
-    cat(sprintf("  Null deviance     : %.2f  on %d df\n",
-                glm_fit$null.deviance, glm_fit$df.null))
-    cat(sprintf("  Residual deviance : %.2f  on %d df\n",
-                stats::deviance(glm_fit), glm_fit$df.residual))
-    cat(sprintf("  AIC : %.2f\n", stats::AIC(glm_fit)))
+    if (!is.null(refit)) {
+      cat(sprintf(paste0("  Fit by fitBJM() to every subject, the censored with their %s event\n",
+                         "  time and type; standard errors from %s.\n"),
+                  if (refit$method == "em") "posterior" else "imputed",
+                  if (refit$method == "em") "the observed information" else
+                    "Rubin's rules over the imputations"))
+    } else {
+      cat(sprintf("  Null deviance     : %.2f  on %d df\n",
+                  glm_fit$null.deviance, glm_fit$df.null))
+      cat(sprintf("  Residual deviance : %.2f  on %d df\n",
+                  stats::deviance(glm_fit), glm_fit$df.residual))
+      cat(sprintf("  AIC : %.2f\n", stats::AIC(glm_fit)))
+    }
+    cap <- x$cr_time_cap
+    if (!is.null(cap) && is.finite(cap)) {
+      cat(sprintf("  Time effect held constant beyond %s = %s (cr_time_cap)\n",
+                  survival_time_variable(x), format(signif(cap, digits))))
+    }
 
-    if (extended) {
+    if (extended && is.null(refit)) {
       cat(sprintf("  BIC : %.2f\n", stats::BIC(glm_fit)))
       cat(sprintf("  McFadden R2 : %.4f\n",
                   1 - glm_fit$deviance / glm_fit$null.deviance))
@@ -299,7 +321,10 @@ summary.survivalSub.BJM <- function(object, digits = 4, ...) {
     for (m in seq_len(M)) {
       nm <- if (!is.null(names(long_sub_fixed)[m]) && names(long_sub_fixed)[m] != "")
               names(long_sub_fixed)[m] else paste0("Outcome ", m)
-      if (biomarker_type[m] == "continuous") {
+      if (!is.null(x$em_counts)) {
+        n_subj <- x$em_counts[[m]][["subjects"]]
+        n_obs  <- x$em_counts[[m]][["observations"]]
+      } else if (biomarker_type[m] == "continuous") {
         n_subj <- lfit[[m]]$dims$ngrps[1]
         n_obs  <- lfit[[m]]$dims$N
       } else {
@@ -342,12 +367,20 @@ summary.survivalSub.BJM <- function(object, digits = 4, ...) {
 
       cat("\n")
       cat(sprintf("  Residual std. error (sigma): %.4f\n", fit_m$sigma))
-      cat(sprintf("  n (subjects) = %d,  N (observations) = %d\n",
-                  fit_m$dims$ngrps[1], fit_m$dims$N))
-      cat(sprintf("  Log-likelihood: %.2f\n", stats::logLik(fit_m)[1]))
-      cat(sprintf("  AIC: %.2f,  BIC: %.2f\n", stats::AIC(fit_m), stats::BIC(fit_m)))
+      if (!is.null(x$em_counts)) {
+        ### fit by fitBJM()'s EM: the lme object still describes the
+        ### starting fit, so its counts and log-likelihood are not this fit's
+        cat(sprintf("  n (subjects) = %d,  N (observations) = %d, the censored included\n",
+                    as.integer(x$em_counts[[m]][["subjects"]]), as.integer(x$em_counts[[m]][["observations"]])))
+        cat("  Fit by fitBJM() (exact EM); its observed-data log-likelihood is the fit's $loglik\n")
+      } else {
+        cat(sprintf("  n (subjects) = %d,  N (observations) = %d\n",
+                    fit_m$dims$ngrps[1], fit_m$dims$N))
+        cat(sprintf("  Log-likelihood: %.2f\n", stats::logLik(fit_m)[1]))
+        cat(sprintf("  AIC: %.2f,  BIC: %.2f\n", stats::AIC(fit_m), stats::BIC(fit_m)))
+      }
 
-      if (extended) {
+      if (extended && is.null(x$em_counts)) {
         vc <- nlme::getVarCov(fit_m)
         cat("\n  Random-effects variance-covariance (subject level):\n")
         print(round(vc, digits))
@@ -396,8 +429,10 @@ summary.survivalSub.BJM <- function(object, digits = 4, ...) {
 
   if (extended) {
     cat("\n  Correlations:\n")
-    D <- Sigma_fit
-    corr_mat <- diag(1 / sqrt(diag(D))) %*% D %*% diag(1 / sqrt(diag(D)))
+    ### cov2cor(): diag() of a single variance would build an identity
+    ### matrix of that size, which failed for one random intercept
+    D <- as.matrix(Sigma_fit)
+    corr_mat <- stats::cov2cor(D)
     dimnames(corr_mat) <- dimnames(D)
     print(round(corr_mat, digits))
   }
@@ -441,12 +476,19 @@ print.longitudinalSub.BJM <- function(x, digits = 4, ...) {
 #' Summary method for \code{longitudinalSub.BJM} objects
 #'
 #' Like \code{print} but adds per-outcome random-effects variance components
-#' and the full correlation matrix of D.
+#' and the full correlation matrix of D. For the longitudinal sub-model of a
+#' \code{\link{fitBJM}} fit by exact EM, the per-outcome variance components
+#' are left out: the mixed models still hold the starting fit's, while D
+#' (\code{Sigma_fit}) is the EM's.
 #'
 #' @param object A \code{longitudinalSub.BJM} object.
 #' @param digits Number of significant digits. Default is 4.
 #' @param ... Additional arguments (currently unused).
 #' @return Invisibly returns a list of per-outcome \code{summary.lme} objects.
+#'   For a fit by exact EM their fixed effects are the EM's, but their
+#'   log-likelihood, residuals and random effects are the starting fit's
+#'   (the EM fit's residuals and random effects are in \code{em_diagnostics}
+#'   and drawn by \code{plot()}).
 #' @keywords internal
 #' @export
 summary.longitudinalSub.BJM <- function(object, digits = 4, ...) {
