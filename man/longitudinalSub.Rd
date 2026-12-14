@@ -8,7 +8,8 @@ longitudinalSub(
   data_fit_all,
   long_sub_fixed,
   long_sub_random,
-  biomarker_type = NULL
+  biomarker_type = NULL,
+  frailty = NULL
 )
 }
 \arguments{
@@ -59,6 +60,12 @@ the optional \pkg{ordinal} package) and folded into the shared
 random-effects covariance matrix via a Gaussian-copula extension of the
 EM algorithm -- see \code{longitudinalSubCopula()} for implementation
 details.}
+
+\item{frailty}{Optional (\strong{experimental}): a survival sub-model from
+\code{\link{survivalSub}} with a gamma frailty term (e.g.
+\code{Surv(gap, event_any) ~ age + episode + frailty(id)}) whose frailty
+the biomarkers share, for recurrent episodes from
+\code{\link{buildRecurrentEpisodes}}. See the section below.}
 }
 \value{
 An object of class \code{"longitudinalSub.BJM"}, a named list with elements:
@@ -76,6 +83,8 @@ Used internally at prediction time so that \code{poly()}/
 \code{long_sub_fixed} reuse the basis/contrasts fit at training time
 instead of recomputing one from a small, patient-specific slice of
 data.}
+\item{frailty_link}{Only with \code{frailty}: see the section on a frailty
+shared with the survival sub-model.}
 }
 }
 \description{
@@ -97,6 +106,70 @@ outcomes covary within a subject. The result is one of the two sub-models
 \code{\link{predictRisk}}/\code{\link{dynamicPredictionBio}}
 combine to produce dynamic risk/biomarker predictions.
 }
+\section{A frailty shared with the survival sub-model}{
+
+With recurrent episodes, the patients who recur more often -- the frailer
+ones, in the survival sub-model's frailty \eqn{Z_i} -- often also have
+different biomarker levels. The biomarker then carries information about
+the frailty, and so about the patient's \emph{later} episodes, which a
+longitudinal sub-model that describes the biomarker given the episode's
+length alone cannot pass on: in simulations, \code{predictRisk()} and
+\code{\link{predictRecurrentCount}} then gave predictions of the next
+event that were too moderate once the history was used (through
+\code{\link{updateFrailty}}), and expected counts that were too extreme
+without it.
+
+With \code{frailty = survival_fit_all}, the biomarker depends on the log
+frailty: \eqn{Y = X\beta + \beta_f \log Z_i + Zb + \epsilon}, with
+\eqn{\beta_f} the coefficient of the covariate \code{frailty_score},
+which each \code{long_sub_fixed} formula of a biomarker that depends on the
+frailty must include as a plain main effect
+(\code{biomarker ~ time_in_episode + age + gap + frailty_score}), with a
+random intercept in its \code{long_sub_random}. \code{longitudinalSub()}
+computes the column: for each patient, the expected log frailty given all of
+their episodes in the data \code{frailty} was fit on, \eqn{\psi(a_i) -
+\log b_i} (\eqn{a_i}, \eqn{b_i} the shape and rate of the gamma
+distribution of \eqn{Z_i} given those episodes; see
+\code{\link{updateFrailty}}). Patients are matched by the frailty's grouping
+variable (\code{id} in \code{frailty(id)}), which \code{data_fit_all}
+must have. This is regression calibration: the score is the patient's log
+frailty up to an error of variance \eqn{\psi'(a_i)}, which the random
+intercept absorbs, so its average times \eqn{\beta_f^2} is subtracted from
+the random intercept's variance in \code{Sigma_fit}. If that would leave
+\code{Sigma_fit} not positive definite (a random intercept and slope
+estimated almost perfectly correlated), the random intercept's correlations
+with the other random effects are kept instead, its covariances shrinking
+with its variance.
+
+When the frailty's variance \eqn{\theta} is estimated near 0, the score
+hardly varies and the data cannot determine its coefficient. Two checks
+catch this; a biomarker failing either is fit without
+\code{frailty_score}, with a warning (and the fit has no
+\code{frailty_link} if no biomarker keeps it). Before the fit, over the
+biomarker's \eqn{N} grouping units the score's variance \eqn{s^2} must have
+\eqn{N s^2 \ge \theta}. Otherwise the coefficient's standard error, about
+\eqn{\sqrt{G / (N s^2)}} with \eqn{G} the random intercept's variance, is
+so large that a coefficient one standard error from 0 would put all of
+\eqn{G} on the frailty. After the fit, the correction must leave more than
+1\\% of the random intercept's variance. In simulations with no frailty,
+the coefficient otherwise came out in the hundreds and ruined the
+biomarker's information about the event time, or the fit failed.
+
+At prediction, \code{predictRisk()} and \code{predictRecurrentCount()}
+integrate over the frailty instead: jointly over the open episode's event
+time and \eqn{Z_i}, given the patient's earlier episodes (through
+\code{\link{updateFrailty}}) and the open episode's biomarkers, and
+\code{predictRecurrentCount()} draws the later episodes from the frailty
+this gives. Pass them the same \code{survival_fit_all}. Other prediction
+functions do not support such a fit yet. Only continuous biomarkers are
+supported. The fit keeps the details in \code{frailty_link}: the
+coefficients \eqn{\beta_f} (one per biomarker, 0 for one without the
+score), the mean variance of the score's error (\code{mean_variance}),
+how the correction was made (\code{correction}: \code{"exact"} or
+\code{"correlations kept"}), and \code{Sigma_fit} before the correction
+(\code{Sigma_uncorrected}).
+}
+
 \examples{
 \donttest{
 

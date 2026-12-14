@@ -1,9 +1,14 @@
 # Data-generating process copied from vignettes/articles/recurrent-events.Rmd
 # (BJM 0.3.2), with the frailty SD as an argument and the true frailty kept.
-simulate_patient <- function(id, follow_up = c(6, 12), max_episodes = 12, frailty_sd = 1) {
+# frailty_dist = "gamma": the gap hazard is multiplied by Z ~ gamma with mean 1
+# and variance `frailty_sd` (so frailty_sd plays theta), and `frailty` = log Z.
+# `link`: how much the biomarker's level rises per unit of the log frailty.
+simulate_patient <- function(id, follow_up = c(6, 12), max_episodes = 12, frailty_sd = 1,
+                             frailty_dist = "lognormal", link = 0.8) {
   age <- rnorm(1, 70, 8); sex <- rbinom(1, 1, 0.5); age_c <- (age - 70) / 10
-  frailty <- rnorm(1, 0, frailty_sd)
-  u0 <- rnorm(1, 0, 0.5) + 0.8 * frailty; u1 <- rnorm(1, 0, 0.3)
+  frailty <- if (frailty_dist == "lognormal") rnorm(1, 0, frailty_sd) else
+    log(rgamma(1, shape = 1 / frailty_sd, rate = 1 / frailty_sd))
+  u0 <- rnorm(1, 0, 0.5) + link * frailty; u1 <- rnorm(1, 0, 0.3)
   end_of_follow_up <- if (is.null(follow_up)) Inf else runif(1, follow_up[1], follow_up[2])
   stay <- function() max(0.08, rexp(1, 1 / 0.25))        # months in hospital
 
@@ -63,10 +68,12 @@ history_at_discharge <- function(p, k, window = 6) {
        next_gap = nxt$time - now, next_status = nxt$status)
 }
 
-make_training <- function(n, frailty_sd, seed) {
+make_training <- function(n, frailty_sd, seed, ...) {
   set.seed(seed)
-  cohort <- lapply(seq_len(n), simulate_patient, frailty_sd = frailty_sd)
+  cohort <- lapply(seq_len(n), simulate_patient, frailty_sd = frailty_sd, ...)
   events <- do.call(rbind, lapply(cohort, `[[`, "events"))
+  ### the true log frailty, for the oracle arm
+  events$b <- vapply(cohort, `[[`, numeric(1), "frailty")[events$id]
   labs <- do.call(rbind, lapply(cohort, `[[`, "labs"))
   events <- do.call(rbind, lapply(split(events, events$id), add_gap_history))
   rownames(events) <- NULL

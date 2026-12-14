@@ -48,6 +48,16 @@
 #' \code{\link{updateFrailty}} and the recurrent-events article, which also
 #' compares this with putting the observed gap history among the covariates.
 #'
+#' If the biomarker depends on the frailty too, fit the longitudinal
+#' sub-model with \code{longitudinalSub(..., frailty = survival_fit_all)}
+#' (see \code{\link{longitudinalSub}}). The first step then draws the open
+#' episode's event time, its type and the patient's frailty jointly, from
+#' their distribution given the earlier episodes and the open episode's
+#' biomarkers, on the event-time grid \code{simulateTrajectory()} would use;
+#' the later episodes are drawn given that frailty. Without the link, the
+#' biomarker's information about the frailty is lost for the later episodes,
+#' and in simulations the expected counts came out too extreme.
+#'
 #' The stay length is not part of the backward joint model, so it has to be
 #' supplied. The default, \code{0}, means a recurrence takes no time (a
 #' tumour recurrence, say); for hospitalizations pass observed stay lengths
@@ -201,6 +211,10 @@ predictRecurrentCount <- function(data_predict, long_fit_all, survival_fit_all,
     assert_vars_in_data(c(id, time_variable), data_list[[k]], "the id / time variables",
                         if (is.data.frame(data_predict)) "data_predict" else sprintf("data_predict[[%d]]", k))
   }
+  ### a longitudinal sub-model sharing the survival sub-model's frailty
+  ### (longitudinalSub(frailty = )): check the pair, set the score's column
+  linked <- !is.null(long_fit_all$frailty_link)
+  data_list <- frailty_link_prepare(data_list, long_fit_all, survival_fit_all)
   id_chr_list <- lapply(data_list, function(d) as.character(d[[id]]))
   id_chr <- unlist(id_chr_list)
   if (anyNA(id_chr)) stop(sprintf("`%s` in `data_predict` must not contain missing values.", id), call. = FALSE)
@@ -285,8 +299,15 @@ predictRecurrentCount <- function(data_predict, long_fit_all, survival_fit_all,
     out
   }
 
-  ## stage 1: the open episode, given its biomarkers
-  s1 <- draw_stage(data_predict, prediction_time)
+  ## stage 1: the open episode, given its biomarkers (with a shared frailty,
+  ## its event time, type and the frailty jointly)
+  s1 <- if (linked) {
+    draw_open_linked(if (is.data.frame(data_predict)) data_list[[1]] else data_list, long_fit_all,
+                     survival_fit_all, prediction_time, time_variable, survival_variable_all,
+                     survival_trans_function, n_sim, bandcount2, pids)
+  } else {
+    draw_stage(data_predict, prediction_time)
+  }
   no_draw <- pids[rowSums(!is.na(s1$event_time)) == 0]
   if (length(no_draw) > 0) {
     stop(sprintf(paste0(
@@ -329,15 +350,20 @@ predictRecurrentCount <- function(data_predict, long_fit_all, survival_fit_all,
           sum(later), n_p, episode_variable), call. = FALSE)
       }
     }
-    lp_open <- survival_lp(survival_fit_all, last_df)
-    frail_open <- frailty_params(survival_fit_all, last_df)
-    ### the frailty given the history and the open episode's drawn length (on
-    ### the episode clock): one more event, and its cumulative hazard
-    g1 <- s1$event_time
-    g1[is.na(g1)] <- 0
-    h1 <- cum_basehaz_by_strata(survival_fit_all, survival_patient_strata(survival_fit_all, last_df), g1)
-    Z <- matrix(stats::rgamma(n_p * n_sim, shape = frail_open$shape + 1,
-                              rate = frail_open$rate + exp(lp_open) * h1), n_p, n_sim)
+    if (linked) {
+      ### drawn with the open episode, given its biomarkers too
+      Z <- s1$Z
+    } else {
+      lp_open <- survival_lp(survival_fit_all, last_df)
+      frail_open <- frailty_params(survival_fit_all, last_df)
+      ### the frailty given the history and the open episode's drawn length
+      ### (on the episode clock): one more event, and its cumulative hazard
+      g1 <- s1$event_time
+      g1[is.na(g1)] <- 0
+      h1 <- cum_basehaz_by_strata(survival_fit_all, survival_patient_strata(survival_fit_all, last_df), g1)
+      Z <- matrix(stats::rgamma(n_p * n_sim, shape = frail_open$shape + 1,
+                                rate = frail_open$rate + exp(lp_open) * h1), n_p, n_sim)
+    }
   }
 
   stage <- 1L

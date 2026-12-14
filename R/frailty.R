@@ -48,19 +48,19 @@
 #' counting it again would count that time twice. Rows whose episode did not
 #' end in an event count as censored episodes, with a warning.
 #'
-#' The information about the frailty comes from the event times alone: a
-#' biomarker that depends on the frailty other than through the episode
-#' lengths is not used to update it. Nor does the longitudinal sub-model know
-#' the history: it describes the biomarker given the episode's length only. If
-#' the biomarker also depends on the frailty, the history and the biomarker
-#' can pull the prediction of the next event in opposite directions, and it
-#' comes out too moderate. In the simulations of the recurrent-events article,
-#' putting a summary of the history among the longitudinal sub-model's
-#' covariates as well (an indicator of the first episode and the mean log
-#' length of the earlier gaps) reduced this, but made the expected counts of
-#' \code{\link{predictRecurrentCount}} more extreme at the 2nd discharge. Only
-#' a gamma frailty is supported (\code{frailty(id)}, \code{survival}'s default, or
-#' \code{frailty.gamma(id)}).
+#' Here the information about the frailty comes from the event times alone.
+#' If the biomarker also depends on the frailty -- frailer patients have
+#' different biomarker levels -- fit the longitudinal sub-model with
+#' \code{longitudinalSub(..., frailty = survival_fit_all)}, so that the
+#' biomarker shares the frailty (see \code{\link{longitudinalSub}}):
+#' \code{\link{predictRisk}} and \code{\link{predictRecurrentCount}} then
+#' combine the history and the open episode's biomarkers in the frailty's
+#' distribution. A longitudinal sub-model that describes the biomarker given
+#' the episode's length only cannot: in the simulations of the
+#' recurrent-events article, the history and the biomarker then pulled the
+#' prediction of the next event in opposite directions, and it came out too
+#' moderate. Only a gamma frailty is supported (\code{frailty(id)},
+#' \code{survival}'s default, or \code{frailty.gamma(id)}).
 #'
 #' @param survival_fit_all A survival sub-model from \code{\link{survivalSub}}
 #'   with a gamma frailty term, e.g. \code{Surv(gap, event_any) ~ age + sex +
@@ -137,17 +137,47 @@ updateFrailty <- function(survival_fit_all, episode_history) {
       sum(status == 0)), call. = FALSE)
   }
 
-  prior <- 1 / frail$theta
+  survival_fit_all$frailty$posterior <- frailty_posterior_from(frail$theta, group, status, hazard)
+  survival_fit_all
+}
+
+#' Gamma frailty distribution of each group given its episodes
+#'
+#' @description Internal: the shape \eqn{1/\theta + D} and rate
+#' \eqn{1/\theta + H} of each group's frailty given its episodes, from each
+#' episode's group label, event indicator and cumulative hazard
+#' \eqn{\Lambda_0(g) e^{x^\top \beta}}. \code{frailty_training_posterior()}
+#' applies it to the episodes the survival sub-model was fit on (the rows
+#' \code{coxph()} kept), giving each training patient's frailty given all of
+#' their episodes.
+#' @return A data frame with columns \code{group}, \code{shape}, \code{rate},
+#'   \code{n_episodes}, \code{n_events} and \code{mean}.
+#' @keywords internal
+frailty_posterior_from <- function(theta, group, status, hazard) {
+  prior <- 1 / theta
   groups <- unique(group)
-  n_events <- c(tapply(status, factor(group, levels = groups), sum))
-  cum_hazard <- c(tapply(hazard, factor(group, levels = groups), sum))
+  f <- factor(group, levels = groups)
+  n_events <- c(tapply(status, f, sum))
+  cum_hazard <- c(tapply(hazard, f, sum))
   shape <- prior + n_events
   rate <- prior + cum_hazard
-  survival_fit_all$frailty$posterior <- data.frame(
-    group = groups, shape = unname(shape), rate = unname(rate),
-    n_episodes = as.integer(table(factor(group, levels = groups))),
-    n_events = unname(n_events), mean = unname(shape / rate), stringsAsFactors = FALSE)
-  survival_fit_all
+  data.frame(group = groups, shape = unname(shape), rate = unname(rate),
+             n_episodes = as.integer(table(f)), n_events = unname(n_events),
+             mean = unname(shape / rate), stringsAsFactors = FALSE)
+}
+
+#' @rdname frailty_posterior_from
+#' @param survival_fit_all A \code{survivalSub()} fit with a frailty term.
+#' @param data The data it was fit on.
+frailty_training_posterior <- function(survival_fit_all, data) {
+  coxph_fit <- survival_fit_all$coxph_fit
+  used <- seq_len(nrow(data))
+  if (length(coxph_fit$na.action) > 0) used <- setdiff(used, as.integer(coxph_fit$na.action))
+  d <- data[used, , drop = FALSE]
+  y <- coxph_fit$y
+  hazard <- exp(survival_lp(survival_fit_all, d)) * frailty_cum_basehaz_at(survival_fit_all, d, y[, "time"])
+  frailty_posterior_from(survival_fit_all$frailty$theta, id_label(d[[survival_fit_all$frailty$variable]]),
+                         y[, "status"], hazard)
 }
 
 #' Frailty term of a survival sub-model

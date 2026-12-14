@@ -13,16 +13,14 @@
   over. `predictRecurrentCount()` draws the frailty on each simulated path,
   given the earlier episodes and the length drawn for the open one, and
   carries it on to the later episodes. In simulations with a strong
-  frailty (2,000 patients to fit, 6 repetitions), the coefficients of age
-  and sex went from about 40% too small to within 10% of the truth, the
-  inflated effect of the episode number (+36%) to -2%, and the calibration
-  slope of the expected count at the 2nd discharge from 0.84 to 0.93 (0.97-0.99
-  with no frailty to model); see the recurrent-events article. The
+  frailty (2,000 patients to fit, 12 repetitions), the coefficients of age
+  and sex went from about 40% too small to within 6% of the truth, the
+  inflated effect of the episode number (+36%) to -3%, and the calibration
+  slope of the expected count at the 2nd discharge from 0.85 to 0.94
+  (0.97-0.98 with no frailty to model); see the recurrent-events article. The
   next-event predictions ranked patients better with the history but were
-  too moderate (calibration slope 1.2-1.5) when the biomarker also depends
-  on the frailty; putting the gap history in the longitudinal sub-model too
-  brought them to 1.03-1.26, at the cost of more extreme expected counts at
-  the 2nd discharge (0.87).
+  too moderate (calibration slope 1.15-1.37) when the biomarker also depends
+  on the frailty; the next item fixes that.
   `survivalSub()` computes the baseline hazard of a frailty fit with the
   fitted frailties as offsets: before, a `frailty(id)` term was accepted
   but `survival::basehaz()`, which leaves them out, gave a baseline hazard
@@ -30,6 +28,31 @@
   out too low. Only a gamma frailty is supported; `transportBJM()`,
   `survivalSubExternal()`, `fitImputedBJM()` and interval-censored outcomes
   refuse a frailty term.
+
+* Recurrent events: the longitudinal sub-model can now share the survival
+  sub-model's frailty -- **experimental**.
+  `longitudinalSub(..., biomarker ~ ... + frailty_score, frailty = surv_fit)`
+  shifts the biomarker's mean with each patient's log frailty.
+  `predictRisk()` and `predictRecurrentCount()` then average over the
+  frailty given both the earlier episodes and the open episode's labs.
+  `predictRecurrentCount()` draws the frailty together with the open
+  episode's length and carries it on to the later episodes. You do not
+  supply `frailty_score`: `longitudinalSub()` computes it as each training
+  patient's expected log frailty given all their episodes (regression
+  calibration), and corrects the random intercept's variance for its error
+  (`$frailty_link`). In the same simulations, where the biomarker also
+  depends on the frailty, the next-event predictions' calibration slope at
+  the 2nd / 3rd discharge went from 1.15 / 1.37 to 0.96 / 1.02, about that of
+  a model that knows each patient's true frailty (0.99 / 1.00), and the
+  expected count's from 0.94 / 1.08 to 0.96 / 1.02 (0.98 / 0.98). With a
+  biomarker that does not depend on the frailty, the coefficient of
+  `frailty_score` came out near 0 and the predictions did not change. When
+  the frailty's variance is estimated near 0, the data cannot determine the
+  coefficient, and `longitudinalSub()` fits without `frailty_score`, with a
+  warning. Only `predictRisk()` and `predictRecurrentCount()` take such a
+  fit, and only for continuous biomarkers. The other functions that use the
+  longitudinal sub-model refuse it, and `poolLongitudinalSub()` cannot pool
+  it yet.
 
 * `fitImputedBJM()` now defaults to `n_imputations = 3, n_thin = 1` (was
   5 and 2): 8 stochastic-EM iterations instead of 14, about 1.5 times

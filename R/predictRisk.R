@@ -263,6 +263,10 @@ predictRisk = function(data_predict_all, long_fit_all, survival_fit_all,
   if (!is.list(data_predict_all) || is.data.frame(data_predict_all)) {
     data_predict_all <- rep(list(data_predict_all), each = length(long_fit_all$lfit))
   }
+  ### a longitudinal sub-model sharing the survival sub-model's frailty
+  ### (longitudinalSub(frailty = )): check the pair, and set the frailty
+  ### score's column, which the prediction integrates over instead
+  data_predict_all <- frailty_link_prepare(data_predict_all, long_fit_all, survival_fit_all)
   assert_scalar_numeric(prediction_time, "prediction_time")
   assert_scalar_numeric(horizon, "horizon")
   if (horizon < 0) {
@@ -359,7 +363,7 @@ predictRisk = function(data_predict_all, long_fit_all, survival_fit_all,
 
   ### the risk of the patients in data_predict_all, using the given
   ### longitudinal log densities
-  risk_for <- function(data_predict_all, conditionalYT_fun, conditionalYDT_fun) {
+  risk_for <- function(data_predict_all, conditionalYT_fun, conditionalYDT_fun, linked = FALSE) {
     patient_ids <- prediction_patient_ids(data_predict_all, long_fit_all)
 
     ### the denominator is the window (prediction_time, prediction_time +
@@ -388,6 +392,15 @@ predictRisk = function(data_predict_all, long_fit_all, survival_fit_all,
                                             prediction_time + horizon, upper_bound, bandcount2)
     predict.time.infinity = infinity_grid$predict.time.infinity
     S_T_all_infinity = infinity_grid$S_T_all_infinity
+
+    ### a longitudinal sub-model sharing the frailty: the posterior of the
+    ### event time integrates over the frailty jointly with the biomarkers
+    ### (see linked_risk()), on the same grids
+    if (linked) {
+      return(linked_risk(data_predict_all, long_fit_all, survival_fit_all, predict.time.horizon.1,
+                         infinity_grid$predict.time.infinity.1, survival_variable, time_variable,
+                         survival_variable_all, survival_trans_function))
+    }
 
     risk.prob.0 = risk.prob.1 = NULL
     ### marginal probability T
@@ -506,7 +519,13 @@ predictRisk = function(data_predict_all, long_fit_all, survival_fit_all,
     out
   }
 
-  out <- if (length(patient_ids) > 0 || is.null(data_no_measurement)) risk_for(data_predict_all, conditionalYT_fun, conditionalYDT_fun)
+  ### (a patient without measurements has no biomarker to share the frailty
+  ### with: the survival sub-model alone, averaged over the frailty, as
+  ### without the link)
+  out <- if (length(patient_ids) > 0 || is.null(data_no_measurement)) {
+    risk_for(data_predict_all, conditionalYT_fun, conditionalYDT_fun,
+             linked = !is.null(long_fit_all$frailty_link))
+  }
   if (!is.null(data_no_measurement)) {
     out_none <- risk_for(data_no_measurement, conditionalYT_none, conditionalYDT_none)
     out <- if (is.null(out)) out_none else

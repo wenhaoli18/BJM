@@ -59,8 +59,11 @@ or \code{NULL} if \code{form_conditional_cr} was not supplied.}
 \item{frailty}{Only with a frailty term: its grouping \code{variable},
 \code{distribution} (\code{"gamma"}), variance \code{theta},
 \code{n_groups}, the baseline cumulative hazard \code{cum_basehaz} with
-the fitted frailties as offsets, and the \code{posterior} that
-\code{\link{updateFrailty}} attaches (\code{NULL} until then).}
+the fitted frailties as offsets, the \code{posterior} that
+\code{\link{updateFrailty}} attaches (\code{NULL} until then), and
+\code{training}, each training patient's frailty distribution given all
+of their episodes (as in \code{posterior}), which
+\code{longitudinalSub(frailty = )} uses.}
 }
 }
 \description{

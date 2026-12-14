@@ -402,6 +402,22 @@ summary.survivalSub.BJM <- function(object, digits = 4, ...) {
     print(round(corr_mat, digits))
   }
 
+  ### a sub-model sharing the survival sub-model's frailty (longitudinalSub(frailty = ))
+  link <- x$frailty_link
+  if (!is.null(link)) {
+    cat(dash_line, "\n", sep = "")
+    cat(sprintf(" Shares the survival sub-model's gamma frailty, frailty(%s) with variance %.4g,\n",
+                link$group, link$theta))
+    cat(sprintf(" through `%s` (expected log frailty given all of the patient's episodes):\n", link$variable))
+    used <- link$coefficients != 0
+    cat(sprintf("  coefficient: %s\n", paste(sprintf("%s %.4g", names(link$coefficients)[used],
+                                                       link$coefficients[used]), collapse = ", ")))
+    cat(sprintf("  random-intercept variance corrected for the score's error (mean variance %.4g)%s\n",
+                link$mean_variance,
+                switch(link$correction, exact = "",
+                       "correlations kept" = ";\n  its correlations with the other random effects kept", "")))
+  }
+
   cat(sep_line, "\n\n", sep = "")
 }
 

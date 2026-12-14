@@ -153,6 +153,16 @@ baseline cumulative hazard), with its type from the event-type model. See
 \code{\link{updateFrailty}} and the recurrent-events article, which also
 compares this with putting the observed gap history among the covariates.
 
+If the biomarker depends on the frailty too, fit the longitudinal
+sub-model with \code{longitudinalSub(..., frailty = survival_fit_all)}
+(see \code{\link{longitudinalSub}}). The first step then draws the open
+episode's event time, its type and the patient's frailty jointly, from
+their distribution given the earlier episodes and the open episode's
+biomarkers, on the event-time grid \code{simulateTrajectory()} would use;
+the later episodes are drawn given that frailty. Without the link, the
+biomarker's information about the frailty is lost for the later episodes,
+and in simulations the expected counts came out too extreme.
+
 The stay length is not part of the backward joint model, so it has to be
 supplied. The default, \code{0}, means a recurrence takes no time (a
 tumour recurrence, say); for hospitalizations pass observed stay lengths

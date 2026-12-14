@@ -71,19 +71,19 @@ already conditions on it lasting at least until \code{prediction_time}, and
 counting it again would count that time twice. Rows whose episode did not
 end in an event count as censored episodes, with a warning.
 
-The information about the frailty comes from the event times alone: a
-biomarker that depends on the frailty other than through the episode
-lengths is not used to update it. Nor does the longitudinal sub-model know
-the history: it describes the biomarker given the episode's length only. If
-the biomarker also depends on the frailty, the history and the biomarker
-can pull the prediction of the next event in opposite directions, and it
-comes out too moderate. In the simulations of the recurrent-events article,
-putting a summary of the history among the longitudinal sub-model's
-covariates as well (an indicator of the first episode and the mean log
-length of the earlier gaps) reduced this, but made the expected counts of
-\code{\link{predictRecurrentCount}} more extreme at the 2nd discharge. Only
-a gamma frailty is supported (\code{frailty(id)}, \code{survival}'s default, or
-\code{frailty.gamma(id)}).
+Here the information about the frailty comes from the event times alone.
+If the biomarker also depends on the frailty -- frailer patients have
+different biomarker levels -- fit the longitudinal sub-model with
+\code{longitudinalSub(..., frailty = survival_fit_all)}, so that the
+biomarker shares the frailty (see \code{\link{longitudinalSub}}):
+\code{\link{predictRisk}} and \code{\link{predictRecurrentCount}} then
+combine the history and the open episode's biomarkers in the frailty's
+distribution. A longitudinal sub-model that describes the biomarker given
+the episode's length only cannot: in the simulations of the
+recurrent-events article, the history and the biomarker then pulled the
+prediction of the next event in opposite directions, and it came out too
+moderate. Only a gamma frailty is supported (\code{frailty(id)},
+\code{survival}'s default, or \code{frailty.gamma(id)}).
 }
 \examples{
 ## Recurrent events whose rate varies between patients (a gamma frailty)

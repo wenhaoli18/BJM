@@ -189,6 +189,7 @@ simulateTrajectory <- function(data_predict_all, long_fit_all, survival_fit_all,
 
   assert_class(long_fit_all, "longitudinalSub.BJM", "long_fit_all", "longitudinalSub")
   assert_class(survival_fit_all, "survivalSub.BJM", "survival_fit_all", "survivalSub")
+  assert_not_frailty_linked(long_fit_all)
   M <- length(long_fit_all$lfit)
   assert_data_list(data_predict_all, "data_predict_all", M, allow_bare_df = TRUE)
   if (!is.list(data_predict_all) || is.data.frame(data_predict_all)) {

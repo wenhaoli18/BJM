@@ -89,8 +89,11 @@
 #'   \item{frailty}{Only with a frailty term: its grouping \code{variable},
 #'   \code{distribution} (\code{"gamma"}), variance \code{theta},
 #'   \code{n_groups}, the baseline cumulative hazard \code{cum_basehaz} with
-#'   the fitted frailties as offsets, and the \code{posterior} that
-#'   \code{\link{updateFrailty}} attaches (\code{NULL} until then).}
+#'   the fitted frailties as offsets, the \code{posterior} that
+#'   \code{\link{updateFrailty}} attaches (\code{NULL} until then), and
+#'   \code{training}, each training patient's frailty distribution given all
+#'   of their episodes (as in \code{posterior}), which
+#'   \code{longitudinalSub(frailty = )} uses.}
 #' }
 #'
 #' @examples 
@@ -163,6 +166,9 @@ survivalSub = function(data_survival_fitting, form_marginal_surv, form_condition
   frailty <- frailty_setup(coxph_fit, form_marginal_surv)
   if (!is.null(frailty)) out$frailty <- frailty
   class(out) <- "survivalSub.BJM"
+  ### each training patient's frailty given all of their episodes, for a
+  ### longitudinal sub-model that shares the frailty (longitudinalSub(frailty = ))
+  if (!is.null(frailty)) out$frailty$training <- frailty_training_posterior(out, data_survival_fitting)
   return(out)
 }
 

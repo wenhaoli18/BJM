@@ -26,13 +26,16 @@ fit_models <- function(tr, gap_history = FALSE, frailty = FALSE) {
   list(surv_fit = surv_fit, long_fit = long_fit, stay_lengths = stay_lengths, built = built)
 }
 
-make_test <- function(n, frailty_sd, seed, k) {
+make_test <- function(n, frailty_sd, seed, k, ...) {
   set.seed(seed)
   fresh <- lapply(seq_len(n) + 100000, simulate_patient, follow_up = NULL, max_episodes = 60,
-                  frailty_sd = frailty_sd)
+                  frailty_sd = frailty_sd, ...)
   reach <- Filter(function(p) length(p$starts) >= k, fresh)
   hs <- lapply(reach, history_at_discharge, k = k)
-  for (i in seq_along(hs)) hs[[i]]$events$id <- hs[[i]]$labs$id <- 900000 + i
+  for (i in seq_along(hs)) {
+    hs[[i]]$events$id <- hs[[i]]$labs$id <- 900000 + i
+    hs[[i]]$events$b <- hs[[i]]$frailty
+  }
   ev <- do.call(rbind, lapply(hs, `[[`, "events"))
   ev <- do.call(rbind, lapply(split(ev, ev$id), add_gap_history))
   rownames(ev) <- NULL

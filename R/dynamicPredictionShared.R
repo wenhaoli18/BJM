@@ -762,7 +762,8 @@ auto_tune_bandcount <- function(predict_fun, args, auto_names, tol = 0.01, max_r
   predict_fun_quiet <- function(...) {
     withCallingHandlers(predict_fun(...), warning = function(w) {
       if (grepl("have no non-missing measurement", conditionMessage(w), fixed = TRUE) ||
-          grepl("have no biomarker measurement up to", conditionMessage(w), fixed = TRUE)) {
+          grepl("have no biomarker measurement up to", conditionMessage(w), fixed = TRUE) ||
+          grepl("was fit with the frailty of a survival sub-model", conditionMessage(w), fixed = TRUE)) {
         invokeRestart("muffleWarning")
       }
     })

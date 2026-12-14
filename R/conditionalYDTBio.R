@@ -38,6 +38,7 @@ conditionalYDTBio = function(Y_all, time_new, bio_i, data_predict_all,
                              long_fit_all, 
                               survival_fit_all, l_i, survival_variable, 
                               time_variable, survival_variable_all, survival_trans_function){
+  assert_not_frailty_linked(long_fit_all)
   
   #LME model fitting
   lfit = long_fit_all$lfit

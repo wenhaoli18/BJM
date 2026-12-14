@@ -2,15 +2,21 @@
 
 Kept outside the package build (see `.Rbuildignore`). Checks two problems of
 the recurrent-event extension of BJM 0.3.2 when patients have a frailty that
-the covariates do not capture, and the fix: a gamma frailty in the survival
-sub-model (`Surv(gap, event_any) ~ ... + frailty(id)`), `updateFrailty()`,
-and the frailty-aware `predictRisk()` / `predictRecurrentCount()`.
+the covariates do not capture, and the fixes. The first fix is a gamma
+frailty in the survival sub-model (`Surv(gap, event_any) ~ ... + frailty(id)`),
+with `updateFrailty()` and the frailty-aware `predictRisk()` /
+`predictRecurrentCount()`. The second shares that frailty with the
+longitudinal sub-model (`longitudinalSub(..., + frailty_score, frailty = )`).
 
 1. The Cox coefficients of a survival sub-model without the frailty are
    attenuated, and the effect of the episode number is inflated by the
    selection of frail patients into later episodes.
 2. `predictRecurrentCount()`'s expected counts are too extreme (calibration
    slope well below 1), most at later discharges.
+3. Found along the way: with the frailty in the survival sub-model only, the
+   next-event predictions are too moderate when the biomarker also depends on
+   the frailty. The frailty shared with the longitudinal sub-model fixes this;
+   see the first results section (`eval4.R`).
 
 ## Data-generating process
 
@@ -27,6 +33,12 @@ episodes); test patients are new patients followed without end, and
 predicted for at their 2nd or 3rd discharge: the number of readmissions and
 death in the next 6 months, and the next event within 1 month.
 
+For `eval4.R`, `dgp.R` also takes `frailty_dist = "gamma"` (the gap hazard is
+multiplied by `Z ~ gamma` with mean 1 and variance `frailty_sd`, and `b = log
+Z`: the model of the fit is then right) and `link`, the biomarker's shift per
+unit of `b` (0.8 above; 0 for a biomarker that does not depend on the
+frailty).
+
 ## Scripts
 
 Run from this directory with BJM from this branch installed; set
@@ -34,6 +46,22 @@ Run from this directory with BJM from this branch installed; set
 
 - `dgp.R`, `count_eval.R`: the simulation, and the shared fitting and
   scoring code (`fit_models()`, `make_test()`, `score()`).
+- `eval4.R`: the frailty in both sub-models (`shared`) against no frailty
+  (`current`), the frailty in the survival sub-model only (`frailty`) and the
+  true log frailty `b` among both sub-models' covariates (`oracle`), in six
+  settings (see below); 2000 training and 2000 test patients per replicate.
+  `Rscript eval4.R <setting> <replicate> current,frailty,shared,oracle`, one
+  process per replicate (`S0`: without `oracle`). A tag and a training size
+  as 4th and 5th arguments fit fewer patients:
+  `Rscript eval4.R S5 <replicate> current,frailty,shared n300 300` writes
+  `results/eval4_S5_r<replicate>_n300.rds`.
+- `summarize4.R`: tables from `results/eval4_*.rds`
+  (`results/eval4_summary.txt`).
+- `true_check.R`: in setting S3, where the fit's model is right, the
+  next-event predictions of `eval4.R`'s shared frailty against those of the
+  true model (every parameter at its true value) for the same test patients.
+  `Rscript true_check.R S3 <replicate>` (`results/true_S3_r1.rds` to
+  `r6.rds`).
 - `cox_bias.R`: Cox coefficients without a frailty, with the gap-history
   covariates of the article, and with a gamma or a Gaussian frailty (500
   patients, 20 replicates, frailty SD 1 and 0.5). `Rscript cox_bias.R`.
@@ -58,6 +86,149 @@ Run from this directory with BJM from this branch installed; set
 - `summarize3.R`: `eval3.R` against `eval2.R`, replicate by replicate.
 
 ## Results
+
+### The frailty in both sub-models (`eval4.R`, `results/eval4_*.rds`)
+
+2000 training and 2000 new test patients, 12 replicates per setting, with
+the measures of the main study below (the count's calibration slope
+corrected for Monte Carlo noise); tables in `results/eval4_summary.txt`.
+Replicates 1-6 of S1 have the seeds of the main study, whose `current` and
+`frailty` results they repeat. Four fits of each training sample:
+
+- `current`: no frailty (BJM 0.3.2);
+- `frailty`: the gamma frailty in the survival sub-model, with
+  `updateFrailty()`;
+- `shared`: also `frailty_score` in the longitudinal sub-model,
+  `longitudinalSub(..., frailty = )`;
+- `oracle`: the true log frailty `b` among both sub-models' covariates,
+  which no real analysis can do.
+
+| Setting | Frailty | Biomarker's shift per unit of `b` |
+|---|---|---|
+| S1 | log-normal, SD 1 (the main study's) | 0.8 |
+| S2 | log-normal, SD 1 | 0 |
+| S3 | gamma, variance 0.7 (the fit's model) | 0.8 |
+| S4 | gamma, variance 0.7 | 0 |
+| S5 | log-normal, SD 0.5 (the article's example data) | 0.8 |
+| S0 | none | |
+
+Calibration slopes at the 2nd / 3rd discharge, mean over replicates
+(standard errors of the means: 0.01-0.03 / 0.03-0.06 for the count,
+0.02-0.04 / 0.02-0.05 for the next event):
+
+| Setting | | `current` | `frailty` | `shared` | `oracle` |
+|---|---|---|---|---|---|
+| S1 | expected count | 0.85 / 0.95 | 0.94 / 1.08 | 0.96 / 1.02 | 0.98 / 0.98 |
+| S1 | next event | 0.84 / 0.90 | 1.15 / 1.37 | 0.96 / 1.02 | 0.99 / 1.00 |
+| S2 | expected count | 1.04 / 1.05 | 0.98 / 1.00 | 0.99 / 1.00 | 0.98 / 0.98 |
+| S2 | next event | 0.99 / 1.06 | 1.01 / 1.06 | 1.01 / 1.05 | 0.99 / 1.00 |
+| S3 | expected count | 0.90 / 0.95 | 0.92 / 1.04 | 0.97 / 1.04 | 0.97 / 1.04 |
+| S3 | next event | 0.97 / 0.94 | 1.05 / 1.13 | 0.94 / 0.95 | 0.97 / 0.97 |
+| S4 | expected count | 1.00 / 1.06 | 0.97 / 1.04 | 0.97 / 1.03 | 0.97 / 1.04 |
+| S4 | next event | 0.96 / 0.95 | 0.96 / 0.96 | 0.96 / 0.96 | 0.97 / 0.97 |
+| S5 | expected count | 0.92 / 0.87 | 0.90 / 0.89 | 0.96 / 0.93 | 1.00 / 0.97 |
+| S5 | next event | 0.97 / 0.90 | 0.99 / 0.96 | 0.95 / 0.93 | 0.98 / 0.97 |
+| S0 | expected count | 0.98 / 0.99 | 0.97 / 0.99 | 0.98 / 0.99 | |
+| S0 | next event | 0.95 / 1.02 | 0.95 / 1.02 | 0.95 / 1.02 | |
+
+Paired differences `shared` minus `frailty` (standard error), 2nd / 3rd
+discharge:
+
+| Setting | expected count | next event |
+|---|---|---|
+| S1 | +0.017 (0.009) / -0.062 (0.021) | -0.194 (0.013) / -0.358 (0.019) |
+| S3 | +0.041 (0.012) / -0.006 (0.018) | -0.112 (0.007) / -0.186 (0.021) |
+| S5 | +0.058 (0.011) / +0.043 (0.015) | -0.043 (0.005) / -0.038 (0.009) |
+| S2, S4 | within 0.01 | within 0.01 |
+
+- When the biomarker depends on the frailty (S1, S3, S5), `frailty` spread
+  the next-event risks too little (S1 1.15 / 1.37, S3 1.05 / 1.13). `shared`
+  calibrated them about as `oracle` did (`shared` minus `oracle`: S1
+  -0.034 (0.032) / +0.020 (0.039), S3 -0.028 (0.024) / -0.021 (0.025)), and
+  its expected counts were at least as well calibrated as `frailty`'s. In
+  S5, the weakest frailty, `frailty`'s next-event risks were already
+  calibrated, and `shared`'s slightly too extreme (0.95 / 0.93; `oracle`
+  0.98 / 0.97), but its expected counts better (0.96 / 0.93 against 0.90 /
+  0.89).
+- When the biomarker does not depend on the frailty (S2, S4), the
+  coefficient of `frailty_score` was -0.03 to 0.10, and `shared` predicted
+  as `frailty` did.
+- AUCs (2+ readmissions, death in 6 months, next event): `shared` higher
+  than `frailty` or within 0.01 of it everywhere. In S1 0.64 / 0.61,
+  0.76 / 0.79 and 0.71 / 0.70, against 0.62 / 0.61, 0.73 / 0.77 and
+  0.71 / 0.69 (`current` 0.59 / 0.57, 0.70 / 0.69 and 0.67 / 0.62; `oracle`
+  0.72 / 0.66, 0.84 / 0.87 and 0.84 / 0.79).
+- Fits: the Cox coefficients of `frailty` and `shared` were within 8% of
+  the truth in S1-S5 (`current`: age and sex 34-42% too small in S1 and
+  S3, 16-19% in S5). The coefficient of `frailty_score` (truth 0.8 per unit
+  of `b`) was 0.82-1.02 in S1, 0.72-0.98 in S3 and 0.59-1.23 in S5, where
+  the frailty's variance came out at 0.14-0.31; `oracle`'s coefficient of
+  `b` was 0.76-0.86. The corrected random-intercept variance was 0.21 in S1
+  (0.44 before the correction; truth 0.25), 0.22 in S3 and 0.24 in S5, all
+  by the `exact` correction.
+- S3, where the fit's model is right: `shared`'s next-event slope (0.94 /
+  0.95) was a little below `oracle`'s. `true_check.R` predicted the test
+  patients of replicates 1-6 with every parameter of the shared-frailty
+  model at its true value: slopes 0.93 (SE 0.04) / 0.94 (0.05), against
+  0.91 / 0.91 for the fitted model (paired difference -0.016 (0.014) /
+  -0.027 (0.021)). Knowing only the earlier gaps and one episode's labs,
+  not the frailty, the true model itself is that far from 1 on these test
+  samples; the fit loses next to nothing.
+- S0, no frailty: the frailty's variance came out at 5e-5 or less in 6
+  replicates, and at 0.0013-0.0024 in the others. In those 6,
+  `longitudinalSub()` left `frailty_score` out before the fit, with its
+  warning (the score's variance over the grouping units, times their
+  number, was below theta). In the others the score's coefficient was noise
+  (-4.5 to 3.4), its correction took at most 17% of the random intercept's
+  variance, and `shared` predicted as `frailty` did (paired differences in
+  the slopes at most 0.007). All three were calibrated, and the Cox
+  coefficients right (age 0.030, sex 0.30, episode 0.25). Before these
+  checks, the score's coefficient came out at 448 and 122 in replicates 2
+  and 3, where the next-event slope was then 1.40-1.77 and its AUC 0.67
+  instead of 0.81; and in replicate 8 (theta 5e-7, the score nearly
+  constant) the fit failed.
+- Time per call for the 700-1300 test patients at a discharge:
+  `predictRecurrentCount()` (200 paths) 44-57 s for `current`, 10-13 s for
+  `frailty` and 5-9 s for `shared` (with a frailty, the later episodes are
+  drawn by inverting the baseline cumulative hazard); `predictRisk()` 2-4 s
+  for each.
+
+### 300 training patients (`results/eval4_S*_r*_n300.rds`)
+
+S5 (the article's example data, which has 300 patients) and S1, 12
+replicates each, with 300 training patients instead of 2000 and the same
+test patients; `current`, `frailty` and `shared`
+(`Rscript eval4.R S5 <replicate> current,frailty,shared n300 300`).
+Calibration slopes at the 2nd / 3rd discharge:
+
+| Setting | | `current` | `frailty` | `shared` |
+|---|---|---|---|---|
+| S1 | expected count | 0.78 / 0.79 | 0.87 / 1.00 | 0.91 / 0.93 |
+| S1 | next event | 0.81 / 0.85 | 1.09 / 1.31 | 0.91 / 1.00 |
+| S5 | expected count | 0.88 / 0.81 | 0.88 / 0.82 | 0.93 / 0.83 |
+| S5 | next event | 0.97 / 0.89 | 0.99 / 0.95 | 0.94 / 0.90 |
+
+Paired `shared` minus `frailty`: S1 count +0.035 (0.015) / -0.073 (0.024),
+next event -0.172 (0.030) / -0.311 (0.033); S5 count +0.051 (0.012) /
++0.009 (0.020), next event -0.048 (0.008) / -0.046 (0.010).
+
+- The slopes were lower than with 2000 training patients, from the noise in
+  the estimates, but the three fits compared as they did with 2000.
+- The frailty's variance and the coefficient of `frailty_score` were
+  rougher. In S5 the variance came out at 0.003-0.58 (with 2000 patients
+  0.14-0.31) and the coefficient at 0.40-1.39 (0.59-1.23), the one low when
+  the other was high (correlation -0.78; -0.92 with 2000): the coefficient
+  is per unit of the fitted log frailty. Their product, the coefficient
+  times the standard deviation of the fitted log frailty
+  (`sqrt(trigamma(1 / theta))`), was 0.34-0.60 (0.35-0.48; truth
+  0.8 x 0.5 = 0.4). The article's example (variance 0.089, coefficient 2.08)
+  gives 0.64. In replicate 11 the variance came out at 0.0034 and the
+  coefficient at 25.5; `longitudinalSub()` left the score out after the
+  fit, as its correction would have taken more than 99% of the random
+  intercept's variance. In S1 the variance was 0.60-1.01 and the
+  coefficient 0.69-1.16.
+- Cox coefficients with `frailty`, S1: age 0.031, sex 0.26, episode 0.25
+  (`current` 0.020, 0.17 and 0.35).
 
 ### Main study (`eval2.R`, `results/eval2_*.rds`)
 
