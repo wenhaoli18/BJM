@@ -510,8 +510,10 @@ error of their mean 0.03-0.06, against 0.02-0.04 at the 2nd).
   well calibrated as with the true frailty known (0.94 / 0.99). The
   next-event risks were much better calibrated than with `frailty(id)`
   alone, but now spread a little too much (0.88 / 0.94, against 0.99 / 0.99
-  with the true frailty). The AUCs were at least as good as those of the
-  other versions.
+  with the true frailty): the frailty here is log-normal, and with the gamma
+  frailty that `frailty(id)` fits, they were about as well calibrated as
+  with the true frailty (see below). The AUCs were at least as good as those
+  of the other versions.
 
 The four were also compared in other settings, 12 repetitions each, at the
 2nd / 3rd discharge:
@@ -523,9 +525,10 @@ The four were also compared in other settings, 12 repetitions each, at the
   close (0.88-0.98), the frailty in both sub-models at 0.94 / 0.91.
 * **A gamma frailty** (variance 0.7), the distribution `frailty(id)` assumes.
   With the frailty in both sub-models the expected counts were as well
-  calibrated as with the true frailty (0.97 / 1.04 for both), and the next
-  event about as well (0.94 / 0.95, against 0.97 / 0.97); `frailty(id)` alone
-  again spread the next-event risks too little (1.05 / 1.13).
+  calibrated as with the true frailty (0.96 / 1.02, against 0.96 / 1.04),
+  and the next event about as well (0.94 / 0.95, against 0.96 / 0.97);
+  `frailty(id)` alone again spread the next-event risks too little (1.07 /
+  1.15).
 * **A biomarker that does not depend on the frailty**, with either frailty.
   The coefficient of `frailty_score` came out near 0 (-0.03 to 0.10), and
   the predictions were those of `frailty(id)` alone (slopes within 0.01).
