@@ -475,7 +475,7 @@ continuous biomarkers.
 
 The simulation was like the example, but with a stronger frailty (standard
 deviation 1 instead of 0.5). `fitBJM()` fit each version to 2,000 patients,
-and `predict()` predicted for 2,000 new patients at their 2nd and 3rd
+and predictions were made for 2,000 new patients at their 2nd and 3rd
 discharges. The table gives the mean over 12 repetitions, at the 2nd / 3rd
 discharge. The
 last column put each patient's true frailty in both sub-models, which no
@@ -518,9 +518,9 @@ The four were also compared in other settings, 12 repetitions each, at the
 
 * **The example's milder frailty** (standard deviation 0.5). The calibration
   slope of the expected count was 0.92 / 0.87 without a frailty term, 0.90 /
-  0.89 with `frailty(id)`, 0.96 / 0.93 with the frailty in both sub-models
-  and 1.00 / 0.97 with the true frailty. For the next event all four were
-  close (0.90-0.99), the frailty in both sub-models at 0.95 / 0.93.
+  0.89 with `frailty(id)`, 0.98 / 0.91 with the frailty in both sub-models
+  and 1.00 / 0.96 with the true frailty. For the next event all four were
+  close (0.88-0.98), the frailty in both sub-models at 0.94 / 0.91.
 * **A gamma frailty** (variance 0.7), the distribution `frailty(id)` assumes.
   With the frailty in both sub-models the expected counts were as well
   calibrated as with the true frailty (0.97 / 1.04 for both), and the next

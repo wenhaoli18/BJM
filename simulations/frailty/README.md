@@ -9,8 +9,8 @@ with `updateFrailty()` and the frailty-aware `predictRisk()` /
 longitudinal sub-model (`longitudinalSub(..., + frailty_score, frailty = )`).
 `fitBJM()` fits both to every episode, the ones still open at the end of
 follow-up included (`... + frailty(id)` in `form_marginal_surv`,
-`+ frailty_score` in `long_sub_fixed`); the `_em` arms of `eval4.R` and
-`em_bias.R` check it.
+`+ frailty_score` in `long_sub_fixed`), as the recurrent-events article
+does; the `_em` arms of `eval4.R` and `em_bias.R` check it.
 
 1. The Cox coefficients of a survival sub-model without the frailty are
    attenuated, and the effect of the episode number is inflated by the
@@ -29,9 +29,10 @@ the standard deviation of the frailty as an argument (the article uses 0.5;
 the main setting here is 1) and the true frailty kept. Each patient has a
 normal frailty `b` on the log hazard of every gap (Weibull, shape 1.2; age
 0.3 per 10 years, sex 0.3, episode number 0.25 per episode), which also
-shifts the biomarker's random intercept by `0.8 b`. Whether an episode ends
-in death depends on its length, age and the episode number, not on the
-frailty. The true frailty is log-normal, so the gamma frailty of the fit is
+shifts the biomarker's random intercept by `0.8 b`. The biomarker's
+trajectory in an episode depends on how long the episode lasts, up to 12
+months (see below). Whether an episode ends in death depends on its length,
+age and the episode number, not on the frailty. The true frailty is log-normal, so the gamma frailty of the fit is
 misspecified. Training patients are followed for 6-12 months (at most 12
 episodes); test patients are new patients followed without end, and
 predicted for at their 2nd or 3rd discharge: the number of readmissions and
@@ -42,6 +43,20 @@ multiplied by `Z ~ gamma` with mean 1 and variance `frailty_sd`, and `b = log
 Z`: the model of the fit is then right) and `link`, the biomarker's shift per
 unit of `b` (0.8 above; 0 for a biomarker that does not depend on the
 frailty).
+
+The gap's effect on the biomarker stops growing at 12 months, the longest
+follow-up. No episode longer than that is seen to end in the training data,
+so nothing there says what its labs look like: `fitBJM()` takes them to look
+like those of an episode that ends at the last follow-up time ("Beyond the
+follow-up" in `?fitBJM`), and the cap makes that true. Before the cap the
+effect grew without limit, and the test patients whose next gap was longer
+than 12 months had labs unlike any the models were fit to. The cap leaves
+the training data as they were, except the labs of the episodes still open
+at the end of follow-up, which only `fitBJM()` uses: every episode seen to
+end is at most 12 months long. The results of `eval4.R` below are on the
+capped data. Those of `eval2.R`, `eval3.R`, `baseline.R`, `frailty_eval.R`
+and `true_check.R` were simulated before the cap; the Cox coefficients
+(`cox_bias.R`, and the coefficients in every table) do not depend on it.
 
 ## Scripts
 
@@ -64,6 +79,11 @@ Run from this directory with BJM from this branch installed; set
   same models with `fitBJM()` to every episode, the open ones included:
   `Rscript eval4.R S1 <replicate> current_em,frailty_em,shared_em,oracle_em em`
   (`results/eval4_S1_r<replicate>_em.rds`; `n300em 300` for 300 patients).
+  `gaphist_em` puts the article's gap-history covariates
+  (`first + mean_log_gap`) in both formulas of the survival sub-model instead
+  of a frailty, and `gaphist_both_em` also in the longitudinal sub-model
+  (S1 only). The predictions are those of `predict()` for a `fitBJM()` fit:
+  `predictRecurrentCount()` and `predictRisk()` with the fit's sub-models.
 - `em_bias.R`: whether `fitBJM()`'s EM with `frailty(id)` is unbiased when
   its model is right (the backward model, with a gamma frailty), against
   `fitBJM()` without the frailty and `longitudinalSub()` on the episodes

@@ -190,9 +190,12 @@
   their episodes: a patient whose other gaps were short is expected to
   recur sooner. With `frailty_score` in `long_sub_fixed`, the biomarker
   shares the frailty, as with `longitudinalSub(frailty = )`: `fitBJM()`
-  adds the column, the open episodes included, corrects the random
-  intercept's variance, and fits without the score, with a warning, when
-  the data cannot determine its coefficient. `updateFrailty()` takes the
+  adds the column, corrects the random intercept's variance, and fits
+  without the score, with a warning, when the data cannot determine its
+  coefficient. For an episode still open, the score is the patient's
+  expected log frailty given each length the EM averages over -- a patient
+  whose open episode ends soon is probably frail -- and the correction
+  averages its error variance the same way (`$posterior` has both). `updateFrailty()` takes the
   fit and attaches the patients' earlier episodes, and `predict()` then
   makes the predictions (`type = "risk"` and `"recurrent_count"` for a fit
   with `frailty_score`). A frailty needs `method = "em"` and continuous
@@ -401,7 +404,11 @@
   readmissions with `predict()` (`type = "recurrent_count"`). So do the
   sections on a frailty (see `fitBJM()` with a frailty, above), with
   `updateFrailty()` on the fit; their simulation results are now those of
-  `fitBJM()`.
+  `fitBJM()`. In the article's simulated data, the gap's effect on the
+  biomarker now stops growing at 12 months, the longest follow-up:
+  `fitBJM()` takes the labs of an episode longer than any seen to end to
+  look like those of one that ends at the last follow-up time, and the data
+  now agree. The article's outputs changed slightly.
 
 * The reference index on the package website starts with `fitBJM()` and
   `predict()`, then the sub-models and the lower-level prediction
