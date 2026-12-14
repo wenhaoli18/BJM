@@ -26,14 +26,21 @@
   During development the function was called `fitImputedBJM()`, which
   still works, with a deprecation warning.
 
-* `predictPlot()`, `riskPlot()`, `performancePlot()` and `calibrationPlot()`
-  also take a `fitBJM()` fit in place of `long_fit_all`. The fit supplies
-  the survival sub-model, the time variable and the event-time
-  transformations, so `riskPlot(patient, fit, prediction_time = c(2, 3, 4),
-  horizon = 2)` and `performancePlot(data, fit, prediction_time = c(1, 3, 5),
-  horizon = 2)` need nothing else. As for `predict()`, the history passed
-  to `predictPlot()` and `riskPlot()` needs no event-time or event-type
-  column. Sub-models and settings work as before.
+* `predictPlot()`, `riskPlot()`, `performancePlot()`, `calibrationPlot()`,
+  `simulateTrajectory()` and `predictRecurrentCount()` also take a
+  `fitBJM()` fit in place of `long_fit_all`. The fit supplies the survival
+  sub-model, the time variable and the event-time transformations, so
+  `riskPlot(patient, fit, prediction_time = c(2, 3, 4), horizon = 2)` and
+  `performancePlot(data, fit, prediction_time = c(1, 3, 5), horizon = 2)`
+  need nothing else. As for `predict()`, the history passed to
+  `predictPlot()`, `riskPlot()`, `simulateTrajectory()` and
+  `predictRecurrentCount()` needs no event-time or event-type column.
+  `checkBandcountConvergence(predict, fit, newdata = history, ...)` checks
+  the bandcounts of `predict()` (`type = "risk"` or `"longitudinal"`).
+  Sub-models and settings work as before. The examples of
+  `simulateTrajectory()`, `predictRecurrentCount()` and
+  `checkBandcountConvergence()` now use `fitBJM()`, the first on two
+  biomarkers, the second on recurrent-event episode data.
 
 * `fitBJM()` fits by exact EM (`method = "em"`, the default): the
   maximum-likelihood fit of the longitudinal sub-model to every subject,

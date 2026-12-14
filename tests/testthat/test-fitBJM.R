@@ -289,6 +289,53 @@ test_that("predictPlot, riskPlot, performancePlot and calibrationPlot take a fit
                "longitudinalSub\\(\\) or fitBJM\\(\\)")
 })
 
+test_that("simulateTrajectory and predictRecurrentCount take a fitBJM fit", {
+  skip_on_cran()
+  data(pbc3, envir = environment())
+  fit <- suppressWarnings(fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + sex,
+                                 serBilir ~ year + age + I(exp(-years / 5)), ~ year | id, "year"))
+  history <- pbc3[pbc3$id == 2 & pbc3$year <= 3, c("id", "year", "age", "sex", "serBilir")]
+  a <- simulateTrajectory(history, fit, prediction_time = 3, times = c(3, 5), n_sim = 20, bandcount2 = 30, seed = 1)
+  unknown <- history
+  unknown$years <- NA_real_
+  b <- simulateTrajectory(unknown, fit$long_fit_all, fit$survival_fit_all, prediction_time = 3, times = c(3, 5),
+                          time_variable = "year", survival_variable_all = NULL, survival_trans_function = NULL,
+                          n_sim = 20, bandcount2 = 30, seed = 1)
+  expect_s3_class(a, "simulateTrajectory.BJM")
+  expect_equal(as.data.frame(a), as.data.frame(b))
+  expect_error(simulateTrajectory(history, fit, fit$survival_fit_all, prediction_time = 3, times = 3),
+               "leave it out")
+
+  # episode data, five episodes without any measurement: fitBJM() fits every
+  # episode, the open ones included
+  set.seed(1)
+  ev <- do.call(rbind, lapply(1:60, function(id) {
+    k <- sample(1:3, 1)
+    data.frame(id = id, time = cumsum(stats::rexp(k)), status = c(rep(1, k - 1), sample(c(0, 2), 1, prob = c(0.6, 0.4))),
+               age = round(50 + stats::rnorm(1, sd = 8)), sex = id %% 2)
+  }))
+  ev <- rbind(ev, data.frame(id = 9999, time = c(0.8, 1.6), status = c(1, 0), age = 55, sex = 1))
+  lo <- do.call(rbind, lapply(c(1:60, 9999), function(id) {
+    tt <- seq(0, max(ev$time[ev$id == id]) + 0.2, by = 0.25)
+    data.frame(id = id, year = tt, biomarker = stats::rnorm(length(tt)))
+  }))
+  built <- suppressMessages(buildRecurrentEpisodes(ev, lo, time_variable_long = "year"))
+  expect_true(any(!built$episode_data$episode_id %in% built$long_data$episode_id))
+  rfit <- fitBJM(built$episode_data, built$long_data, Surv(gap, event_any) ~ age + sex + episode,
+                 biomarker ~ time_in_episode + age + sex + gap + gap * time_in_episode,
+                 ~ time_in_episode | episode_id, "time_in_episode",
+                 form_conditional_cr = event_type ~ gap + age + sex + episode)
+  expect_true(rfit$settings$converged)
+  open <- built$long_data[built$long_data$id == 9999 & built$long_data$event_any == 0, ]
+  r1 <- predictRecurrentCount(open, rfit, prediction_time = max(open$time_in_episode), horizon = 3,
+                              n_sim = 30, bandcount2 = 20, seed = 1)
+  r2 <- predictRecurrentCount(open, rfit$long_fit_all, rfit$survival_fit_all,
+                              prediction_time = max(open$time_in_episode), horizon = 3,
+                              time_variable = "time_in_episode", n_sim = 30, bandcount2 = 20, seed = 1)
+  expect_identical(r1$counts, r2$counts)
+  expect_identical(r1$died, r2$died)
+})
+
 test_that("predictRisk warns once when the longitudinal fit ignores many censored subjects", {
   fx <- setup_dp_fixture()
   old_opt <- options(BJM.check_complete_case = TRUE)

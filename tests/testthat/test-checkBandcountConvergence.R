@@ -2,7 +2,7 @@
 # scaled bandcount" diagnostic added as an alternative to purely manual
 # bandcount1/bandcount2/bandcount3 tuning.
 
-test_that("checkBandcountConvergence rejects a predict_fun that is not predictRisk/predictLongitudinal", {
+test_that("checkBandcountConvergence rejects a predict_fun that is not predict/predictRisk/predictLongitudinal", {
   f <- setup_dp_fixture()
 
   expect_error(
@@ -10,7 +10,7 @@ test_that("checkBandcountConvergence rejects a predict_fun that is not predictRi
                                prediction_time = 5, horizon = 1, time_variable = "year",
                                f$survival_variable_all, f$survival_trans_function,
                                bandcount_args = list(bandcount1 = 10)),
-    "must be .predictRisk. or .predictLongitudinal."
+    "must be .predict. \\(with a fitBJM\\(\\) fit\\), .predictRisk. or .predictLongitudinal."
   )
 })
 
@@ -115,4 +115,46 @@ test_that("checkBandcountConvergence rejects predictLongitudinal when bio_i name
     ),
     "only supports checking one biomarker"
   )
+})
+
+test_that("checkBandcountConvergence checks predict() on a fitBJM fit", {
+  skip_on_cran()
+  data(pbc3, envir = environment())
+  fit <- suppressWarnings(fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + sex,
+                                 serBilir ~ year + age + I(exp(-years / 5)), ~ year | id, "year"))
+  history <- pbc3[pbc3$id == 2 & pbc3$year <= 3, ]
+  check <- checkBandcountConvergence(predict, fit, newdata = history, prediction_time = 3, horizon = 3,
+                                     bandcount_args = list(bandcount1 = 10, bandcount2 = 20))
+  expect_s3_class(check, "checkBandcountConvergence.BJM")
+  expect_equal(check$base_result$risk_prob_1,
+               predict(fit, newdata = history, prediction_time = 3, horizon = 3,
+                       bandcount1 = 10, bandcount2 = 20)$risk_prob_1)
+  expect_equal(check$scaled_result$risk_prob_1,
+               predict(fit, newdata = history, prediction_time = 3, horizon = 3,
+                       bandcount1 = 20, bandcount2 = 40)$risk_prob_1)
+  # the same as the check on the sub-models
+  sub <- checkBandcountConvergence(predictRisk, history, fit$long_fit_all, fit$survival_fit_all,
+                                   prediction_time = 3, horizon = 3, time_variable = "year",
+                                   survival_variable_all = NULL, survival_trans_function = NULL,
+                                   bandcount_args = list(bandcount1 = 10, bandcount2 = 20))
+  expect_equal(check$by_field, sub$by_field)
+  # the fit may also be named, as predict()'s `object`
+  named <- checkBandcountConvergence(predict, newdata = history, object = fit, prediction_time = 3, horizon = 3,
+                                     bandcount_args = list(bandcount1 = 10, bandcount2 = 20))
+  expect_equal(named$by_field, check$by_field)
+
+  # type = "longitudinal" checks predictLongitudinal()'s bandcounts
+  long <- checkBandcountConvergence(predict, fit, newdata = history, prediction_time = 3, horizon = 2,
+                                    type = "longitudinal", bio_i = 1, bandcount2 = 20,
+                                    bandcount_args = list(bandcount3 = 30))
+  expect_true("Y_predict" %in% names(long$by_field))
+  expect_error(checkBandcountConvergence(predict, fit, newdata = history, prediction_time = 3, horizon = 3,
+                                         bandcount_args = list(bandcount3 = 30)),
+               "not bandcount argument\\(s\\) of predict\\(type = \"risk\"\\), i.e. predictRisk\\(\\)")
+  expect_error(checkBandcountConvergence(predict, fit, newdata = history, prediction_time = 3, horizon = 3,
+                                         type = "event_time", bandcount_args = list(bandcount1 = 10)),
+               "has no bandcounts")
+  expect_error(checkBandcountConvergence(predict, fit$long_fit_all, newdata = history, prediction_time = 3,
+                                         horizon = 3, bandcount_args = list(bandcount1 = 10)),
+               "pass a fitBJM\\(\\) fit next")
 })

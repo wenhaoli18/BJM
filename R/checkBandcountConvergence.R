@@ -17,11 +17,15 @@
 #' bandcount(s) and re-run. It costs exactly 2 calls to \code{predict_fun},
 #' regardless of how many times you invoke it.
 #'
-#' @param predict_fun The prediction function to check: \code{predictRisk}
-#' or \code{predictLongitudinal} themselves (not a string, and not
-#' \code{predictPlot()}/\code{riskPlot()}, which return a plot rather than
-#' the underlying numeric predictions this function compares). When passing
-#' \code{predictLongitudinal}, forward a \code{bio_i} (via \code{...}) that
+#' @param predict_fun The prediction function to check: \code{predict},
+#' with a \code{\link{fitBJM}} fit as the first argument in \code{...},
+#' or \code{predictRisk} or \code{predictLongitudinal} themselves (not a
+#' string, and not \code{predictPlot()}/\code{riskPlot()}, which return a
+#' plot rather than the underlying numeric predictions this function
+#' compares). With \code{predict}, \code{type = "risk"} (the default)
+#' checks the bandcounts of \code{predictRisk()} and
+#' \code{type = "longitudinal"} those of \code{predictLongitudinal()}. For
+#' a longitudinal prediction, forward a \code{bio_i} (via \code{...}) that
 #' names exactly \strong{one} biomarker -- this function only supports
 #' comparing a single biomarker's prediction at a time (see \code{...}).
 #' @param ... Arguments to forward to \code{predict_fun}, exactly as you
@@ -68,51 +72,79 @@
 #'
 #' \donttest{
 #' data(pbc3)
-#'
-#' data_survival_fitting = pbc3[!duplicated(pbc3$id), ]
-#' survival_fit_all = survivalSub(data_survival_fitting, Surv(years, status3) ~ age + sex, NULL)
-#'
-#' long_sub_fixed = serBilir ~ year + age + sex + (years) + (years) * year
-#' long_sub_random = ~ year | id
-#' long_fit_all = longitudinalSub(pbc3[pbc3$status3 == 1, ], long_sub_fixed, long_sub_random)
-#'
-#' trans = survivalTrans(c(1, 3, 5, 7))
-#'
-#' data_predict_all = pbc3[pbc3$id == 2 & pbc3$year <= 3, ]
+#' fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + sex,
+#'               long_sub_fixed = serBilir ~ year + age + sex + I(exp(-years / 5)) +
+#'                 I(year * exp(-years / 5)),
+#'               long_sub_random = ~ year | id, time_variable = "year")
+#' history <- pbc3[pbc3$id == 2 & pbc3$year <= 3, ]
 #'
 #' # Check bandcount1/bandcount2 together: are they both already large enough?
-#' check = checkBandcountConvergence(
-#'   predictRisk, data_predict_all, long_fit_all, survival_fit_all,
-#'   prediction_time = 3, horizon = 3, time_variable = "year",
-#'   trans$survival_variable_all, trans$survival_trans_function,
+#' check <- checkBandcountConvergence(
+#'   predict, fit, newdata = history, prediction_time = 3, horizon = 3,
 #'   bandcount_args = list(bandcount1 = 10, bandcount2 = 10)
 #' )
 #' print(check)
+#'
+#' # bandcount3 of the predicted biomarker density, bandcount2 held fixed
+#' checkBandcountConvergence(
+#'   predict, fit, newdata = history, prediction_time = 3, horizon = 2,
+#'   type = "longitudinal", bio_i = 1, bandcount2 = 40,
+#'   bandcount_args = list(bandcount3 = 50)
+#' )
+#'
+#' # the same check as the first, on the sub-models
+#' checkBandcountConvergence(
+#'   predictRisk, history, fit$long_fit_all, fit$survival_fit_all,
+#'   prediction_time = 3, horizon = 3, time_variable = "year",
+#'   survival_variable_all = NULL, survival_trans_function = NULL,
+#'   bandcount_args = list(bandcount1 = 10, bandcount2 = 10)
+#' )
 #' }
 #'
 #' @export
 checkBandcountConvergence <- function(predict_fun, ..., bandcount_args, multiplier = 2, tol = 0.01) {
   is_predict_risk <- identical(predict_fun, predictRisk)
   is_predict_longitudinal <- identical(predict_fun, predictLongitudinal)
-  if (!is_predict_risk && !is_predict_longitudinal) {
+  is_predict_fit <- identical(predict_fun, stats::predict)
+  if (!is_predict_risk && !is_predict_longitudinal && !is_predict_fit) {
     stop(paste(
-      "`predict_fun` must be `predictRisk` or `predictLongitudinal`",
+      "`predict_fun` must be `predict` (with a fitBJM() fit), `predictRisk` or `predictLongitudinal`",
       "(the function itself, not a string, and not `predictPlot`/`riskPlot`,",
       "which return a plot rather than the underlying numeric predictions",
       "this function compares)."
     ), call. = FALSE)
   }
-  predict_fun_name <- if (is_predict_risk) "predictRisk" else "predictLongitudinal"
+  predict_fun_name <- if (is_predict_risk) "predictRisk()" else "predictLongitudinal()"
+  bandcount_fun <- predict_fun
+  if (is_predict_fit) {
+    ### predict(fit, ...): the bandcounts are those of the function its
+    ### `type` calls
+    dots <- list(...)
+    unnamed <- if (is.null(names(dots))) seq_along(dots) else which(names(dots) == "")
+    fit <- if ("object" %in% names(dots)) dots$object else if (length(unnamed)) dots[[unnamed[1]]]
+    if (!inherits(fit, "fitBJM")) {
+      stop("With `predict_fun = predict`, pass a fitBJM() fit next, as to predict() itself.", call. = FALSE)
+    }
+    type <- if (is.null(dots$type)) "risk" else dots$type
+    if (!identical(type, "risk") && !identical(type, "longitudinal")) {
+      stop("With `predict_fun = predict`, `type` must be \"risk\" or \"longitudinal\": ",
+           "type = \"event_time\" has no bandcounts to check.", call. = FALSE)
+    }
+    is_predict_longitudinal <- type == "longitudinal"
+    bandcount_fun <- if (is_predict_longitudinal) predictLongitudinal else predictRisk
+    predict_fun_name <- sprintf("predict(type = \"%s\"), i.e. %s()", type,
+                                if (is_predict_longitudinal) "predictLongitudinal" else "predictRisk")
+  }
 
   if (!is.list(bandcount_args) || length(bandcount_args) == 0 ||
       is.null(names(bandcount_args)) || any(names(bandcount_args) == "")) {
     stop("`bandcount_args` must be a non-empty named list, e.g. list(bandcount1 = 10, bandcount2 = 40).", call. = FALSE)
   }
-  valid_names <- grep("^bandcount", names(formals(predict_fun)), value = TRUE)
+  valid_names <- grep("^bandcount", names(formals(bandcount_fun)), value = TRUE)
   bad_names <- setdiff(names(bandcount_args), valid_names)
   if (length(bad_names) > 0) {
     stop(sprintf(
-      "`bandcount_args` names %s are not bandcount argument(s) of %s(); valid options are: %s.",
+      "`bandcount_args` names %s are not bandcount argument(s) of %s; valid options are: %s.",
       paste(sprintf("`%s`", bad_names), collapse = ", "), predict_fun_name, paste(valid_names, collapse = ", ")
     ), call. = FALSE)
   }
@@ -139,7 +171,7 @@ checkBandcountConvergence <- function(predict_fun, ..., bandcount_args, multipli
     # here, before the (redundant) second call, rather than left to produce
     # a confusing all-NA/"could not compare" result.
     stop(paste(
-      "`predict_fun = predictLongitudinal` returned a multi-biomarker result",
+      "The longitudinal prediction returned a multi-biomarker result",
       "(`bio_i` named more than one biomarker, or was left NULL).",
       "checkBandcountConvergence() only supports checking one biomarker at a",
       "time: pass a `bio_i` (via `...`) that names exactly one biomarker."

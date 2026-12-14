@@ -63,15 +63,21 @@
 #'   rather than a silent zero. The patient's last row (in the first data
 #'   frame that has the patient) supplies the covariates of later episodes.
 #' @param long_fit_all,survival_fit_all Fits from \code{\link{longitudinalSub}}
-#'   and \code{\link{survivalSub}}, on episode data.
+#'   and \code{\link{survivalSub}}, on episode data; or, as \code{long_fit_all},
+#'   a \code{\link{fitBJM}} fit on episode data, whose longitudinal sub-model
+#'   then uses the open (censored) episodes too. A fit also supplies
+#'   \code{survival_fit_all}, \code{time_variable},
+#'   \code{survival_variable_all} and \code{survival_trans_function}: leave
+#'   them out and name the arguments that follow, as in the example.
 #' @param prediction_time The time (on the episode clock, as in
 #'   \code{predictRisk()}) the prediction is made at: \code{0} at discharge.
 #' @param horizon Length of the window after \code{prediction_time}, in the
 #'   same time unit.
 #' @param time_variable Name of the time variable of the longitudinal
-#'   sub-model (e.g. \code{"time_in_episode"}).
+#'   sub-model (e.g. \code{"time_in_episode"}); taken from a \code{fitBJM}
+#'   fit.
 #' @param survival_variable_all,survival_trans_function As in
-#'   \code{\link{predictRisk}}.
+#'   \code{\link{predictRisk}}; taken from a \code{fitBJM} fit.
 #' @param episode_variable Name of the episode-counter covariate (default
 #'   \code{"episode"}); used only by the default \code{next_covariates}, and
 #'   ignored if the data has no such column.
@@ -142,23 +148,22 @@
 #' }))
 #' built <- buildRecurrentEpisodes(data_events, data_long, time_variable_long = "year")
 #'
-#' survival_fit_recur <- survivalSub(
-#'   built$episode_data,
-#'   Surv(gap, event_any) ~ age + sex + episode,
-#'   event_type ~ gap + age + sex + episode
-#' )
-#' long_fit_recur <- longitudinalSub(
-#'   built$long_data[built$long_data$event_any == 1, ],
-#'   biomarker ~ time_in_episode + age + sex + gap + gap * time_in_episode,
-#'   ~ time_in_episode | episode_id
+#' ## One survival "subject" per episode; the longitudinal sub-model is fit to
+#' ## every episode, the open (censored) ones included
+#' fit_recur <- fitBJM(
+#'   built$episode_data, built$long_data,
+#'   form_marginal_surv = Surv(gap, event_any) ~ age + sex + episode,
+#'   form_conditional_cr = event_type ~ gap + age + sex + episode,
+#'   long_sub_fixed = biomarker ~ time_in_episode + age + sex + gap + gap * time_in_episode,
+#'   long_sub_random = ~ time_in_episode | episode_id,
+#'   time_variable = "time_in_episode"
 #' )
 #'
 #' ## The number of recurrences over the next 3 time units
 #' open <- built$long_data[built$long_data$id == 9999 & built$long_data$event_any == 0, ]
 #' counts <- predictRecurrentCount(
-#'   open, long_fit_recur, survival_fit_recur,
-#'   prediction_time = max(open$time_in_episode), horizon = 3,
-#'   time_variable = "time_in_episode", n_sim = 50, bandcount2 = 30, seed = 1
+#'   open, fit_recur, prediction_time = max(open$time_in_episode), horizon = 3,
+#'   n_sim = 50, bandcount2 = 30, seed = 1
 #' )
 #' counts
 #' @export
@@ -171,7 +176,23 @@ predictRecurrentCount <- function(data_predict, long_fit_all, survival_fit_all,
                                   stay_lengths = 0,
                                   n_sim = 200, max_stages = 10,
                                   bandcount2 = 100, seed = NULL) {
-  assert_class(long_fit_all, "longitudinalSub.BJM", "long_fit_all", "longitudinalSub")
+  if (inherits(long_fit_all, "fitBJM")) {
+    ### the event-time transformations have defaults here, which would reach
+    ### fitBJM_parts() as given: pass on only the arguments actually given
+    given <- list(fit = long_fit_all, caller = "predictRecurrentCount")
+    if (!missing(survival_fit_all)) given["survival_fit_all"] <- list(survival_fit_all)
+    if (!missing(time_variable)) given["time_variable"] <- list(time_variable)
+    if (!missing(survival_variable_all)) given["survival_variable_all"] <- list(survival_variable_all)
+    if (!missing(survival_trans_function)) given["survival_trans_function"] <- list(survival_trans_function)
+    parts <- do.call(fitBJM_parts, given)
+    long_fit_all <- parts$long_fit_all
+    survival_fit_all <- parts$survival_fit_all
+    time_variable <- parts$time_variable
+    survival_variable_all <- parts$survival_variable_all
+    survival_trans_function <- parts$survival_trans_function
+    data_predict <- add_unknown_outcome(data_predict, survival_fit_all, length(long_fit_all$lfit))
+  }
+  assert_class(long_fit_all, "longitudinalSub.BJM", "long_fit_all", "longitudinalSub() or fitBJM")
   assert_class(survival_fit_all, "survivalSub.BJM", "survival_fit_all", "survivalSub")
   assert_data_list(data_predict, "data_predict", length(long_fit_all$lfit), allow_bare_df = TRUE)
   assert_scalar_numeric(prediction_time, "prediction_time")
