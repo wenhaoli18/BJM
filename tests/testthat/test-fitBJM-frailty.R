@@ -65,6 +65,40 @@ test_that("a censored episode's cells average over the patient's frailty", {
                tolerance = 1e-6)
   ### NA (a patient the survival sub-model was not fit on, NA covariates) is no frailty
   expect_equal(censored_cells(cbh, C = 1, r = r, tau = 5, n_grid = 100, shape = NA, rate = NA)$p, plain$p)
+  expect_null(plain$score)
+  expect_null(censored_cells(cbh, C = 1, r = r, tau = 5, n_grid = 100, shape = NA, rate = NA)$score)
+})
+
+test_that("a censored episode's cells carry the log frailty given the event time", {
+  cbh <- data.frame(hazard = cumsum(rep(0.1, 30)), time = seq(0.2, 6, by = 0.2))
+  r <- 1.3; a <- 2.5; b <- 3
+  H <- function(t) cumulative_baseline_at(cbh, t)
+  for (n_grid in c(100, 4)) {                    # every jump a cell, or merged into 4 (and the tail)
+    x <- censored_cells(cbh, C = 1, r = r, tau = 5, n_grid = n_grid, shape = a, rate = b)
+    expect_length(x$score, length(x$t))
+    expect_length(x$variance, length(x$t))
+    ### averaged over the cells, the patient's own: given T > C, gamma(a, b)
+    m <- sum(x$p * x$score)
+    expect_equal(m, digamma(a) - log(b), tolerance = 1e-10)
+    expect_equal(sum(x$p * (x$variance + (x$score - m)^2)), trigamma(a), tolerance = 1e-10)
+    ### beyond tau: survived to tau, gamma(a, b + r (H(tau) - H(C)))
+    K <- length(x$t)
+    expect_equal(x$score[K], digamma(a) - log(b + r * (H(5) - H(1))))
+    expect_equal(x$variance[K], trigamma(a))
+    ### an early end means a frail patient, a late one a robust one
+    expect_true(all(diff(x$score[-K]) < 0))
+    expect_gt(x$score[1], digamma(a) - log(b))
+  }
+  ### one jump of the baseline hazard: the cell is the interval (C, t_1], so the log frailty's
+  ### moments are those of the difference of two gammas
+  x <- censored_cells(cbh, C = 1, r = r, tau = 1.2, n_grid = 100, shape = a, rate = b)
+  S1 <- (b / (b + r * (H(1.2) - H(1))))^a
+  m1 <- digamma(a) - log(b + r * (H(1.2) - H(1)))
+  expect_equal(x$score[1], (digamma(a) - log(b) - S1 * m1) / (1 - S1))
+  expect_equal(x$variance[1] + x$score[1]^2,
+               (trigamma(a) + (digamma(a) - log(b))^2 - S1 * (trigamma(a) + m1^2)) / (1 - S1))
+  ### censored at or beyond tau: the patient's own (NA)
+  expect_equal(censored_cells(cbh, C = 6, r = r, tau = 5, n_grid = 100, shape = a, rate = b)$score, NA_real_)
 })
 
 test_that("fitBJM() fits a survival sub-model with a frailty and takes each patient's training frailty", {
@@ -115,10 +149,20 @@ test_that("frailty_score in fitBJM() shares the frailty with the biomarker", {
   expect_equal(link$theta, frail$theta)
   expect_equal(unname(link$coefficients), unname(nlme::fixef(fit$long_fit_all$lfit[[1]])[["frailty_score"]]))
   ### the score's error variance, averaged over every episode with measurements (the
-  ### open ones included), comes off the random intercept's variance
+  ### open ones included), comes off the random intercept's variance; an open episode's
+  ### is that given its event time, averaged over the EM's posterior of it
   tr <- frail$training
   units <- fd$long_data[!duplicated(fd$long_data$episode_id), ]
-  expect_equal(link$mean_variance, mean(trigamma(tr$shape[match(as.character(units$id), tr$group)])))
+  v <- trigamma(tr$shape[match(as.character(units$id), tr$group)])
+  post <- fit$posterior
+  expect_true(all(c("score", "variance") %in% names(post)))
+  post <- post[!is.na(post$variance), ]          # censored beyond tau: the patient's own
+  open <- tapply(post$weight * post$variance, post$id, sum) / tapply(post$weight, post$id, sum)
+  k <- match(as.character(units$episode_id), names(open))
+  expect_gt(sum(!is.na(k)), 0)
+  expect_lt(mean(open[k[!is.na(k)]]), mean(v[!is.na(k)]))
+  v[!is.na(k)] <- open[k[!is.na(k)]]
+  expect_equal(link$mean_variance, mean(v))
   expect_equal(link$correction, "exact")
   expect_equal(link$Sigma_uncorrected[1, 1] - fit$long_fit_all$Sigma_fit[1, 1],
                link$mean_variance * unname(link$coefficients)^2)

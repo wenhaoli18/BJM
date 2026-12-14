@@ -65,7 +65,9 @@ A list with \code{long_fit_all}, \code{survival_fit_all},
 \code{loglik}, \code{n_parameters}, \code{iterations},
 \code{converged}, \code{trace} (the log-likelihood by iteration),
 \code{n_states} and \code{posterior} (each censored subject's
-posterior over the states).
+posterior over the states, with each state's \code{score} and
+\code{variance} of the log frailty; \code{NA} without a frailty, or
+where they are the patient's own).
 }
 \description{
 Internal engine of \code{fitBJM(method = "em")}.
@@ -82,7 +84,12 @@ support -- the Breslow jump times in \eqn{(C, \tau]}, merged into at most
 \eqn{\tau} (see \code{event_time_cap} in \code{\link{fitBJM}}). With a
 gamma frailty in the survival sub-model, \eqn{p_k} averages over the
 patient's frailty given all of their episodes (see
-\code{censored_frailty_params()}).
+\code{censored_frailty_params()}); with \code{frailty_score} among a
+biomarker's covariates, the censored subject's score in cell \eqn{k} is
+the patient's expected log frailty given that the episode ends there (see
+\code{censored_cells()}), and \code{posterior} holds it and the log
+frailty's variance there, whose average over the posterior
+\code{fitBJM()} takes off the random intercept's variance.
 
 With the biomarkers Gaussian given \eqn{T}, the random effects integrate
 out in closed form and the E-step is exact: each state's posterior

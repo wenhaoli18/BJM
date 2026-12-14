@@ -132,7 +132,9 @@ one-element lists), \code{loglik} (the observed-data log-likelihood: the
 longitudinal sub-model and, with competing risks, the event-type model),
 \code{n_parameters}, \code{trace} (the log-likelihood by iteration),
 \code{posterior} (each censored subject's posterior over its event-time
-cells and event types), \code{settings}, and \code{time_variable},
+cells and event types; with a frailty, also the log frailty's mean,
+\code{score}, and \code{variance} given each cell), \code{settings}, and
+\code{time_variable},
 \code{survival_variable_all} and \code{survival_trans_function} (for
 \code{predict()}). With \code{frailty_score}, \code{long_fit_all} has
 the element \code{frailty_link}, as from
@@ -230,9 +232,11 @@ sooner. With \code{frailty_score} among the covariates of a biomarker in
 \code{long_sub_fixed}, the biomarker shares the frailty, as with
 \code{longitudinalSub(frailty = )} (see \code{\link{longitudinalSub}}):
 \code{fitBJM()} adds the column (each patient's expected log frailty given
-all of their episodes), the censored episodes included, and takes the
-score's error variance off the random intercept's, with the same two checks
-that the data can determine its coefficient. To predict, pass the fit
+all of their episodes) and takes the score's error variance off the random
+intercept's, with the same two checks that the data can determine its
+coefficient. For a censored episode, the score is that given each length
+the EM averages over: a patient whose open episode ends soon is probably
+frail. To predict, pass the fit
 through \code{\link{updateFrailty}} with the earlier episodes of the
 patients to predict for. With \code{frailty_score}, \code{predict()}
 supports \code{type = "risk"} and \code{"recurrent_count"}. A frailty

@@ -199,6 +199,25 @@ frailty_link_units <- function(data_norm, fixed_list, random_list, uses, frail, 
 }
 
 #' @rdname frailty_link_uses
+#' @param posterior The EM's posterior over each censored subject's cells
+#'   (\code{censored_em()}), with the log frailty's variance in each.
+#' @return \code{frailty_link_em_units()}: \code{units}, with a censored
+#'   subject's variance averaged over its posterior: given its event time,
+#'   the score is that of the cell (see \code{censored_cells()}).
+frailty_link_em_units <- function(units, posterior) {
+  if (is.null(posterior) || !"variance" %in% names(posterior)) return(units)
+  p <- posterior[!is.na(posterior$variance), , drop = FALSE]
+  if (nrow(p) == 0) return(units)
+  v <- tapply(p$weight * p$variance, p$id, sum) / tapply(p$weight, p$id, sum)
+  lapply(units, function(u) {
+    if (is.null(u)) return(u)
+    k <- match(u$unit, names(v))
+    u$variance[!is.na(k)] <- v[k[!is.na(k)]]
+    u
+  })
+}
+
+#' @rdname frailty_link_uses
 #' @param units Output of \code{frailty_link_units()}.
 #' @param theta The frailty's variance.
 #' @details Before the fit, the score must vary enough. Over \eqn{N} units

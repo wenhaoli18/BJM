@@ -22,7 +22,15 @@ ordered by time.}
 no frailty).}
 }
 \value{
-A list with \code{t} and \code{p} (summing to 1).
+A list with \code{t} and \code{p} (summing to 1) and, with a
+frailty, \code{score} and \code{variance}: the mean and variance of the
+log frailty given that \eqn{T} falls in the cell (\code{NA} where they
+are the patient's own, given \eqn{T > C}). Given \eqn{T = t \le \tau}
+the frailty is about gamma with shape \eqn{a + 1} and rate \eqn{b + r
+  (\Lambda_0(t) - \Lambda_0(C))} (exactly, a difference of two gammas, as
+the cell is an interval of the step baseline hazard); given \eqn{T >
+  \tau}, gamma with shape \eqn{a} and rate \eqn{b + r (\Lambda_0(\tau) -
+  \Lambda_0(C))}. Averaged over the cells, they are the patient's own.
 }
 \description{
 The survival sub-model's distribution of \eqn{T} given

@@ -5,6 +5,7 @@
 \alias{frailty_link_assert_training}
 \alias{frailty_link_add_score}
 \alias{frailty_link_units}
+\alias{frailty_link_em_units}
 \alias{frailty_link_flat}
 \alias{frailty_link_flat_message}
 \alias{frailty_link_unsupported_message}
@@ -28,6 +29,8 @@ frailty_link_units(
   id,
   exclude = NULL
 )
+
+frailty_link_em_units(units, posterior)
 
 frailty_link_flat(units, theta)
 
@@ -63,6 +66,9 @@ type, unknown for a censored subject).}
 
 \item{units}{Output of \code{frailty_link_units()}.}
 
+\item{posterior}{The EM's posterior over each censored subject's cells
+(\code{censored_em()}), with the log frailty's variance in each.}
+
 \item{theta}{The frailty's variance.}
 
 \item{drop}{Which biomarkers to fit without the score.}
@@ -75,6 +81,10 @@ type, unknown for a censored subject).}
 covariates.}
 }
 \value{
+\code{frailty_link_em_units()}: \code{units}, with a censored
+subject's variance averaged over its posterior: given its event time,
+the score is that of the cell (see \code{censored_cells()}).
+
 \code{frailty_link_correct()}: a list with \code{fit} (with the
 corrected \code{Sigma_fit} and the element \code{frailty_link}; \code{NULL}
 if some biomarker is \code{unsupported}), \code{unsupported} and
