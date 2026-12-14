@@ -37,3 +37,4 @@ plot(survival_fit_all)
 plot(survival_fit_all, which = "basehaz")
 
 }
+\keyword{internal}

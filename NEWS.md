@@ -287,6 +287,16 @@
   `predict()`, then the sub-models and the lower-level prediction
   functions.
 
+* The `plot()` methods of fitted sub-models, `predictLongitudinal()` and
+  `simulateTrajectory()`, and `fitIntervalBJM()`, which `fitBJM()` calls for
+  an interval-censored outcome, are left out of the help index, the PDF
+  manual and the website's reference index. Their help pages remain
+  (`?plot.longitudinalSub.BJM`, `?fitIntervalBJM`) and are linked from
+  `fitBJM()`, `longitudinalSub()`, `survivalSub()`, `predictLongitudinal()`
+  and `simulateTrajectory()`; the plotting article covers the `plot()`
+  methods. The interval-censoring article now calls `fitBJM()`, with the
+  same results.
+
 * `predictRecurrentCount()`'s limitation under a patient-level frailty is
   now described as simulations showed it -- the fitted episode effect
   absorbs the selection of frail patients into later episodes, and the

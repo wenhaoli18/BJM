@@ -254,6 +254,8 @@
 #'
 #' }
 #'
+#' @seealso \code{\link{plot.predictLongitudinal.BJM}}: \code{plot()} of the result
+#'   draws the predicted trajectory.
 #' @export
 predictLongitudinal <- function(bio_i = NULL, data_predict_all, long_fit_all, survival_fit_all,
                                  prediction_time, horizon, time_variable,

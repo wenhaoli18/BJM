@@ -94,7 +94,12 @@ the chain has settled); \code{settings} (the iteration settings); and
 \code{fitIntervalBJM()} for an interval-censored \code{form_marginal_surv}.
 }
 \description{
-\strong{Experimental.} With interval censoring nobody's
+\strong{Experimental.} \code{\link{fitBJM}} calls this
+function when \code{form_marginal_surv} is interval-censored; call
+\code{fitBJM()}, with the same arguments. This page describes the method
+and its fit.
+
+With interval censoring nobody's
 event time \eqn{T} is known exactly -- only \eqn{L < T \le R} -- so the
 longitudinal sub-model \eqn{f(Y \mid T)}, which has \eqn{T} as a
 covariate, cannot be fit on the subjects with an observed event the way
@@ -196,3 +201,4 @@ fit2 <- fitBJM(surv, long, Surv(L, R, type = "interval2") ~ x,
 all.equal(fit$long_fit_all$lfit[[1]]$coefficients, fit2$long_fit_all$lfit[[1]]$coefficients)
 }
 }
+\keyword{internal}

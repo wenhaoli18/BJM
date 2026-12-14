@@ -208,7 +208,9 @@
 #' @seealso \code{\link{predict.fitBJM}} for dynamic prediction;
 #'   \code{\link{observedLongLogLik}} to compare fits;
 #'   \code{\link{survivalSub}} and \code{\link{longitudinalSub}} to fit the
-#'   sub-models one at a time.
+#'   sub-models one at a time; \code{\link{plot.longitudinalSub.BJM}} for
+#'   \code{plot(fit$long_fit_all)}; \code{\link{fitIntervalBJM}} for the
+#'   method used with interval censoring.
 #' @examples
 #' \donttest{
 #' data(pbc3)
@@ -305,7 +307,8 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
   } else {
     assert_class(survival_fit_all, "survivalSub.BJM", "survival_fit_all", "survivalSub")
     if (is_interval_censored(survival_fit_all)) {
-      stop("`survival_fit_all` must be a right-censored fit; for interval censoring use fitIntervalBJM().",
+      stop(paste0("`survival_fit_all` must be a right-censored fit; for interval censoring, leave it out ",
+                  "and give `form_marginal_surv` as Surv(L, R, type = \"interval2\") ~ ..."),
            call. = FALSE)
     }
     form_conditional_cr <- survival_fit_all$form_conditional_cr

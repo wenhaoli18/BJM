@@ -55,6 +55,7 @@
 #' plot(long_fit_all, which = "corr")
 #' }
 #'
+#' @keywords internal
 #' @export
 plot.longitudinalSub.BJM <- function(x, which = c("residuals", "qq", "ranef", "corr"), ...) {
   which <- match.arg(which)
@@ -207,6 +208,7 @@ plot.longitudinalSub.BJM <- function(x, which = c("residuals", "qq", "ranef", "c
 #' plot(survival_fit_all)
 #' plot(survival_fit_all, which = "basehaz")
 #'
+#' @keywords internal
 #' @export
 plot.survivalSub.BJM <- function(x, which = c("forest", "basehaz"), ...) {
   which <- match.arg(which)
@@ -301,6 +303,7 @@ plot.survivalSub.BJM <- function(x, which = c("forest", "basehaz"), ...) {
 #' plot(pred)
 #' }
 #'
+#' @keywords internal
 #' @export
 plot.predictLongitudinal.BJM <- function(x, subject = NULL, ...) {
   ids <- names(x$Y_predict)
@@ -409,6 +412,7 @@ plot.predictLongitudinal.BJM <- function(x, subject = NULL, ...) {
 #' plot(sims, which = "event")
 #' }
 #'
+#' @keywords internal
 #' @export
 plot.simulateTrajectory.BJM <- function(x, which = c("trajectory", "event"), id = NULL,
                                         n_paths = 30, level = 0.9, ...) {

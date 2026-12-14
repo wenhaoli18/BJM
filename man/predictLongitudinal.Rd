@@ -288,3 +288,7 @@ Y_predict_all = predictLongitudinal(bio_i = NULL, data_predict_all, long_fit_all
 }
 
 }
+\seealso{
+\code{\link{plot.predictLongitudinal.BJM}}: \code{plot()} of the result
+draws the predicted trajectory.
+}

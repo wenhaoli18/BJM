@@ -294,5 +294,7 @@ observedLongLogLik(list(long_fit_all = usual, survival_fit_all = fit$survival_fi
 \code{\link{predict.fitBJM}} for dynamic prediction;
 \code{\link{observedLongLogLik}} to compare fits;
 \code{\link{survivalSub}} and \code{\link{longitudinalSub}} to fit the
-sub-models one at a time.
+sub-models one at a time; \code{\link{plot.longitudinalSub.BJM}} for
+\code{plot(fit$long_fit_all)}; \code{\link{fitIntervalBJM}} for the
+method used with interval censoring.
 }

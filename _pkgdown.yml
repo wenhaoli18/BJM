@@ -11,7 +11,7 @@ authors:
 
 reference:
 - title: Fit the model and predict
-  desc: Fit the backward joint model, with every subject (the censored included) in the longitudinal sub-model, and make dynamic predictions with the fit.
+  desc: Fit the backward joint model, with every subject (the censored included) in the longitudinal sub-model, to right- or interval-censored event times, and make dynamic predictions with the fit.
   contents:
   - fitBJM
   - predict.fitBJM
@@ -39,11 +39,6 @@ reference:
   - survivalSubExternal
   - predictEventTime
 
-- title: Interval-censored events
-  desc: Fit the backward joint model when the event time is only known to lie between two visits (fitBJM() calls it for an interval-censored outcome).
-  contents:
-  - fitIntervalBJM
-
 - title: Recurrent events (experimental)
   desc: Reshape recurrent-event data for the gap-time extension of the backward joint model, and predict the number of recurrences.
   contents:
@@ -62,7 +57,7 @@ reference:
   - poolLongitudinalSub
 
 - title: Plots
-  desc: Visualize predictions, fitted sub-models, observed longitudinal trajectories, and observed event outcomes.
+  desc: Visualize predictions, observed longitudinal trajectories and event outcomes, and predictive performance. plot() of a fitted sub-model, of predictLongitudinal() or of simulateTrajectory() draws diagnostics or the predictions; see the plotting article.
   contents:
   - predictPlot
   - riskPlot
@@ -71,10 +66,6 @@ reference:
   - cifPlot
   - performancePlot
   - calibrationPlot
-  - plot.longitudinalSub.BJM
-  - plot.survivalSub.BJM
-  - plot.predictLongitudinal.BJM
-  - plot.simulateTrajectory.BJM
 
 - title: Data
   contents:

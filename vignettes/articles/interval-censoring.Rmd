@@ -34,8 +34,8 @@ coefficients are attenuated. This article shows the experimental
 interval-censoring support in BJM:
 
 - `survivalSub()` fits the survival sub-model to `Surv(L, R, type = "interval2")`;
-- `fitIntervalBJM()` fits the longitudinal sub-model by imputing $T$
-  (`fitBJM()` passes an interval-censored outcome to it);
+- `fitBJM()` fits the longitudinal sub-model by imputing $T$ when the
+  outcome is `Surv(L, R, type = "interval2")`;
 - `predict()`, like `predictRisk()` and `predictLongitudinal()`, accounts
   for the event being possibly already present, but not yet detected, at
   the prediction time;
@@ -110,12 +110,12 @@ depend noticeably on that extrapolation.
 A `strata()` term gives each stratum its own baseline hazard, as in a
 stratified Cox model.
 
-## Fitting the longitudinal sub-model: `fitIntervalBJM()`
+## Fitting the longitudinal sub-model: `fitBJM()`
 
 With right-censored data, the longitudinal sub-model is fit to the subjects
 whose event was observed, using their event times. With interval censoring
-no event time is known. `fitIntervalBJM()` fills it in by stochastic EM and
-multiple imputation:
+no event time is known. Given an interval-censored outcome, `fitBJM()`
+fills it in by stochastic EM and multiple imputation:
 
 1. fit the survival sub-model to the intervals;
 2. start every event time at its interval midpoint and fit
@@ -129,12 +129,11 @@ multiple imputation:
 
 Step 3 uses the backward model's own structure: $f(Y \mid T)$ on a grid of
 event times is exactly what dynamic prediction already computes.
-`fitBJM()`, the package's main fitting function, calls `fitIntervalBJM()`
-when `form_marginal_surv` is interval-censored, so the same call with
-`fitBJM()` gives the same fit.
+`event_time` names the column that holds $T$ in the longitudinal formula;
+`?fitIntervalBJM` describes the method in detail.
 
 ```{r fit}
-fit <- fitIntervalBJM(
+fit <- fitBJM(
   study$surv, study$long,
   form_marginal_surv = Surv(L, R, type = "interval2") ~ x,
   event_time = "Tev",
@@ -169,13 +168,13 @@ with_T <- function(T_values) {
 round(rbind(truth = c(1, 0.3, -0.2, 0.4),
             `true event times` = with_T(events$true_T),
             midpoint = with_T((events$L + events$R) / 2),
-            fitIntervalBJM = fit$pooled$pooled[[1]]$estimate), 3)
+            imputed = fit$pooled$pooled[[1]]$estimate), 3)
 ```
 
 One data set says little. In simulations of this design (300 subjects,
 many replicates), the midpoint fit's coefficient of `Tev` was attenuated by
-about 4%, and `fitIntervalBJM()` removed this. With visits only every 2–6
-years the midpoint bias grew to about 9%, and `fitIntervalBJM()` left about
+about 4%, and imputing $T$ removed this. With visits only every 2–6
+years the midpoint bias grew to about 9%, and imputing $T$ left about
 1–2%.
 
 ## Dynamic prediction between visits
@@ -219,17 +218,17 @@ requires this, since the event could otherwise already have happened.
 ## Competing risks
 
 With competing risks, the event type is taken as known once the event is
-detected. Pass the event-type model to `fitIntervalBJM()`. It draws each
+detected. Pass the event-type model to `fitBJM()`. It draws each
 $T$ from $f(Y \mid T, D)\, P(D \mid T)\, f(T)$ and refits the event-type
 model, which uses $T$, on every draw. `predictRisk()` then reports both
 risks and both undetected probabilities:
 
 ```{r competing, eval = FALSE}
-fit_cr <- fitIntervalBJM(
-  surv, long, Surv(L, R, type = "interval2") ~ x, "Tev",
+fit_cr <- fitBJM(
+  surv, long, Surv(L, R, type = "interval2") ~ x,
   long_sub_fixed = y ~ year + Tev + type + x,
   long_sub_random = ~ year | id, time_variable = "year",
-  form_conditional_cr = type ~ Tev + x)
+  form_conditional_cr = type ~ Tev + x, event_time = "Tev")
 ```
 
 The event type (`type`, 0/1) must be in both data sets, as for
@@ -296,7 +295,7 @@ everywhere in BJM, evaluating on the fitting data gives an optimistic
   beyond the observed data (non-informative inspection).
 - **Biomarker visits are inspection visits.** The last visit $V$ used in
   prediction is the last biomarker measurement up to the prediction time.
-  When fitting, `fitIntervalBJM()` uses a subject's measurements up to the
+  When fitting, `fitBJM()` uses a subject's measurements up to the
   last visit without the event ($L$) only: the one at the detecting visit
   $R$ is taken after the event, which the backward model does not describe,
   and is left out (with a message).

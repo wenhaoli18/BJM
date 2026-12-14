@@ -66,3 +66,4 @@ plot(long_fit_all, which = "corr")
 }
 
 }
+\keyword{internal}

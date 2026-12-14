@@ -1,6 +1,11 @@
 #' Fit the backward joint model to interval-censored event times
 #'
-#' @description \strong{Experimental.} With interval censoring nobody's
+#' @description \strong{Experimental.} \code{\link{fitBJM}} calls this
+#' function when \code{form_marginal_surv} is interval-censored; call
+#' \code{fitBJM()}, with the same arguments. This page describes the method
+#' and its fit.
+#'
+#' With interval censoring nobody's
 #' event time \eqn{T} is known exactly -- only \eqn{L < T \le R} -- so the
 #' longitudinal sub-model \eqn{f(Y \mid T)}, which has \eqn{T} as a
 #' covariate, cannot be fit on the subjects with an observed event the way
@@ -152,6 +157,7 @@
 #'                n_burnin = 2, n_imputations = 2, n_thin = 1, n_grid = 15, seed = 1)
 #' all.equal(fit$long_fit_all$lfit[[1]]$coefficients, fit2$long_fit_all$lfit[[1]]$coefficients)
 #' }
+#' @keywords internal
 #' @export
 fitIntervalBJM <- function(data_survival, data_fit_all, form_marginal_surv, event_time,
                            long_sub_fixed, long_sub_random, time_variable,
