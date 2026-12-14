@@ -58,8 +58,8 @@ to the next section if you have your own.
 ```{r simulate}
 # One patient: time-to-readmission and type depend on age, sex, the number of
 # previous readmissions and a patient-level frailty; a biomarker's trajectory
-# in each episode depends on how long that episode lasts. Times are in months
-# since the first (index) discharge.
+# in each episode depends on how long that episode lasts, up to 12 months.
+# Times are in months since the first (index) discharge.
 simulate_patient <- function(id, follow_up = c(6, 12), max_episodes = 12) {
   age <- rnorm(1, 70, 8); sex <- rbinom(1, 1, 0.5); age_c <- (age - 70) / 10
   frailty <- rnorm(1, 0, 0.5)
@@ -82,7 +82,8 @@ simulate_patient <- function(id, follow_up = c(6, 12), max_episodes = 12) {
     t <- c(start - stay_before * c(0.7, 0.3), start)
     j <- 1
     while (start + 0.5 * j < stop_time) { t <- c(t, start + 0.5 * j); j <- j + 1 }
-    mean_lab <- 5 + u0 + (-0.3 + u1) * (t - start) + 0.4 * gap - 0.5 * gap * (t - start) +
+    g <- min(gap, 12)              # a longer episode's labs look like those of one of 12 months
+    mean_lab <- 5 + u0 + (-0.3 + u1) * (t - start) + 0.4 * g - 0.5 * g * (t - start) +
       0.05 * age_c + 0.2 * sex
     labs[[k]] <- data.frame(id = id, t = t, biomarker = rnorm(length(t), mean_lab, 0.4))
 
@@ -199,7 +200,11 @@ with the episode number as a covariate, and the event-type model which kind
 of event ended the episode. The biomarker model is fit on every episode: one
 that was still open at the end of follow-up enters with its unknown `gap`
 averaged over the survival sub-model's distribution of it, as for a censored
-patient with `pbc3`.
+patient with `pbc3`. No episode is seen to end after the last follow-up time
+(here about 12 months), so nothing in the data says what the labs of a longer
+one look like: `fitBJM()` takes them to look like those of an episode ending
+then (see "Beyond the follow-up" in `?fitBJM`), as they do in the example
+data.
 
 One choice matters: **group the biomarker model's random effects by episode
 (`episode_id`), not by patient (`id`)**. A patient's biomarker level is
@@ -434,7 +439,7 @@ error of that estimate (`fit_shared$long_fit_all$frailty_link`).
 
 The coefficient is per unit of the fitted log frailty, so it goes with the
 frailty's variance, and with 300 patients both are rough. Here they came
-out at 2.1 and 0.09; the simulation shifts the biomarker by 0.8 per unit of
+out at 2.0 and 0.09; the simulation shifts the biomarker by 0.8 per unit of
 log frailty, and fits to 2,000 such patients put the variance at 0.14-0.31.
 In 11 of 12 simulated data sets of 300 patients like these, the coefficient
 came out between 0.4 and 1.4, the higher the lower the variance. In the
@@ -558,7 +563,8 @@ add_gap_history <- function(ev) {   # one patient's rows of `events`, in time or
 events <- do.call(rbind, lapply(split(events, events$id), add_gap_history))
 ```
 
-then add `first + mean_log_gap` to both formulas of `survivalSub()`, and
+then add `first + mean_log_gap` to both survival formulas of `fitBJM()`
+(`form_marginal_surv` and `form_conditional_cr`), and
 build the prediction data the same way (the last, open row gets the mean
 over all the patient's earlier gaps). In the count prediction leave
 them at their observed values for the later episodes -- the default

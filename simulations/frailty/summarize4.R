@@ -1,7 +1,8 @@
 # Tables from results/eval4_*.rds: mean over replicates (standard error),
-# paired differences against the shared frailty (and of each fitBJM() arm,
-# `_em`, against the same model fit to the episodes that ended), and the
-# fits; one section per setting and number of training patients.
+# paired differences against the shared frailty (and of the gap history
+# against the frailty, and of each fitBJM() arm, `_em`, against the same
+# model fit to the episodes that ended), and the fits; one section per
+# setting and number of training patients.
 # Usage: Rscript summarize4.R > results/eval4_summary.txt
 ms <- function(x) sprintf("%.3f (%.3f)", mean(x), sd(x) / sqrt(length(x)))
 files <- list.files("results", "^eval4_S[0-9]_r[0-9]+.*\\.rds$", full.names = TRUE)
@@ -11,10 +12,11 @@ all <- lapply(files, function(f) {
   x$group <- if (x$n_train == 2000) x$setting else sprintf("%s, %d training patients", x$setting, x$n_train)
   x
 })
-arms <- c("current", "frailty", "shared", "oracle")
+arms <- c("current", "frailty", "shared", "oracle", "gaphist", "gaphist_both")
 keep <- c(arms, paste0(arms, "_em"))
 pairs <- c(lapply(c("current", "frailty", "oracle"), function(m) c("shared", m)),
-           lapply(c("current", "frailty", "oracle"), function(m) paste0(c("shared", m), "_em")),
+           lapply(c("current", "frailty", "oracle", "gaphist", "gaphist_both"), function(m) paste0(c("shared", m), "_em")),
+           list(c("gaphist_em", "frailty_em"), c("gaphist_both_em", "gaphist_em")),
            lapply(arms, function(m) c(paste0(m, "_em"), m)))
 ### the fitBJM() runs record more about the fits than the earlier ones
 bind <- function(xs, what) {

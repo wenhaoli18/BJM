@@ -379,7 +379,7 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
     stop(sprintf(paste0(
       "`data_survival` must have one row per subject (`%s`, the grouping variable of long_sub_random), ",
       "but %d subject(s) have more than one (e.g. %s). With recurrent events the subjects are the ",
-      "episodes: group by episode, e.g. ~ 1 | episode_id; frailty(id) in form_marginal_surv links a ",
+      "episodes: group by episode, e.g. ~ time_in_episode | episode_id; frailty(id) in form_marginal_surv links a ",
       "patient's episodes."), id, length(repeated), paste(first_n(repeated, 3), collapse = ", ")),
       call. = FALSE)
   }
