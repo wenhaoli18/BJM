@@ -161,7 +161,6 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
     sums <- rowsum(zz, b$subj)
     list(rows = as.integer(rownames(sums)), sums = sums, count = tabulate(b$subj, n))
   })
-  state_levels <- lapply(blk, function(b) factor(b$state, levels = seq_len(S)))
   has_y <- n_i[st_subj] > 0
 
   ## the E-step at parameters `th` (list of beta, sigma2, D, gamma): the
@@ -193,8 +192,8 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
     for (m in seq_len(M)) {
       b <- blk[[m]]
       e <- b$y - drop(b$X %*% th$beta[[m]])
-      a <- a + as.numeric(rowsum(e^2 / th$sigma2[m], state_levels[[m]]))
-      u[, b$q_idx] <- u[, b$q_idx] + rowsum(b$Z * (e / th$sigma2[m]), state_levels[[m]])
+      a <- a + rowsum_states(e^2 / th$sigma2[m], b$state, S)[, 1]
+      u[, b$q_idx] <- u[, b$q_idx] + rowsum_states(b$Z * (e / th$sigma2[m]), b$state, S)
     }
     bhat <- matrix(0, S, q)
     for (j in seq_len(q)) for (k in seq_len(q)) bhat[, j] <- bhat[, j] + Minv[j, k, st_subj] * u[, k]
@@ -359,6 +358,27 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
        iterations = it, converged = converged, trace = trace, n_states = S, posterior = posterior)
 }
 
+#' Sums of rows by state, over every state
+#'
+#' @description \code{rowsum()} gives a row for each state present only.
+#' A subject with no measurement of a biomarker has no rows for it, so its
+#' states would be left out and the sums misaligned with the states (an
+#' error, or a recycling warning); here they are zero instead.
+#' @param x A numeric vector or matrix, one row per measurement.
+#' @param state Each row's state (an integer in \code{1:S}).
+#' @param S The number of states.
+#' @return An \code{S}-row matrix.
+#' @keywords internal
+rowsum_states <- function(x, state, S) {
+  x <- as.matrix(x)
+  out <- matrix(0, S, ncol(x))
+  if (length(state)) {
+    r <- rowsum(x, state)
+    out[as.integer(rownames(r)), ] <- r
+  }
+  out
+}
+
 #' Cells of a censored subject's event time
 #'
 #' @description The survival sub-model's distribution of \eqn{T} given
@@ -422,13 +442,12 @@ censored_em_louis <- function(blk, E, st_subj, S, q, M, has_y) {
   for (m in seq_len(M)) {
     b <- blk[[m]]
     cols <- off[m] + seq_len(p_beta[m])
-    lev <- factor(b$state, levels = seq_len(S))
     e <- b$y - drop(b$X %*% b$beta) - rowSums(b$Z * E$bhat[b$state, b$q_idx, drop = FALSE])
-    G[, cols] <- rowsum(b$X * (e / b$sigma2), lev)
+    G[, cols] <- rowsum_states(b$X * (e / b$sigma2), b$state, S)
     ws <- w[b$state]
     info[cols, cols] <- info[cols, cols] + crossprod(b$X * (ws / b$sigma2), b$X)
     for (j in seq_along(b$q_idx)) {
-      A[, b$q_idx[j], cols] <- rowsum(b$X * (b$Z[, j] / b$sigma2), lev)
+      A[, b$q_idx[j], cols] <- rowsum_states(b$X * (b$Z[, j] / b$sigma2), b$state, S)
     }
   }
   ## minus sum_s w_s A_s' Minv_i A_s

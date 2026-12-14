@@ -429,6 +429,38 @@ test_that("fitBJM(method = 'em') increases the observed-data likelihood and hold
   expect_true(any(grepl("converged", printed)))
 })
 
+test_that("fitBJM(method = 'em') takes subjects with no measurement of a biomarker", {
+  skip_on_cran()
+  d <- sim_right_censored(n = 100, seed = 3)
+  sf <- survivalSub(d$surv, Surv(Tobs, status) ~ x, NULL)
+  f <- y ~ year + I(exp(-Tobs / 3)) + x
+  # ten subjects without any measurement (the EM used to stop with a dimension
+  # error): their f(Y | T) is 1, so with the same survival sub-model the fit is
+  # the one without them
+  no_rows <- 91:100
+  expect_true(any(d$surv$status[no_rows] == 0))
+  long <- d$long[!d$long$id %in% no_rows, ]
+  with_them <- suppressWarnings(fitBJM(d$surv, long, Surv(Tobs, status) ~ x, f, ~ 1 | id, "year",
+                                       survival_fit_all = sf))
+  without <- suppressWarnings(fitBJM(d$surv[!d$surv$id %in% no_rows, ], long, Surv(Tobs, status) ~ x, f,
+                                     ~ 1 | id, "year", survival_fit_all = sf))
+  expect_equal(with_them$long_fit_all$lfit[[1]]$coefficients$fixed, without$long_fit_all$lfit[[1]]$coefficients$fixed)
+  expect_equal(with_them$long_fit_all$lfit[[1]]$sigma, without$long_fit_all$lfit[[1]]$sigma)
+  expect_equal(with_them$long_fit_all$Sigma_fit, without$long_fit_all$Sigma_fit)
+  expect_equal(with_them$long_fit_all$lfit[[1]]$varFix, without$long_fit_all$lfit[[1]]$varFix)
+  expect_equal(with_them$loglik, without$loglik)
+  # a second biomarker never measured for 15 subjects
+  set.seed(4)
+  d$long$z <- 2 - 0.2 * d$long$year + stats::rnorm(100, 0, 0.5)[d$long$id] + stats::rnorm(nrow(d$long), 0, 0.3)
+  d$long$z[d$long$id %in% 1:15] <- NA
+  two <- suppressWarnings(fitBJM(d$surv, d$long, Surv(Tobs, status) ~ x, list(f, z ~ year + I(exp(-Tobs / 3))),
+                                 list(~ 1 | id, ~ 1 | id), "year"))
+  expect_true(two$settings$converged)
+  expect_equal(unname(two$long_fit_all$em_counts[[1]][["subjects"]]), 100)
+  expect_equal(unname(two$long_fit_all$em_counts[[2]][["subjects"]]), 85)
+  expect_true(all(diff(two$trace) > -1e-6))
+})
+
 test_that("an EM fit's longitudinal sub-model prints and plots what the EM fit", {
   skip_on_cran()
   d <- sim_right_censored(n = 80, seed = 5)

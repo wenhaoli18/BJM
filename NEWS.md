@@ -50,6 +50,10 @@
   5-15 times faster than `method = "sem"` (2 s against 35 s with 500
   subjects and one biomarker, 5 s against 27 s on `pbc3` with three
   biomarkers and competing risks). Ordinal biomarkers fall back to `"sem"`.
+  A subject with no measurement of a biomarker (a biomarker never measured
+  for some patients, a recurrent-event episode without visits) adds nothing
+  to that biomarker's likelihood, and its event time is weighted by its
+  other biomarkers and the survival sub-model, as in `"sem"`.
   The fitted `lme()` objects in `fit$long_fit_all` carry the EM's
   coefficients, residual variance and standard errors, but still hold the
   starting fit's residuals, random effects and log-likelihood. With censored
