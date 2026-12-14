@@ -218,11 +218,11 @@
   approximates, 0.88 / 0.94, against 1.06 / 1.31 and 0.99 / 0.99. Fit to
   the episodes that ended only, as `longitudinalSub(frailty = )` does, the
   same model predicted as `fitBJM()`'s did with the gamma frailty, and
-  calibrated the next event better with the log-normal one (0.96 / 1.02).
-  `fitBJM()` now also stops
-  when `data_survival` has more than one row per subject of
-  `long_sub_random`, as for episodes with the random effects grouped by
-  patient (`~ 1 | id`) instead of by episode, which gave a meaningless fit.
+  calibrated the next event better with the log-normal one (0.96 / 1.02;
+  `simulations/frailty/eval4.R`). `fitBJM()` now also stops when
+  `data_survival` has more than one row per subject of `long_sub_random`,
+  as for episodes with the random effects grouped by patient (`~ 1 | id`)
+  instead of by episode, which gave a meaningless fit.
 
 * `fitBJM(method = "sem")` now defaults to `n_imputations = 3, n_thin = 1` (was
   5 and 2): 8 stochastic-EM iterations instead of 14, about 1.5 times

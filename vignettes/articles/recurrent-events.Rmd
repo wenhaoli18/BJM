@@ -477,9 +477,9 @@ The simulation was like the example, but with a stronger frailty (standard
 deviation 1 instead of 0.5). `fitBJM()` fit each version to 2,000 patients,
 and predictions were made for 2,000 new patients at their 2nd and 3rd
 discharges. The table gives the mean over 12 repetitions, at the 2nd / 3rd
-discharge. The
-last column put each patient's true frailty in both sub-models, which no
-real analysis can do. It shows how well a model can do here.
+discharge. The last column put each patient's true frailty in both
+sub-models, which no real analysis can do. It shows how well a model can do
+here.
 
 | | no frailty | `frailty(id)` | `frailty(id)` and `frailty_score` | true frailty known |
 |---|---|---|---|---|
@@ -574,13 +574,13 @@ events <- do.call(rbind, lapply(split(events, events$id), add_gap_history))
 ```
 
 then add `first + mean_log_gap` to both survival formulas of `fitBJM()`
-(`form_marginal_surv` and `form_conditional_cr`), and
-build the prediction data the same way (the last, open row gets the mean
-over all the patient's earlier gaps). In the count prediction leave
-them at their observed values for the later episodes -- the default
-`next_covariates` changes only `episode`. Replacing them with the gaps
-simulated on each path was tried, and was no better: the observed gaps are
-what carries the information about the patient.
+(`form_marginal_surv` and `form_conditional_cr`), and build the prediction
+data the same way (the last, open row gets the mean over all the patient's
+earlier gaps). In the count prediction leave them at their observed values
+for the later episodes -- the default `next_covariates` changes only
+`episode`. Replacing them with the gaps simulated on each path was tried,
+and was no better: the observed gaps are what carries the information about
+the patient.
 
 In the simulation above, the gap history in the survival sub-model
 predicted about as well as `frailty(id)` there. The calibration slopes of
@@ -591,10 +591,10 @@ also among the longitudinal sub-model's covariates
 the next-event slope to 0.88 / 1.11, but made the expected counts more
 extreme (0.84 / 1.02). The frailty in both sub-models gave 0.88 / 0.94 and
 0.94 / 0.99. The gap history does not fix the coefficients either: those
-of age and sex were still 45-48% too small.
-It stands in for the frailty in the prediction only. At the first discharge
-there is no history to use; only the frailty in both sub-models then learns
-anything about the patient's frailty, from the labs.
+of age and sex were still 45-48% too small. It stands in for the frailty in
+the prediction only. At the first discharge there is no history to use;
+only the frailty in both sub-models then learns anything about the
+patient's frailty, from the labs.
 
 ## What this assumes, and what it has been checked against
 
