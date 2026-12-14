@@ -203,8 +203,8 @@ predictRisk(list(patient, patient), pooled$long_fit_all, survival_fit,
 #> Warning: The longitudinal sub-model has 169 subjects, no more than the 169 with
 #> an event, while 46% of the 312 subjects in the survival sub-model are censored.
 #> Fitted on the events only, f(Y | T) extrapolates the event-time effect to the
-#> long event times of the censored, which can overestimate risk. fitImputedBJM()
-#> uses the censored subjects too. (Shown once per session;
+#> long event times of the censored, which can overestimate risk. fitBJM() fits it
+#> to every subject, the censored included. (Shown once per session;
 #> options(BJM.check_complete_case = FALSE) turns it off.)
 #> 
 #> =================================================================
@@ -258,7 +258,7 @@ imputed_miwae <- imputeLongitudinal(whole, fixed, random, time_variable = "year"
 fits_miwae <- lapply(imputed_miwae$data_fit_all_list, function(d) longitudinalSub(d, fixed, random))
 round(summarise(poolLongitudinalSub(fits_miwae)$long_fit_all), 3)
 #> albumin_intercept_var         albumin_years        cor_intercepts 
-#>                 0.063                 0.081                -0.270
+#>                 0.064                 0.081                -0.274
 ```
 
 ## Things to watch for

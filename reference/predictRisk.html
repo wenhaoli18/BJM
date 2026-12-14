@@ -206,7 +206,8 @@ of these transformations.</p></dd>
 <dd><p>The transformation function used for time-to-event outcomes,
 in the order of <code>survival_variable_all</code>. They are checked against the
 columns the longitudinal sub-model was fit on, and a mismatch (e.g. two
-functions in the wrong order) is an error.</p></dd>
+functions in the wrong order) is an error. <code><a href="survivalTrans.html">survivalTrans</a></code>
+builds distances from fixed cut points.</p></dd>
 
 
 <dt id="arg-bandcount-">bandcount1<a class="anchor" aria-label="anchor" href="#arg-bandcount-"></a></dt>
@@ -378,6 +379,7 @@ caller's random-number state is left unchanged.</p>
 <span class="r-in"><span>                              horizon <span class="op">=</span> <span class="fl">3</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span></span>
 <span class="r-in"><span>                              <span class="va">survival_variable_all</span>, <span class="va">survival_trans_function</span>,</span></span>
 <span class="r-in"><span>                              bandcount1 <span class="op">=</span> <span class="fl">10</span>, bandcount2 <span class="op">=</span> <span class="fl">10</span><span class="op">)</span></span></span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>The longitudinal sub-model has 169 subjects, no more than the 169 with an event, while 46% of the 312 subjects in the survival sub-model are censored. Fitted on the events only, f(Y | T) extrapolates the event-time effect to the long event times of the censored, which can overestimate risk. fitBJM() fits it to every subject, the censored included. (Shown once per session; options(BJM.check_complete_case = FALSE) turns it off.)</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># poly() in its default orthogonal mode, splines::ns()/bs(), and factor()</span></span></span>
 <span class="r-in"><span><span class="co"># in a continuous biomarker's long_sub_fixed produce correct dynamic</span></span></span>

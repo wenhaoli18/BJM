@@ -400,8 +400,8 @@ missing value and keeps the rest of the visit):</p>
 <span><span class="co">#&gt; Warning: The longitudinal sub-model has 169 subjects, no more than the 169 with</span></span>
 <span><span class="co">#&gt; an event, while 46% of the 312 subjects in the survival sub-model are censored.</span></span>
 <span><span class="co">#&gt; Fitted on the events only, f(Y | T) extrapolates the event-time effect to the</span></span>
-<span><span class="co">#&gt; long event times of the censored, which can overestimate risk. fitImputedBJM()</span></span>
-<span><span class="co">#&gt; uses the censored subjects too. (Shown once per session;</span></span>
+<span><span class="co">#&gt; long event times of the censored, which can overestimate risk. fitBJM() fits it</span></span>
+<span><span class="co">#&gt; to every subject, the censored included. (Shown once per session;</span></span>
 <span><span class="co">#&gt; options(BJM.check_complete_case = FALSE) turns it off.)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; =================================================================</span></span>
@@ -453,7 +453,7 @@ backend (<code>install.packages("torch")</code>, then
 <span><span class="va">fits_miwae</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">imputed_miwae</span><span class="op">$</span><span class="va">data_fit_all_list</span>, <span class="kw">function</span><span class="op">(</span><span class="va">d</span><span class="op">)</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span><span class="va">d</span>, <span class="va">fixed</span>, <span class="va">random</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu">summarise</span><span class="op">(</span><span class="fu"><a href="../reference/poolLongitudinalSub.html">poolLongitudinalSub</a></span><span class="op">(</span><span class="va">fits_miwae</span><span class="op">)</span><span class="op">$</span><span class="va">long_fit_all</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt; albumin_intercept_var         albumin_years        cor_intercepts </span></span>
-<span><span class="co">#&gt;                 0.063                 0.081                -0.270</span></span></code></pre></div>
+<span><span class="co">#&gt;                 0.064                 0.081                -0.274</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="things-to-watch-for">Things to watch for<a class="anchor" aria-label="anchor" href="#things-to-watch-for"></a>

@@ -15,8 +15,7 @@ A subject with \\L = R\\ keeps \\T = L\\. With competing risks, a
 subject whose event type `D` is `NA` (right-censored) has \\(T, D)\\
 drawn jointly from \\f(Y \mid T, D) P(D \mid T) f(T)\\. Used by
 [`fitIntervalBJM`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)
-and
-[`fitImputedBJM`](https://wenhaoli18.github.io/BJM/reference/fitImputedBJM.md).
+and [`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md).
 
 ## Usage
 

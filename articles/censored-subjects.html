@@ -115,73 +115,183 @@ while at least 30% of the subjects are censored.</p>
 and how the biomarkers behaved until
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>C</mi><annotation encoding="application/x-tex">C</annotation></semantics></math>,
 which is exactly the information about long event times that the
-events-only fit leaves out. <code><a href="../reference/fitImputedBJM.html">fitImputedBJM()</a></code> uses it: it
-draws each censored subject’s
+events-only fit leaves out. <code><a href="../reference/fitBJM.html">fitBJM()</a></code> fits the longitudinal
+sub-model to everyone by maximizing the observed-data likelihood, in
+which a censored subject contributes
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mo>∫</mo><mi>C</mi><mi>∞</mi></msubsup><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>∣</mo><mi>t</mi><mo>,</mo><mi>X</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>d</mi><mi>F</mi><mo stretchy="false" form="prefix">(</mo><mi>t</mi><mo>∣</mo><mi>X</mi><mo stretchy="false" form="postfix">)</mo><mi>/</mi><mi>S</mi><mo stretchy="false" form="prefix">(</mo><mi>C</mi><mo>∣</mo><mi>X</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\int_C^\infty f(Y \mid t, X)\, dF(t \mid X) / S(C \mid X)</annotation></semantics></math>
+(with competing risks, summed over the event type with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>D</mi><mo>∣</mo><mi>T</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">P(D \mid T)</annotation></semantics></math>).</p>
+<p>By default (<code>method = "em"</code>) it does so exactly: the
+integral runs over the survival sub-model’s own support after
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>C</mi><annotation encoding="application/x-tex">C</annotation></semantics></math>
+(its Breslow jump times, merged into <code>n_grid</code> cells), and
+with Gaussian biomarkers the random effects integrate out in closed
+form, so the EM needs no simulation. It converges to the
+maximum-likelihood fit – the same on every run, with standard errors
+from the observed information and the log-likelihood in
+<code>fit$loglik</code> – and refits the event-type model in the same
+likelihood. <code>method = "sem"</code> draws the censored event times
+instead (stochastic EM and multiple imputation); it is slower, carries
+Monte Carlo error, and is needed for ordinal biomarkers.</p>
+<p>Nothing in the data says how
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>∣</mo><mi>T</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">f(Y \mid T)</annotation></semantics></math>
+changes with
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>
-from
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>T</mi><mo>∣</mo><mi>T</mi><mo>&gt;</mo><mi>C</mi><mo>,</mo><mi>Y</mi><mo>,</mo><mi>X</mi><mo stretchy="false" form="postfix">)</mo><mo>∝</mo><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>∣</mo><mi>T</mi><mo>,</mo><mi>X</mi><mo stretchy="false" form="postfix">)</mo><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>T</mi><mo>∣</mo><mi>X</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">f(T \mid T &gt; C, Y, X) \propto f(Y \mid T,
-X) f(T \mid X)</annotation></semantics></math> (with competing risks,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>
-and the event type jointly), refits <code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code> on
-everyone, iterates, and pools several imputations, as
-<code><a href="../reference/fitIntervalBJM.html">fitIntervalBJM()</a></code> does for interval censoring.</p>
+beyond the last follow-up time
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>τ</mi><annotation encoding="application/x-tex">\tau</annotation></semantics></math>,
+so an event time there enters the sub-models at
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>τ</mi><annotation encoding="application/x-tex">\tau</annotation></semantics></math>
+(<code>event_time_cap</code>, by default
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>τ</mi><annotation encoding="application/x-tex">\tau</annotation></semantics></math>),
+in the fit and in every prediction made with it. Only the probability
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>S</mi><mo stretchy="false" form="prefix">(</mo><mi>τ</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">S(\tau)</annotation></semantics></math>
+of the survival tail then matters, and a prediction whose window ends by
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>τ</mi><annotation encoding="application/x-tex">\tau</annotation></semantics></math>
+does not depend on how the survival sub-model is extrapolated.</p>
 <p>Once the censored subjects are in the fit, the event-time effect is
-estimated over long event times too, and a term linear in
+estimated over long event times too, and its form matters. A term linear
+in
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>
-can drift over them. A bounded effect such as
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mi>T</mi><mi>/</mi><mi>κ</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\exp(-T/\kappa)</annotation></semantics></math>
-levels off instead. Write it in place of <code>years</code> in every
-term:</p>
+has the biomarkers keep changing at the same rate however far away the
+event is, which they rarely do, and on <code>pbc3</code> it
+underestimates the risk (below). A bounded effect such as
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mi>T</mi><mi>/</mi><mi>κ</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\exp(-T/\kappa)</annotation></semantics></math>,
+which levels off far from the event, or a natural spline in
+<code>years</code> fits better:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://wenhaoli18.github.io/BJM/">BJM</a></span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">pbc3</span><span class="op">)</span></span>
 <span><span class="va">pbc3_surv</span> <span class="op">&lt;-</span> <span class="va">pbc3</span><span class="op">[</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/duplicated.html" class="external-link">duplicated</a></span><span class="op">(</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span><span class="op">)</span>, <span class="op">]</span></span>
-<span><span class="va">fixed</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">b</span>, <span class="va">kappa</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="va">G</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"I(exp(-years/%g))"</span>, <span class="va">kappa</span><span class="op">)</span></span>
+<span><span class="va">biomarkers</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"serBilir"</span>, <span class="st">"albumin"</span>, <span class="st">"prothrombin"</span><span class="op">)</span></span>
+<span><span class="va">fixed</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">b</span>, <span class="va">G</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/stats/formula.html" class="external-link">as.formula</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"%s ~ year + age + sex + %2$s + year:%2$s + status4 + status4:year + "</span>,</span>
 <span>                            <span class="st">"status4:%2$s + status4:year:%2$s"</span><span class="op">)</span>, <span class="va">b</span>, <span class="va">G</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">}</span></span>
-<span><span class="va">biomarkers</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"serBilir"</span>, <span class="st">"albumin"</span>, <span class="st">"prothrombin"</span><span class="op">)</span></span>
-<span><span class="va">fit_kappa</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">kappa</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="va">fx</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">biomarkers</span>, <span class="va">fixed</span>, kappa <span class="op">=</span> <span class="va">kappa</span><span class="op">)</span></span>
+<span><span class="va">fit_form</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">G</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">fx</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">biomarkers</span>, <span class="va">fixed</span>, G <span class="op">=</span> <span class="va">G</span><span class="op">)</span></span>
 <span>  <span class="va">rd</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">fx</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">rd</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="va">biomarkers</span></span>
-<span>  <span class="fu"><a href="../reference/fitImputedBJM.html">fitImputedBJM</a></span><span class="op">(</span><span class="va">pbc3_surv</span>, <span class="va">pbc3</span>, <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">years</span>, <span class="va">status3</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>, <span class="va">fx</span>, <span class="va">rd</span>, <span class="st">"year"</span>,</span>
-<span>                form_conditional_cr <span class="op">=</span> <span class="va">status4</span> <span class="op">~</span> <span class="va">years</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="../reference/fitBJM.html">fitBJM</a></span><span class="op">(</span><span class="va">pbc3_surv</span>, <span class="va">pbc3</span>, <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">years</span>, <span class="va">status3</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>, <span class="va">fx</span>, <span class="va">rd</span>, <span class="st">"year"</span>,</span>
+<span>         form_conditional_cr <span class="op">=</span> <span class="va">status4</span> <span class="op">~</span> <span class="va">years</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span><span class="op">)</span></span>
 <span><span class="op">}</span></span>
-<span><span class="va">fits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">5</span>, <span class="fl">10</span><span class="op">)</span>, <span class="va">fit_kappa</span><span class="op">)</span></span></code></pre></div>
+<span><span class="va">forms</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>linear <span class="op">=</span> <span class="st">"years"</span>, exp2 <span class="op">=</span> <span class="st">"I(exp(-years/2))"</span>, exp5 <span class="op">=</span> <span class="st">"I(exp(-years/5))"</span>,</span>
+<span>           exp10 <span class="op">=</span> <span class="st">"I(exp(-years/10))"</span><span class="op">)</span></span>
+<span><span class="va">fits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">forms</span>, <span class="va">fit_form</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="choosing-the-form-of-the-event-time-effect">Choosing the form of the event-time effect<a class="anchor" aria-label="anchor" href="#choosing-the-form-of-the-event-time-effect"></a>
 </h2>
-<p><code><a href="../reference/observedLongLogLik.html">observedLongLogLik()</a></code> gives the observed-data
-log-likelihood of the longitudinal sub-model:
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>∣</mo><mi>T</mi><mo>,</mo><mi>D</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\log f(Y \mid T, D)</annotation></semantics></math>
+<p><code>fit$loglik</code> is the observed-data log-likelihood of the
+longitudinal (and event-type) sub-model:
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>∣</mo><mi>T</mi><mo>,</mo><mi>D</mi><mo stretchy="false" form="postfix">)</mo><mo>+</mo><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>D</mi><mo>∣</mo><mi>T</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\log f(Y \mid T, D) + \log P(D \mid T)</annotation></semantics></math>
 for a subject with an event,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><msubsup><mo>∫</mo><mi>C</mi><mi>∞</mi></msubsup><msub><mo>∑</mo><mi>d</mi></msub><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>∣</mo><mi>t</mi><mo>,</mo><mi>d</mi><mo stretchy="false" form="postfix">)</mo><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>d</mi><mo>∣</mo><mi>t</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>d</mi><mi>F</mi><mo stretchy="false" form="prefix">(</mo><mi>t</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mi>S</mi><mo stretchy="false" form="prefix">(</mo><mi>C</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\log \int_C^\infty \sum_d f(Y \mid t, d) P(d \mid t)\,dF(t) - \log S(C)</annotation></semantics></math>
-for a censored one. Fits sharing the survival sub-model can be compared
-on it; higher is better.</p>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><msubsup><mo>∫</mo><mi>C</mi><mi>∞</mi></msubsup><msub><mo>∑</mo><mi>d</mi></msub><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>∣</mo><mi>t</mi><mo>,</mo><mi>d</mi><mo stretchy="false" form="postfix">)</mo><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>d</mi><mo>∣</mo><mi>t</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>d</mi><mi>F</mi><mo stretchy="false" form="prefix">(</mo><mi>t</mi><mo stretchy="false" form="postfix">)</mo><mo>−</mo><mrow><mi mathvariant="normal">log</mi><mo>⁡</mo></mrow><mi>S</mi><mo stretchy="false" form="prefix">(</mo><mi>C</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\log \int_C^\infty \sum_d f(Y \mid t, d)
+P(d \mid t)\,dF(t) - \log S(C)</annotation></semantics></math> for a
+censored one. Fits sharing the survival sub-model can be compared on it,
+penalized by <code>fit$n_parameters</code> (e.g. AIC); higher is better.
+<code><a href="../reference/observedLongLogLik.html">observedLongLogLik()</a></code> computes the longitudinal part for any
+fit, including the usual one on the events.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="va">fits</span>, <span class="va">observedLongLogLik</span>, data_survival <span class="op">=</span> <span class="va">pbc3_surv</span>, data_fit_all <span class="op">=</span> <span class="va">pbc3</span>,</span>
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="va">fits</span>, <span class="kw">function</span><span class="op">(</span><span class="va">f</span><span class="op">)</span> <span class="va">f</span><span class="op">$</span><span class="va">loglik</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="va">fits</span>, <span class="va">observedLongLogLik</span>, data_survival <span class="op">=</span> <span class="va">pbc3_surv</span>, data_fit_all <span class="op">=</span> <span class="va">pbc3</span>,</span>
 <span>       time_variable <span class="op">=</span> <span class="st">"year"</span><span class="op">)</span></span></code></pre></div>
-<p>On <code>pbc3</code>,
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>κ</mi><mo>=</mo><mn>5</mn></mrow><annotation encoding="application/x-tex">\kappa = 5</annotation></semantics></math>
-has the highest log-likelihood (about
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mn>1670</mn></mrow><annotation encoding="application/x-tex">-1670</annotation></semantics></math>,
-against
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mn>1690</mn></mrow><annotation encoding="application/x-tex">-1690</annotation></semantics></math>
-to
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mn>1720</mn></mrow><annotation encoding="application/x-tex">-1720</annotation></semantics></math>
-for 2 and 10, and
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mn>2010</mn></mrow><annotation encoding="application/x-tex">-2010</annotation></semantics></math>
-for the usual linear fit on the events).</p>
+<p>The four fits have the same number of parameters (58).
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mi>T</mi><mi>/</mi><mn>5</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\exp(-T/5)</annotation></semantics></math>
+has the highest log-likelihood (-1724.3),
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mi>T</mi><mi>/</mi><mn>10</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\exp(-T/10)</annotation></semantics></math>
+is close (-1725.9), the linear form is 22 units lower (-1746.0) and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mi>T</mi><mi>/</mi><mn>2</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\exp(-T/2)</annotation></semantics></math>
+lower still (-1768.5). A natural spline,
+<code>splines::ns(years, knots = c(2, 5))</code>, gains 23 units with 24
+more parameters, which AIC does not consider worth it.</p>
+</div>
+<div class="section level2">
+<h2 id="how-well-it-works-a-simulation">How well it works: a simulation<a class="anchor" aria-label="anchor" href="#how-well-it-works-a-simulation"></a>
+</h2>
+<p>The data come from a joint model in which the biomarker drives the
+hazard (a shared random intercept and slope), so the backward model’s
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>∣</mo><mi>T</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">f(Y \mid T)</annotation></semantics></math>
+is only an approximation. 500 subjects, censored uniformly between 2 and
+6 years (60% censored), biomarker every 6 months; the predicted 2-year
+risk at landmarks 1-3 years is compared with each test patient’s true
+risk given their history (800 test patients, 12 replicates). “Revealed
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>”
+fits the same model with every training subject’s true event time known
+– the best a fit to censored data can do.</p>
+<table class="table">
+<thead><tr class="header">
+<th>Mean predicted / true risk</th>
+<th>Landmark 1</th>
+<th>2</th>
+<th>3</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>Events only, linear in
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>
+(the usual fit)</td>
+<td>1.20</td>
+<td>1.27</td>
+<td>1.40</td>
+</tr>
+<tr class="even">
+<td>Events only,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mi>T</mi><mi>/</mi><mn>5</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\exp(-T/5)</annotation></semantics></math>
+(9 replicates)</td>
+<td>1.03</td>
+<td>1.02</td>
+<td>1.07</td>
+</tr>
+<tr class="odd">
+<td>
+<code><a href="../reference/fitBJM.html">fitBJM()</a></code>, linear in
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">min</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>T</mi><mo>,</mo><mi>τ</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\min(T, \tau)</annotation></semantics></math>
+</td>
+<td>1.04</td>
+<td>1.06</td>
+<td>1.08</td>
+</tr>
+<tr class="even">
+<td>
+<code><a href="../reference/fitBJM.html">fitBJM()</a></code>, natural spline in
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">min</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>T</mi><mo>,</mo><mi>τ</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\min(T, \tau)</annotation></semantics></math>
+</td>
+<td>1.04</td>
+<td>1.04</td>
+<td>1.07</td>
+</tr>
+<tr class="odd">
+<td>Revealed
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>,
+natural spline</td>
+<td>1.04</td>
+<td>1.04</td>
+<td>1.06</td>
+</tr>
+</tbody>
+</table>
+<p>The usual fit’s overestimation grows with the landmark, and its
+correlation with the true risk falls to 0.68 at landmark 3. A bounded
+event-time effect corrects the mean of the events-only fit, but not its
+individual risks: at landmark 3 their correlation with the true risk is
+0.66 and their root mean squared error 0.17, against 0.97 and 0.07 for
+<code><a href="../reference/fitBJM.html">fitBJM()</a></code> with the spline. <code><a href="../reference/fitBJM.html">fitBJM()</a></code> is within
+0.3% (spline) to 1.4% (linear) of the
+revealed-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>
+fit at every landmark – the bias from censoring is gone. What remains is
+the same with the true event times, i.e. it comes from the form of
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>∣</mo><mi>T</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">f(Y \mid T)</annotation></semantics></math>,
+not from censoring; the spline also had the calibration slope closest to
+1. The fit took about 2 seconds.</p>
 </div>
 <div class="section level2">
 <h2 id="what-it-changes-on-pbc3">What it changes on pbc3<a class="anchor" aria-label="anchor" href="#what-it-changes-on-pbc3"></a>
 </h2>
 <p>Predicted over observed 3-year cumulative incidence of death
-(transplant competing; Aalen-Johansen), 5-fold cross-validation, 3
-biomarkers:</p>
+(transplant competing; Aalen-Johansen) among the patients event-free at
+the landmark, out-of-fold predictions of 5-fold cross-validation, mean
+over 10 random splits (standard deviation over the splits at most 0.02),
+with the three biomarkers above:</p>
 <table class="table">
 <thead><tr class="header">
 <th>Landmark (years)</th>
@@ -191,71 +301,120 @@ biomarkers:</p>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td>Usual fit (events only, linear in <code>years</code>)</td>
-<td>1.08</td>
-<td>1.14</td>
-<td>1.32</td>
+<td>Events only, linear in <code>years</code> (the usual fit)</td>
+<td>1.04</td>
+<td>1.11</td>
+<td>1.18</td>
+</tr>
+<tr class="even">
+<td>Events only,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mi>T</mi><mi>/</mi><mn>5</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\exp(-T/5)</annotation></semantics></math>
+</td>
+<td>0.97</td>
+<td>1.03</td>
+<td>1.00</td>
+</tr>
+<tr class="odd">
+<td>
+<code><a href="../reference/fitBJM.html">fitBJM()</a></code>, linear in <code>years</code>
+</td>
+<td>0.83</td>
+<td>0.87</td>
+<td>0.79</td>
 </tr>
 <tr class="even">
 <td>
-<code><a href="../reference/fitImputedBJM.html">fitImputedBJM()</a></code>,
+<code><a href="../reference/fitBJM.html">fitBJM()</a></code>,
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mi>T</mi><mi>/</mi><mn>5</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\exp(-T/5)</annotation></semantics></math>
 </td>
+<td>0.95</td>
+<td>1.00</td>
 <td>0.99</td>
-<td>1.02</td>
-<td>1.07</td>
+</tr>
+<tr class="odd">
+<td>
+<code><a href="../reference/fitBJM.html">fitBJM()</a></code>, natural spline (knots 2, 5)</td>
+<td>0.93</td>
+<td>1.00</td>
+<td>0.98</td>
+</tr>
+<tr class="even">
+<td>
+<code>fitBJM(method = "sem")</code>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mi>T</mi><mi>/</mi><mn>5</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\exp(-T/5)</annotation></semantics></math>
+</td>
+<td>0.96</td>
+<td>1.01</td>
+<td>0.99</td>
 </tr>
 </tbody>
 </table>
-<p>The AUC is unchanged (within 0.01). Most of the correction comes from
-using the censored subjects; the bounded form keeps it from depending on
-how far a linear term is extrapolated.</p>
+<p>The observed incidence (0.18, 0.20 and 0.16, among 290, 278 and 245
+patients) has a standard error of 12-15% of its value, the same for
+every row: the differences between rows, made on the same patients, are
+much more precise than any one ratio.</p>
+<ul>
+<li>The usual fit overestimates, increasingly so at later
+landmarks.</li>
+<li>
+<code><a href="../reference/fitBJM.html">fitBJM()</a></code> with a bounded or spline event-time effect is
+calibrated. The exact EM agrees with stochastic EM, which took about
+five times as long (27 s per fit against 5 s).</li>
+<li>
+<code><a href="../reference/fitBJM.html">fitBJM()</a></code> with a term linear in <code>years</code>
+underestimates; the log-likelihood rejects that form (above).</li>
+<li>On <code>pbc3</code> the bounded form alone corrects the mean of the
+events-only fit too; the simulation shows that this does not make its
+individual risks right. The AUC is 0.906-0.913 at landmarks 1 and 2 for
+every fit, and at landmark 3 0.849-0.850 for the events-only fits
+against 0.856-0.860 for <code><a href="../reference/fitBJM.html">fitBJM()</a></code>; the Brier scores agree to
+within 0.003.</li>
+</ul>
+<p>The scripts are in <code>simulations/pbc3-cv</code> of the <a href="https://github.com/wenhaoli18/BJM" class="external-link">source repository</a>.</p>
 </div>
 <div class="section level2">
 <h2 id="beyond-the-last-follow-up">Beyond the last follow-up<a class="anchor" aria-label="anchor" href="#beyond-the-last-follow-up"></a>
 </h2>
-<p>The draws of
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>
-beyond the last follow-up, and any prediction reaching there, rest on
-the survival sub-model’s baseline hazard, which
-<code><a href="../reference/survivalSub.html">survivalSub()</a></code> can only extrapolate. This matters: in
-simulations with 3-5 years of follow-up, <code><a href="../reference/fitImputedBJM.html">fitImputedBJM()</a></code>
-with the default tail <em>underestimated</em> 8-12-year risks by
-0.14-0.60 (the usual fit’s overestimation hides part of the same
-problem), and was unbiased to within 0.02 with an external tail. When an
-external cohort with longer follow-up is available (an earlier
-generation of a device, a registry), <code><a href="../reference/survivalSubExternal.html">survivalSubExternal()</a></code>
-fits one Cox model to both with a generation indicator, so the study’s
-hazard there is the external one scaled by a hazard ratio. It needs
-proportional hazards between the cohorts, also where only the external
-cohort is observed; the <code>cox.zph</code> test it runs on the overlap
-has little power with short follow-up, so treat the borrowed tail as an
-assumption to vary in a sensitivity analysis.</p>
+<p>A prediction reaching beyond the last follow-up rests on the survival
+sub-model’s baseline hazard there, which <code><a href="../reference/survivalSub.html">survivalSub()</a></code> can
+only extrapolate. This matters: in earlier simulations with 3-5 years of
+follow-up, <code>fitBJM(method = "sem")</code> without the cap and with
+the default tail <em>underestimated</em> 8-12-year risks by 0.14-0.60
+(the usual fit’s overestimation hides part of the same problem), and was
+unbiased to within 0.02 with an external tail. When an external cohort
+with longer follow-up is available (an earlier generation of a device, a
+registry), <code><a href="../reference/survivalSubExternal.html">survivalSubExternal()</a></code> fits one Cox model to both
+with a generation indicator, so the study’s hazard there is the external
+one scaled by a hazard ratio. It needs proportional hazards between the
+cohorts, also where only the external cohort is observed; the
+<code>cox.zph</code> test it runs on the overlap has little power with
+short follow-up, so treat the borrowed tail as an assumption to vary in
+a sensitivity analysis.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># sketch: study_surv / study_long are the study (one row per subject / long format),</span></span>
 <span><span class="co"># external_surv the external cohort (one row per subject, no biomarkers needed);</span></span>
-<span><span class="co"># fx, rd as above</span></span>
+<span><span class="co"># fx, rd: the lists of formulas, as built in fit_form() above</span></span>
 <span><span class="va">surv_ext</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/survivalSubExternal.html">survivalSubExternal</a></span><span class="op">(</span><span class="va">study_surv</span>, <span class="va">external_surv</span>, <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">years</span>, <span class="va">status3</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span><span class="op">)</span></span>
 <span><span class="va">surv_ext</span><span class="op">$</span><span class="va">external</span><span class="op">$</span><span class="va">ph_test</span></span>
-<span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitImputedBJM.html">fitImputedBJM</a></span><span class="op">(</span><span class="va">study_surv</span>, <span class="va">study_long</span>, <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">years</span>, <span class="va">status3</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>, <span class="va">fx</span>, <span class="va">rd</span>, <span class="st">"year"</span>,</span>
-<span>                     survival_fit_all <span class="op">=</span> <span class="va">surv_ext</span><span class="op">)</span></span></code></pre></div>
+<span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitBJM.html">fitBJM</a></span><span class="op">(</span><span class="va">study_surv</span>, <span class="va">study_long</span>, <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">years</span>, <span class="va">status3</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>, <span class="va">fx</span>, <span class="va">rd</span>, <span class="st">"year"</span>,</span>
+<span>              survival_fit_all <span class="op">=</span> <span class="va">surv_ext</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="the-whole-predictive-distribution-of-t">The whole predictive distribution of
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math><a class="anchor" aria-label="anchor" href="#the-whole-predictive-distribution-of-t"></a>
 </h2>
-<p><code><a href="../reference/predictEventTime.html">predictEventTime()</a></code> returns, for each patient, the CDF of
+<p><code>predict(type = "event_time_distribution")</code> returns, for
+each patient, the CDF of
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>
 at several horizons and its quantiles in one pass. The 10% quantile, for
 example, is a time the patient outlives with probability 0.9 – a lower
-prediction bound for durability.</p>
+prediction bound for durability. Quantiles beyond the last follow-up
+(14.3 years in <code>pbc3</code>) rest on the survival sub-model’s tail
+(previous section).</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">history</span> <span class="op">&lt;-</span> <span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">7</span><span class="op">)</span> <span class="op">&amp;</span> <span class="va">pbc3</span><span class="op">$</span><span class="va">year</span> <span class="op">&lt;=</span> <span class="fl">3</span>, <span class="op">]</span></span>
-<span><span class="va">history</span><span class="op">$</span><span class="va">years</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span>
-<span><span class="va">history</span><span class="op">$</span><span class="va">status4</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span>
-<span><span class="fu"><a href="../reference/predictEventTime.html">predictEventTime</a></span><span class="op">(</span><span class="va">history</span>, <span class="va">fits</span><span class="op">[[</span><span class="fl">2</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">long_fit_all</span>, <span class="va">fits</span><span class="op">[[</span><span class="fl">2</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">survival_fit_all</span>,</span>
-<span>                 prediction_time <span class="op">=</span> <span class="fl">3</span>, horizons <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">3</span>, <span class="fl">5</span><span class="op">)</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>                 probs <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.1</span>, <span class="fl">0.5</span>, <span class="fl">0.9</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fits</span><span class="op">$</span><span class="va">exp5</span>, newdata <span class="op">=</span> <span class="va">history</span>, prediction_time <span class="op">=</span> <span class="fl">3</span>, horizon <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">3</span>, <span class="fl">5</span><span class="op">)</span>,</span>
+<span>        type <span class="op">=</span> <span class="st">"event_time_distribution"</span>, probs <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.1</span>, <span class="fl">0.5</span>, <span class="fl">0.9</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

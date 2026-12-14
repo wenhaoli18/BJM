@@ -8,26 +8,23 @@ given a patient’s longitudinal history up to some `prediction_time`,
 predict their risk of an event (and, if desired, their future biomarker
 values) conditional on survival to that point.
 
-Fitting and prediction is a four-step pipeline:
+The model factorizes the joint distribution of the event time $`T`$ and
+the biomarkers $`Y`$ as $`f(T)\,f(Y \mid T)`$: a survival sub-model for
+$`T`$ and a longitudinal sub-model, one mixed model per biomarker, with
+$`T`$ as a covariate. Two functions do the work:
 
-1.  [`survivalSub()`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)
-    fits the marginal survival sub-model (and, optionally, a
-    competing-risks sub-model).
-2.  [`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
-    fits the longitudinal sub-model(s), one per biomarker.
-3.  [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
-    combines the two fits to predict a patient’s event risk over a
-    future horizon.
-4.  [`predictLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md)
-    additionally predicts a future value of one or more specific
-    biomarkers.
+1.  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+    fits both sub-models;
+2.  [`predict()`](https://rdrr.io/r/stats/predict.html) combines them to
+    predict a patient’s event risk over a future horizon, a biomarker’s
+    future value, or the distribution of the event time.
 
-This vignette walks through all four steps on the `pbc3` data set that
-ships with the package, then covers two practical questions that come up
-once the mechanics are working: how to choose the `bandcount1`/
-`bandcount2`/`bandcount3` numerical-integration tuning parameters, and
-what happens when the pipeline functions are called with malformed
-inputs.
+This vignette walks through both on the `pbc3` data set that ships with
+the package, shows the two sub-models inside the fit, and covers two
+practical questions that come up once the mechanics are working: how to
+choose the `bandcount1`/`bandcount2`/`bandcount3` numerical-integration
+tuning parameters, and what happens when the functions are called with
+malformed inputs.
 
 ``` r
 
@@ -41,28 +38,266 @@ baseline covariates (`age`, `sex`, …) repeated on every row for a given
 patient, and event-time variables (`years`, `status3`, …) that are also
 constant within patient.
 
-## Step 1: Fit the survival sub-model with `survivalSub()`
+## Fit the model with `fitBJM()`
 
-[`survivalSub()`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)
-needs one row per patient, so we first drop the repeated longitudinal
-rows. `form_marginal_surv` is a standard
-[`survival::Surv()`](https://rdrr.io/pkg/survival/man/Surv.html) formula
-for the overall event. `form_conditional_cr` is optional: supply it when
-there is more than one competing event type and you want to predict
-event-specific risk (here, `status4` distinguishes the two causes among
-patients who had *some* event).
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) takes
+the survival data, one row per patient, and the longitudinal data, in
+long format, for **every** patient.
+
+- `form_marginal_surv` is a standard
+  [`survival::Surv()`](https://rdrr.io/pkg/survival/man/Surv.html)
+  formula for the overall event, here death or transplantation
+  (`status3`), with its covariates.
+- `form_conditional_cr` is optional: supply it when there is more than
+  one competing event type and you want to predict event-specific risk
+  (here, `status4` distinguishes the two causes among patients who had
+  *some* event).
+- `long_sub_fixed` and `long_sub_random` give each biomarker’s
+  fixed-effects and random-effects formula, as same-length, same-order
+  lists. The event time `years` enters the fixed effects, here through
+  $`\exp(-T/5)`$ and its interaction with the visit time `year`: this is
+  what links the biomarkers to the event.
+- `time_variable` names the visit-time column.
 
 ``` r
 
-data_survival_fitting <- pbc3[!duplicated(pbc3$id), ]
+pbc3_surv <- pbc3[!duplicated(pbc3$id), ]
 
-survival_fit_all <- survivalSub(
-  data_survival_fitting,
-  form_marginal_surv = Surv(years, status3) ~ age + sex,
-  form_conditional_cr = status4 ~ years + age + sex
+long_sub_fixed <- list(
+  "serBilir" = serBilir ~ age + sex + year * I(exp(-years / 5)),
+  "albumin"  = albumin  ~ age + sex + year * I(exp(-years / 5))
+)
+long_sub_random <- list(
+  "serBilir" = ~ year | id,
+  "albumin"  = ~ year | id
 )
 
-survival_fit_all
+fit <- fitBJM(
+  data_survival = pbc3_surv,
+  data_fit_all = pbc3,
+  form_marginal_surv = Surv(years, status3) ~ age + sex,
+  form_conditional_cr = status4 ~ years + age + sex,
+  long_sub_fixed = long_sub_fixed,
+  long_sub_random = long_sub_random,
+  time_variable = "year"
+)
+
+fit
+#> 
+#> Backward joint model (fitBJM, exact EM)
+#> 
+#>   169 subjects with an event, 143 censored; event time held constant beyond 14.31
+#>   EM converged after 63 iterations; observed-data log-likelihood -2229.61 (28 parameters)
+#> 
+#> Longitudinal sub-model, fixed effects (maximum likelihood):
+#> 
+#>   [1] serBilir
+#>                        estimate std_error
+#> (Intercept)            0.358400  0.250800
+#> age                   -0.012690  0.003991
+#> sex                   -0.063030  0.128900
+#> year                   0.009129  0.014130
+#> I(exp(-years/5))       2.705000  0.164100
+#> year:I(exp(-years/5))  0.753800  0.057110
+#> 
+#>   [2] albumin
+#>                        estimate std_error
+#> (Intercept)            4.173000  0.104100
+#> age                   -0.004822  0.001647
+#> sex                   -0.155200  0.053170
+#> year                  -0.039930  0.006978
+#> I(exp(-years/5))      -0.792300  0.077750
+#> year:I(exp(-years/5)) -0.311200  0.034700
+#> 
+#> Event-type model:
+#> (Intercept)       years         age         sex 
+#>     5.65600    -0.02898    -0.15300     0.02109 
+#> 
+#> predict(x, newdata, prediction_time, horizon) makes dynamic predictions.
+```
+
+The longitudinal sub-model has the event time as a covariate, and 143 of
+the 312 patients are censored: for them only $`T > C`$ is known. Leaving
+them out, as fitting the mixed models to the patients with an event
+would, learns $`f(Y \mid T)`$ only from the events, which are mostly the
+early ones, and extrapolates it to the long event times of the patients
+doing well; predicted risks then come out too high, increasingly so at
+later landmarks.
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) keeps
+them: a censored patient contributes the probability of their
+measurements averaged over the event times after $`C`$, weighted by the
+survival sub-model. With the default `method = "em"` this observed-data
+likelihood is maximized exactly; the printout shows the EM’s convergence
+and the fixed effects with their standard errors. Without censored
+patients the fit is the usual maximum-likelihood fit of the mixed
+models.
+
+How the event time enters matters. $`\exp(-T/5)`$ changes most when the
+event is near and levels off when it is far: a patient’s biomarkers look
+much the same whether their event is 10 or 15 years away. A term linear
+in `years` would have them keep changing at the same rate however far
+away the event is. `fit$loglik`, the observed-data log-likelihood,
+compares forms fit to the same data (higher is better; penalize by
+`fit$n_parameters`, as in AIC, when the numbers of parameters differ):
+
+``` r
+
+fit_linear <- fitBJM(
+  data_survival = pbc3_surv,
+  data_fit_all = pbc3,
+  form_marginal_surv = Surv(years, status3) ~ age + sex,
+  form_conditional_cr = status4 ~ years + age + sex,
+  long_sub_fixed = list(
+    "serBilir" = serBilir ~ age + sex + year * years,
+    "albumin"  = albumin  ~ age + sex + year * years
+  ),
+  long_sub_random = long_sub_random,
+  time_variable = "year"
+)
+
+c(exp5 = fit$loglik, linear = fit_linear$loglik)
+#>      exp5    linear 
+#> -2229.614 -2249.198
+c(exp5 = fit$n_parameters, linear = fit_linear$n_parameters)
+#>   exp5 linear 
+#>     28     28
+```
+
+The linear form fits clearly worse, and in cross-validation on `pbc3` it
+underestimated the risk of death, while $`\exp(-T/5)`$ and a natural
+spline in `years` were calibrated; the “Many censored subjects” article
+on the package website has the details.
+
+Two other kinds of data use the same function. An interval-censored
+outcome, `Surv(L, R, type = "interval2")`, where the event is only known
+to lie between two visits, is fit by imputing the event time; ordinal
+biomarkers (`biomarker_type`) are fit by stochastic EM
+(`method = "sem"`). The articles on the package website cover both.
+
+## Missing biomarker values
+
+The mixed models use every visit at which a biomarker was measured,
+which is already valid when values are missing at random, so incomplete
+follow-up usually needs no special treatment.
+[`imputeLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/imputeLongitudinal.md)
+can fill in missing biomarker values first, which helps mainly when many
+patients never had some biomarker measured; see the [Missing data
+imputation](https://wenhaoli18.github.io/BJM/articles/missing-data-imputation.html)
+article on the package website.
+
+## Predict event risk with `predict()`
+
+To predict for a patient, pass their measurements *up to*
+`prediction_time` — later measurements would not be available yet in a
+real prediction setting. Below we predict, for patient 2, the risk of
+each event type within one year of `year = 5`.
+
+``` r
+
+history <- pbc3[pbc3$id == 2 & pbc3$year <= 5, ]
+
+risk <- predict(fit, newdata = history, prediction_time = 5, horizon = 1)
+risk
+#> 
+#> =================================================================
+#>  Dynamic Prediction - Event Risk
+#> -----------------------------------------------------------------
+#>   Competing risks   : Yes
+#>   Subjects          : 1
+#> -----------------------------------------------------------------
+#> 
+#>  Subject Cause 1 Risk Cause 2 Risk Total Risk
+#>        2       0.0362       0.0016     0.0378
+#> 
+#> =================================================================
+```
+
+`risk_prob_1` and `risk_prob_2` are the predicted probabilities of
+experiencing each of the two competing event types (here death and
+transplantation, `status4` = 0 and 1) within the one-year horizon,
+conditional on the patient’s longitudinal history and survival to
+`prediction_time`. (`risk_prob_2` is `NULL` when the model was fit
+without `form_conditional_cr`.)
+
+`newdata` holds one data frame used for every biomarker, or a list with
+one per biomarker. It needs the visit time, the biomarkers and the
+covariates of the formulas, but not the patient’s event time or event
+type, which are unknown at the time of prediction. Several patients are
+predicted at once by passing all their rows.
+
+[`riskPlot()`](https://wenhaoli18.github.io/BJM/reference/riskPlot.md)
+draws a patient’s predicted risks at several landmarks, each from the
+history up to it, with a biomarker’s observed values (`bio_i`). Given
+the whole follow-up, it also marks how that ended. Patient 81’s risk of
+death within a year rose with their serum bilirubin, and they died
+shortly before year 7:
+
+``` r
+
+riskPlot(pbc3[pbc3$id == 81, ], fit, prediction_time = 1:6, horizon = 1, bio_i = 1)
+```
+
+![](BJM-intro_files/figure-html/risk-plot-1.png)
+
+## Predict a future biomarker value
+
+`type = "longitudinal"` answers a different question: not *whether* an
+event happens, but what a biomarker’s value is likely to be at
+`prediction_time + horizon`, conditional on survival to that time.
+`bio_i` selects the biomarker(s) by position (`1` = `serBilir` here);
+naming exactly one biomarker returns a single result, while naming more
+than one (or leaving `bio_i = NULL` for every biomarker) returns a named
+list of results.
+
+``` r
+
+bio_pred <- predict(fit, newdata = history, prediction_time = 5, horizon = 1,
+                    type = "longitudinal", bio_i = 1)
+
+bio_pred$Y_predict
+#>        2 
+#> 1.066177
+```
+
+`Y_predict` is the MAP (most likely) predicted value;
+`Y_density`/`Y_all` give the full predicted density over a grid of
+candidate values, which is what
+[`predictPlot()`](https://wenhaoli18.github.io/BJM/reference/predictPlot.md)
+visualizes (see
+[`?predictPlot`](https://wenhaoli18.github.io/BJM/reference/predictPlot.md)).
+
+`type = "event_time_distribution"` gives the predictive distribution of
+the event time itself: its distribution function at several horizons and
+its quantiles, e.g. the 10% quantile is a time the patient outlives with
+probability 0.9.
+
+``` r
+
+predict(fit, newdata = history, prediction_time = 5, horizon = c(1, 3, 5),
+        type = "event_time_distribution")
+#> Predictive distribution of the event time at prediction_time = 5
+#> 
+#> P(T <= prediction_time + h | history, T > prediction_time):
+#>       h1    h3   h5
+#> 2 0.0376 0.201 0.42
+#> 
+#> Quantiles of T (absolute times):
+#>    10%  50%  90%
+#> 2 6.72 10.6 28.2
+```
+
+## The two sub-models
+
+`fit$survival_fit_all` and `fit$long_fit_all` are the two sub-models, of
+the same kind as those
+[`survivalSub()`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)
+and
+[`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
+fit one at a time:
+
+``` r
+
+fit$survival_fit_all
 #> 
 #> Call:
 #> survivalSub(form_marginal_surv = Surv(years, status3) ~ age + sex,
@@ -104,146 +339,25 @@ survival_fit_all
 #> ---
 #> Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 #> 
-#>   Null deviance     : 154.94  on 168 df
-#>   Residual deviance : 115.05  on 165 df
-#>   AIC : 123.05
+#>   Fit by fitBJM() to every subject, the censored with their posterior event
+#>   time and type; standard errors from the observed information.
 #>   Time effect held constant beyond years = 13.89 (cr_time_cap)
 #> =================================================================
 ```
 
-## Step 2: Fit the longitudinal sub-models with `longitudinalSub()`
-
-Each biomarker gets its own fixed-effects formula and random-effects
-formula, supplied as same-length, same-order lists. `data_fit_all` is a
-matching list of fitting data sets (one per biomarker) — or a single
-`data.frame` that is reused for every biomarker, if all biomarkers are
-fit on the same data. Here we fit two biomarkers, `serBilir` and
-`albumin`, on the complete-case subset.
-
-``` r
-
-long_sub_fixed <- list(
-  "serBilir" = serBilir ~ year + age + sex + (years) + (years) * year,
-  "albumin"  = albumin  ~ year + age + sex + (years) + (years) * year
-)
-long_sub_random <- list(
-  "serBilir" = ~ year | id,
-  "albumin"  = ~ year | id
-)
-
-data_fit_all <- list(pbc3[pbc3$status3 == 1, ], pbc3[pbc3$status3 == 1, ])
-
-long_fit_all <- longitudinalSub(data_fit_all, long_sub_fixed, long_sub_random)
-
-long_fit_all
-#> 
-#> Call:
-#> longitudinalSub(M = 2 longitudinal outcomes)
-#> 
-#> =================================================================
-#>  Longitudinal Sub-model(s)
-#> -----------------------------------------------------------------
-#>  [1] serBilir (continuous)
-#>  Formula: serBilir ~ year + age + sex + (years) + (years) * year
-#> 
-#>                 Value        SE      t  p-value    
-#> (Intercept)  2.424554  0.384604  6.304 5.13e-10 ***
-#> year         0.442242  0.042957 10.295  < 2e-16 ***
-#> age         -0.011675  0.005785 -2.018   0.0439 *  
-#> sex          0.078449  0.167140  0.469   0.6390    
-#> years       -0.204130  0.021557 -9.469  < 2e-16 ***
-#> year:years  -0.027852  0.006112 -4.557 6.12e-06 ***
-#> ---
-#> Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
-#> 
-#>   Residual std. error (sigma): 0.4186
-#>   n (subjects) = 169,  N (observations) = 872
-#>   Log-likelihood: -772.87
-#>   AIC: 1565.74,  BIC: 1613.45
-#> 
-#> -----------------------------------------------------------------
-#>  [2] albumin (continuous)
-#>  Formula: albumin ~ year + age + sex + (years) + (years) * year
-#> 
-#>                 Value        SE      t  p-value    
-#> (Intercept)  3.578828  0.150261 23.817  < 2e-16 ***
-#> year        -0.219541  0.026452 -8.300 5.36e-16 ***
-#> age         -0.006625  0.002261 -2.930  0.00350 ** 
-#> sex         -0.170236  0.064981 -2.620  0.00899 ** 
-#> years        0.077939  0.008732  8.926  < 2e-16 ***
-#> year:years   0.010955  0.003585  3.056  0.00233 ** 
-#> ---
-#> Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
-#> 
-#>   Residual std. error (sigma): 0.3121
-#>   n (subjects) = 169,  N (observations) = 872
-#>   Log-likelihood: -386.29
-#>   AIC: 792.58,  BIC: 840.29
-#> 
-#> =================================================================
-#>  Multivariate Random-Effects Covariance Matrix (D)
-#> -----------------------------------------------------------------
-#>               (Intercept)_1  year_1 (Intercept)_2  year_2
-#> (Intercept)_1        0.6012 -0.0231       -0.0473 -0.0070
-#> year_1              -0.0231  0.0193        0.0121 -0.0050
-#> (Intercept)_2       -0.0473  0.0121        0.0721 -0.0044
-#> year_2              -0.0070 -0.0050       -0.0044  0.0050
-#> =================================================================
-```
-
-## Missing biomarker values
-
-[`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
-fits each biomarker’s mixed model on every visit at which that biomarker
-was measured, which is already valid when values are missing at random,
-so incomplete follow-up usually needs no special treatment.
-[`imputeLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/imputeLongitudinal.md)
-can fill in missing biomarker values first, which helps mainly when many
-patients never had some biomarker measured; see the [Missing data
-imputation](https://wenhaoli18.github.io/BJM/articles/missing-data-imputation.html)
-article on the package website.
-
-## Step 3: Predict event risk with `predictRisk()`
-
-To predict for a specific patient, build a `data_predict_all` list (one
-`data.frame` per biomarker, mirroring `data_fit_all`) containing only
-that patient’s measurements *up to* `prediction_time` — later
-measurements would not be available yet in a real prediction setting.
-Below we predict, for patient 2, the risk of each event type within one
-year of `year = 5`.
-
-`survival_variable_all`/`survival_trans_function` describe how the raw
-event-time variable is transformed for the integration grid; see
-[`?predictRisk`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
-for details.
+[`predict()`](https://rdrr.io/r/stats/predict.html) passes them, with
+the time variable and the other settings of the fit, to
+[`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md),
+[`predictLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md)
+and
+[`predictEventTime()`](https://wenhaoli18.github.io/BJM/reference/predictEventTime.md),
+which can also be called directly, e.g. on sub-models fit separately:
 
 ``` r
 
-survival_variable_all <- list("Tyears1", "Tyears2", "Tyears3", "Tyears4")
-survival_trans_function <- list(
-  fun1 = function(x) abs(x - 1),
-  fun2 = function(x) abs(x - 3),
-  fun3 = function(x) abs(x - 5),
-  fun4 = function(x) abs(x - 7)
-)
-
-data_raw_predict <- pbc3[pbc3$id == 2 & pbc3$year <= 5, ]
-data_predict_all <- list(data_raw_predict, data_raw_predict)
-
-risk <- predictRisk(
-  data_predict_all, long_fit_all, survival_fit_all,
-  prediction_time = 5, horizon = 1, time_variable = "year",
-  survival_variable_all, survival_trans_function,
-  bandcount1 = 10, bandcount2 = 20
-)
-#> Warning: The longitudinal sub-model has 169 subjects, no more than the 169 with
-#> an event, while 46% of the 312 subjects in the survival sub-model are censored.
-#> Fitted on the events only, f(Y | T) extrapolates the event-time effect to the
-#> long event times of the censored, which can overestimate risk. fitImputedBJM()
-#> uses the censored subjects too. (Shown once per session;
-#> options(BJM.check_complete_case = FALSE) turns it off.)
-
-risk
+predictRisk(history, fit$long_fit_all, fit$survival_fit_all,
+            prediction_time = 5, horizon = 1, time_variable = "year",
+            survival_variable_all = NULL, survival_trans_function = NULL)
 #> 
 #> =================================================================
 #>  Dynamic Prediction - Event Risk
@@ -253,81 +367,41 @@ risk
 #> -----------------------------------------------------------------
 #> 
 #>  Subject Cause 1 Risk Cause 2 Risk Total Risk
-#>        2       0.0377       0.0017     0.0393
+#>        2       0.0362       0.0016     0.0378
 #> 
 #> =================================================================
 ```
 
-`survival_variable_all`/`survival_trans_function` almost always follow
-the same convention shown above: variables named `"Tyears1"`,
-`"Tyears2"`, …, each the absolute distance from a fixed cut point.
-[`survivalTrans()`](https://wenhaoli18.github.io/BJM/reference/survivalTrans.md)
-builds exactly that pair from a plain vector of cut points, so you do
-not have to hand-write two matching parallel lists:
+[`predictPlot()`](https://wenhaoli18.github.io/BJM/reference/predictPlot.md),
+[`riskPlot()`](https://wenhaoli18.github.io/BJM/reference/riskPlot.md),
+[`performancePlot()`](https://wenhaoli18.github.io/BJM/reference/performancePlot.md)
+and
+[`calibrationPlot()`](https://wenhaoli18.github.io/BJM/reference/calibrationPlot.md)
+take either the fit, as above, or the sub-models with these settings.
 
-``` r
-
-trans <- survivalTrans(c(1, 3, 5, 7))
-identical(trans$survival_variable_all, survival_variable_all)
-#> [1] TRUE
-trans$survival_trans_function[[1]](2)
-#> [1] 1
-```
-
-`risk_prob_1` and `risk_prob_2` are the predicted probabilities of
-experiencing each of the two competing event types within the one-year
-horizon, conditional on the patient’s longitudinal history and survival
-to `prediction_time`. (`risk_prob_2` is `NULL` whenever
-`survival_fit_all` was fit without `form_conditional_cr`.)
-
-## Step 4: Predict a future biomarker value with `predictLongitudinal()`
-
-[`predictLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md)
-answers a different question: not *whether* an event happens, but what a
-specific biomarker’s value is likely to be at
-`prediction_time + horizon`, conditional on survival to that time.
-`bio_i` selects the biomarker(s) by position in `long_fit_all` (`1` =
-`serBilir` here); naming exactly one biomarker returns a single result,
-while naming more than one (or leaving `bio_i = NULL` for every
-biomarker) returns a named list of results instead, computing the
-shared, bio_i-independent part of the pipeline only once and reusing it
-across every biomarker.
-
-``` r
-
-bio_pred <- predictLongitudinal(
-  bio_i = 1, data_predict_all, long_fit_all, survival_fit_all,
-  prediction_time = 5, horizon = 1, time_variable = "year",
-  survival_variable_all, survival_trans_function,
-  bandcount2 = 20, bandcount3 = 50
-)
-
-bio_pred$Y_predict
-#>        2 
-#> 1.193408
-```
-
-`Y_predict` is the MAP (most likely) predicted value;
-`Y_density`/`Y_all` give the full predicted density over a grid of
-candidate values, which is what
-[`predictPlot()`](https://wenhaoli18.github.io/BJM/reference/predictPlot.md)
-visualizes (see
-[`?predictPlot`](https://wenhaoli18.github.io/BJM/reference/predictPlot.md)).
+The event time enters `long_sub_fixed` like any covariate, and is best
+transformed in the formula itself, as `I(exp(-years / 5))` above, or
+with `splines::ns(years, knots = c(2, 5))`; the “Nonlinear terms”
+vignette also covers terms in the time left to the event. A
+transformation stored as a column of the data instead (such as
+`Tyears1`, …, `Tyears4` in `pbc3`) must be named in
+`survival_variable_all`, with the function that computes it from the
+event time in `survival_trans_function`, so that
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) and
+the prediction functions can recompute it for every candidate event
+time.
 
 ## Choosing `bandcount1`, `bandcount2`, `bandcount3`
 
-[`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
-and
-[`predictLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md)
-estimate their outputs by numerical integration over patient-specific
-time and biomarker grids. The `bandcount*` arguments control how fine
-those grids are:
+The predictions are computed by numerical integration over
+patient-specific time and biomarker grids. The `bandcount*` arguments,
+passed through [`predict()`](https://rdrr.io/r/stats/predict.html),
+control how fine those grids are:
 
-- **`bandcount1`**
-  ([`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
-  only) is the number of grid points spanning the prediction window
-  itself, from `prediction_time` to `prediction_time + horizon`. This is
-  the numerator of the risk probability.
+- **`bandcount1`** (risk only) is the number of grid points spanning the
+  prediction window itself, from `prediction_time` to
+  `prediction_time + horizon`. This is the numerator of the risk
+  probability.
 - **`bandcount2`** is the number of grid points spanning the time after
   the prediction window, up to an `upper_bound` set internally to where
   every at-risk patient’s model-based probability of still being
@@ -335,81 +409,57 @@ those grids are:
   to infinity” for the denominator that normalizes the risk probability.
   A wider follow-up range needs a larger `bandcount2` to keep the grid
   spacing comparable.
-- **`bandcount3`**
-  ([`predictLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md)
-  only) is the number of points in the candidate-biomarker-value grid
-  (`Y_all`) used to build the predicted density and locate its mode
-  (`Y_predict`). It controls the resolution of the density curve, not a
-  time integral.
+- **`bandcount3`** (biomarker values only) is the number of points in
+  the candidate-biomarker-value grid (`Y_all`) used to build the
+  predicted density and locate its mode (`Y_predict`). It controls the
+  resolution of the density curve, not a time integral.
 
 Larger values give more accurate, smoother results at the cost of more
-computation. There is no universal “correct” value because it depends on
-how quickly the underlying hazard and biomarker trajectories change and
-on the length of follow-up in your data — so the practical approach is a
-**convergence check**: run the prediction once with the defaults, once
-with every `bandcount*` doubled, and confirm the results barely move.
+computation. There is no universal “correct” value, because it depends
+on how quickly the underlying hazard and biomarker trajectories change
+and on the length of follow-up in your data. By default (`"auto"`) the
+risk prediction runs a **convergence check** for you, doubling
+`bandcount1` and `bandcount2` from small starting values until the risks
+change by less than 1%. The same check by hand: run the prediction with
+given values, then with every `bandcount*` doubled, and confirm the
+results barely move.
 
 ``` r
 
-risk_default <- predictRisk(
-  data_predict_all, long_fit_all, survival_fit_all,
-  prediction_time = 5, horizon = 1, time_variable = "year",
-  survival_variable_all, survival_trans_function,
-  bandcount1 = 10, bandcount2 = 20
-)
+risk_default <- predict(fit, newdata = history, prediction_time = 5, horizon = 1,
+                        bandcount1 = 10, bandcount2 = 20)
 
-risk_doubled <- predictRisk(
-  data_predict_all, long_fit_all, survival_fit_all,
-  prediction_time = 5, horizon = 1, time_variable = "year",
-  survival_variable_all, survival_trans_function,
-  bandcount1 = 20, bandcount2 = 40
-)
+risk_doubled <- predict(fit, newdata = history, prediction_time = 5, horizon = 1,
+                        bandcount1 = 20, bandcount2 = 40)
 
 abs(risk_default$risk_prob_1 - risk_doubled$risk_prob_1)
 #>            2 
-#> 0.0004505047
+#> 0.0001073157
 abs(risk_default$risk_prob_2 - risk_doubled$risk_prob_2)
 #>            2 
-#> 1.993996e-05
+#> 4.786928e-06
 ```
 
 If doubling the `bandcount*` values changes the result by more than you
 can tolerate, keep doubling until it doesn’t; if it barely changes
 anything (as above), the smaller, cheaper value is fine to use. The same
-check applies to `bandcount3` for
-[`predictLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md).
+check applies to `bandcount3` for biomarker values;
+[`?checkBandcountConvergence`](https://wenhaoli18.github.io/BJM/reference/checkBandcountConvergence.md)
+runs it with more control over the tolerance.
 
 ## Friendly error messages
 
-The pipeline functions validate their arguments before doing any model
-fitting or numerical integration, so common mistakes fail fast with a
-message that names the offending argument — instead of a cryptic error
-from deep inside
-[`model.matrix()`](https://rdrr.io/r/stats/model.matrix.html) or list
-indexing. For example, passing a single `data.frame` instead of a list
-to
-[`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md):
+The functions validate their arguments before doing any model fitting or
+numerical integration, so common mistakes fail fast with a message that
+names the offending argument — instead of a cryptic error from deep
+inside [`model.matrix()`](https://rdrr.io/r/stats/model.matrix.html) or
+list indexing. For example, a negative horizon:
 
 ``` r
 
-predictRisk(
-  data_predict_all[[1]], long_fit_all, survival_fit_all,
-  prediction_time = 5, horizon = 1, time_variable = "year",
-  survival_variable_all, survival_trans_function,
-  bandcount1 = 10, bandcount2 = 20
-)
-#> 
-#> =================================================================
-#>  Dynamic Prediction - Event Risk
-#> -----------------------------------------------------------------
-#>   Competing risks   : Yes
-#>   Subjects          : 1
-#> -----------------------------------------------------------------
-#> 
-#>  Subject Cause 1 Risk Cause 2 Risk Total Risk
-#>        2       0.0377       0.0017     0.0393
-#> 
-#> =================================================================
+predict(fit, newdata = history, prediction_time = 5, horizon = -1)
+#> Error:
+#> ! `horizon` must be >= 0 (the length of the window after prediction_time), not -1.
 ```
 
 or a formula referencing a column that doesn’t exist:
@@ -426,14 +476,14 @@ longitudinalSub(pbc3, serBilir ~ year + not_a_column, ~ year | id)
 - The articles on the [package
   website](https://wenhaoli18.github.io/BJM/) cover competing risks,
   plotting, categorical (ordinal or binary) biomarkers, missing data
-  imputation, interval-censored and recurrent events, and simulated
-  futures in more depth.
+  imputation, many censored subjects (what using the censored patients
+  changes, and how to choose the form of the event-time effect),
+  interval-censored and recurrent events, and simulated futures in more
+  depth.
 - [`?predictPlot`](https://wenhaoli18.github.io/BJM/reference/predictPlot.md)
   and
   [`?riskPlot`](https://wenhaoli18.github.io/BJM/reference/riskPlot.md)
-  visualize the outputs of
-  [`predictLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md)/[`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
-  for a single patient.
+  visualize the predictions for a single patient.
 - [`?cmtPlot`](https://wenhaoli18.github.io/BJM/reference/cmtPlot.md)
   plots observed longitudinal trajectories stratified by eventual
   outcome, useful for checking whether a biomarker looks informative

@@ -140,29 +140,31 @@ the same way `long_sub_random` does. In both cases, switch to
 [`log()`](https://rdrr.io/r/base/Log.html), or
 [`sqrt()`](https://rdrr.io/r/base/MathFun.html).
 
-## Precomputed time transforms with `survivalTrans()`
+## Precomputed event-time transforms
 
-A transformed-time column built once, ahead of fitting, is just an
+A transformed event-time column built once, ahead of fitting, is just an
 ordinary numeric column by the time `long_sub_fixed` sees it – always
 safe, including in `long_sub_random`:
 
 ``` r
 
-trans <- survivalTrans(c(1, 3, 5, 7))
 data_fit_trans <- data_fit
-data_fit_trans$Tyears1 <- trans$survival_trans_function[[1]](data_fit_trans$year)
+data_fit_trans$Tyears1 <- abs(data_fit_trans$years - 1)
 
 fit_trans <- longitudinalSub(
   data_fit_trans, serBilir ~ year + Tyears1 + age + sex, ~ year | id
 )
 ```
 
+Prediction must recompute the column for every candidate event time, so
+name it and its function: `survival_variable_all = list("Tyears1")`,
+`survival_trans_function = list(function(x) abs(x - 1))`.
+
 ## Backward-time terms with `backwardTimeBasis()`
 
-[`survivalTrans()`](https://wenhaoli18.github.io/BJM/reference/survivalTrans.md)
-terms are functions of the event time `years` alone, so they take the
-same value at every visit of a patient. Biomarkers often change with the
-*backward time* instead: the time left until the event,
+Such terms are functions of the event time `years` alone, so they take
+the same value at every visit of a patient. Biomarkers often change with
+the *backward time* instead: the time left until the event,
 `u = years - year`. One example is a marker that stays flat for years
 and then accelerates in the last year or two before the event. With only
 `year`, `years` and `year:years`, the mean has to be linear in `u`.
@@ -226,8 +228,8 @@ risk <- predictRisk(
 #> Warning: The longitudinal sub-model has 169 subjects, no more than the 169 with
 #> an event, while 46% of the 312 subjects in the survival sub-model are censored.
 #> Fitted on the events only, f(Y | T) extrapolates the event-time effect to the
-#> long event times of the censored, which can overestimate risk. fitImputedBJM()
-#> uses the censored subjects too. (Shown once per session;
+#> long event times of the censored, which can overestimate risk. fitBJM() fits it
+#> to every subject, the censored included. (Shown once per session;
 #> options(BJM.check_complete_case = FALSE) turns it off.)
 risk
 #> 

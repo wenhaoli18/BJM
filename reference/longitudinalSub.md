@@ -129,6 +129,12 @@ An object of class `"longitudinalSub.BJM"`, a named list with elements:
   time instead of recomputing one from a small, patient-specific slice
   of data.
 
+## See also
+
+[`plot.longitudinalSub.BJM`](https://wenhaoli18.github.io/BJM/reference/plot.longitudinalSub.BJM.md):
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) of the fit
+draws residual and random-effect diagnostics.
+
 ## Examples
 
 ``` r

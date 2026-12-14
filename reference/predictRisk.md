@@ -103,6 +103,8 @@ predictRisk(
   order of `survival_variable_all`. They are checked against the columns
   the longitudinal sub-model was fit on, and a mismatch (e.g. two
   functions in the wrong order) is an error.
+  [`survivalTrans`](https://wenhaoli18.github.io/BJM/reference/survivalTrans.md)
+  builds distances from fixed cut points.
 
 - bandcount1:
 
@@ -284,6 +286,7 @@ risk.prob = predictRisk(data_predict_all, long_fit_all, survival_fit_all,
                               horizon = 3, time_variable = "year",
                               survival_variable_all, survival_trans_function,
                               bandcount1 = 10, bandcount2 = 10)
+#> Warning: The longitudinal sub-model has 169 subjects, no more than the 169 with an event, while 46% of the 312 subjects in the survival sub-model are censored. Fitted on the events only, f(Y | T) extrapolates the event-time effect to the long event times of the censored, which can overestimate risk. fitBJM() fits it to every subject, the censored included. (Shown once per session; options(BJM.check_complete_case = FALSE) turns it off.)
 
 # poly() in its default orthogonal mode, splines::ns()/bs(), and factor()
 # in a continuous biomarker's long_sub_fixed produce correct dynamic

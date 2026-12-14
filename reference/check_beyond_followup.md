@@ -6,9 +6,9 @@ and
 [`predictEventTime()`](https://wenhaoli18.github.io/BJM/reference/predictEventTime.md):
 past the last follow-up time of the survival sub-model its baseline
 hazard is extrapolated, and risks there can be far off (see
-[`fitImputedBJM`](https://wenhaoli18.github.io/BJM/reference/fitImputedBJM.md)).
-Warns once per session; set `options(BJM.check_extrapolation = FALSE)`
-to silence it.
+[`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)). Warns
+once per session; set `options(BJM.check_extrapolation = FALSE)` to
+silence it.
 
 ## Usage
 

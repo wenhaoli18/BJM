@@ -2,8 +2,8 @@
 
 ### Basics
 
-Fit the two sub-models, predict with or without competing risks, plot,
-and write the longitudinal formulas.
+Fit the model, predict with or without competing risks, plot, and write
+the longitudinal formulas.
 
 - [Getting started with
   BJM](https://wenhaoli18.github.io/BJM/articles/BJM-intro.md):

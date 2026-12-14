@@ -137,13 +137,14 @@ support in BJM:</p>
 <code><a href="../reference/survivalSub.html">survivalSub()</a></code> fits the survival sub-model to
 <code>Surv(L, R, type = "interval2")</code>;</li>
 <li>
-<code><a href="../reference/fitIntervalBJM.html">fitIntervalBJM()</a></code> fits the longitudinal sub-model by
-imputing
-<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>;</li>
+<code><a href="../reference/fitBJM.html">fitBJM()</a></code> fits the longitudinal sub-model by imputing
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>
+when the outcome is <code>Surv(L, R, type = "interval2")</code>;</li>
 <li>
-<code><a href="../reference/predictRisk.html">predictRisk()</a></code> and <code><a href="../reference/predictLongitudinal.html">predictLongitudinal()</a></code>
-account for the event being possibly already present, but not yet
-detected, at the prediction time;</li>
+<code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>, like <code><a href="../reference/predictRisk.html">predictRisk()</a></code> and
+<code><a href="../reference/predictLongitudinal.html">predictLongitudinal()</a></code>, accounts for the event being
+possibly already present, but not yet detected, at the prediction
+time;</li>
 <li>
 <code><a href="../reference/performancePlot.html">performancePlot()</a></code> and <code><a href="../reference/calibrationPlot.html">calibrationPlot()</a></code>
 evaluate the predictions.</li>
@@ -254,13 +255,13 @@ extrapolation.</p>
 hazard, as in a stratified Cox model.</p>
 </div>
 <div class="section level2">
-<h2 id="fitting-the-longitudinal-sub-model-fitintervalbjm">Fitting the longitudinal sub-model:
-<code>fitIntervalBJM()</code><a class="anchor" aria-label="anchor" href="#fitting-the-longitudinal-sub-model-fitintervalbjm"></a>
+<h2 id="fitting-the-longitudinal-sub-model-fitbjm">Fitting the longitudinal sub-model: <code>fitBJM()</code><a class="anchor" aria-label="anchor" href="#fitting-the-longitudinal-sub-model-fitbjm"></a>
 </h2>
 <p>With right-censored data, the longitudinal sub-model is fit to the
 subjects whose event was observed, using their event times. With
-interval censoring no event time is known. <code><a href="../reference/fitIntervalBJM.html">fitIntervalBJM()</a></code>
-fills it in by stochastic EM and multiple imputation:</p>
+interval censoring no event time is known. Given an interval-censored
+outcome, <code><a href="../reference/fitBJM.html">fitBJM()</a></code> fills it in by stochastic EM and multiple
+imputation:</p>
 <ol style="list-style-type: decimal">
 <li>fit the survival sub-model to the intervals;</li>
 <li>start every event time at its interval midpoint and fit
@@ -277,9 +278,12 @@ default, so the saved draws are less correlated) and its fit, until
 <p>Step 3 uses the backward model’s own structure:
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>∣</mo><mi>T</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">f(Y \mid T)</annotation></semantics></math>
 on a grid of event times is exactly what dynamic prediction already
-computes.</p>
+computes. <code>event_time</code> names the column that holds
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>
+in the longitudinal formula; <code><a href="../reference/fitIntervalBJM.html">?fitIntervalBJM</a></code> describes the
+method in detail.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitIntervalBJM.html">fitIntervalBJM</a></span><span class="op">(</span></span>
+<code class="sourceCode R"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitBJM.html">fitBJM</a></span><span class="op">(</span></span>
 <span>  <span class="va">study</span><span class="op">$</span><span class="va">surv</span>, <span class="va">study</span><span class="op">$</span><span class="va">long</span>,</span>
 <span>  form_marginal_surv <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">L</span>, <span class="va">R</span>, type <span class="op">=</span> <span class="st">"interval2"</span><span class="op">)</span> <span class="op">~</span> <span class="va">x</span>,</span>
 <span>  event_time <span class="op">=</span> <span class="st">"Tev"</span>,</span>
@@ -316,35 +320,38 @@ times, which a real study would not have:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span>truth <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">0.3</span>, <span class="op">-</span><span class="fl">0.2</span>, <span class="fl">0.4</span><span class="op">)</span>,</span>
 <span>            `true event times` <span class="op">=</span> <span class="fu">with_T</span><span class="op">(</span><span class="va">events</span><span class="op">$</span><span class="va">true_T</span><span class="op">)</span>,</span>
 <span>            midpoint <span class="op">=</span> <span class="fu">with_T</span><span class="op">(</span><span class="op">(</span><span class="va">events</span><span class="op">$</span><span class="va">L</span> <span class="op">+</span> <span class="va">events</span><span class="op">$</span><span class="va">R</span><span class="op">)</span> <span class="op">/</span> <span class="fl">2</span><span class="op">)</span>,</span>
-<span>            fitIntervalBJM <span class="op">=</span> <span class="va">fit</span><span class="op">$</span><span class="va">pooled</span><span class="op">$</span><span class="va">pooled</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">estimate</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
+<span>            imputed <span class="op">=</span> <span class="va">fit</span><span class="op">$</span><span class="va">pooled</span><span class="op">$</span><span class="va">pooled</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">estimate</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt;                  (Intercept)  year    Tev     x</span></span>
 <span><span class="co">#&gt; truth                  1.000 0.300 -0.200 0.400</span></span>
 <span><span class="co">#&gt; true event times       0.980 0.295 -0.201 0.375</span></span>
 <span><span class="co">#&gt; midpoint               0.948 0.295 -0.195 0.397</span></span>
-<span><span class="co">#&gt; fitIntervalBJM         0.994 0.295 -0.204 0.395</span></span></code></pre></div>
+<span><span class="co">#&gt; imputed                0.994 0.295 -0.204 0.395</span></span></code></pre></div>
 <p>One data set says little. In simulations of this design (300
 subjects, many replicates), the midpoint fit’s coefficient of
-<code>Tev</code> was attenuated by about 4%, and
-<code><a href="../reference/fitIntervalBJM.html">fitIntervalBJM()</a></code> removed this. With visits only every 2–6
-years the midpoint bias grew to about 9%, and
-<code><a href="../reference/fitIntervalBJM.html">fitIntervalBJM()</a></code> left about 1–2%.</p>
+<code>Tev</code> was attenuated by about 4%, and imputing
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>
+removed this. With visits only every 2–6 years the midpoint bias grew to
+about 9%, and imputing
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>
+left about 1–2%.</p>
 </div>
 <div class="section level2">
 <h2 id="dynamic-prediction-between-visits">Dynamic prediction between visits<a class="anchor" aria-label="anchor" href="#dynamic-prediction-between-visits"></a>
 </h2>
-<p><code>fit$survival_fit_all</code> and <code>fit$long_fit_all</code>
-plug into the usual prediction functions; <code>fit$long_fit_all</code>
-combines the imputations (the pooled fixed effects and the averaged
-variances), so a prediction does not hinge on any single imputation. One
-thing changes: an event is only detected at a visit, so at a prediction
-time
+<p><code>predict(fit, ...)</code> passes
+<code>fit$survival_fit_all</code> and <code>fit$long_fit_all</code>,
+with the fit’s settings, to the usual prediction functions;
+<code>fit$long_fit_all</code> combines the imputations (the pooled fixed
+effects and the averaged variances), so a prediction does not hinge on
+any single imputation. One thing changes: an event is only detected at a
+visit, so at a prediction time
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>s</mi><annotation encoding="application/x-tex">s</annotation></semantics></math>
 between visits, a patient is known to be event-free only up to their
 last visit
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>V</mi><annotation encoding="application/x-tex">V</annotation></semantics></math>,
 not up to
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>s</mi><annotation encoding="application/x-tex">s</annotation></semantics></math>.
-<code><a href="../reference/predictRisk.html">predictRisk()</a></code> therefore returns</p>
+The predicted risk (<code><a href="../reference/predictRisk.html">predictRisk()</a></code>) therefore holds</p>
 <ul>
 <li>
 <code>risk_prob_1</code>:
@@ -363,10 +370,8 @@ detected yet.</li>
 <span><span class="fu"><a href="https://rdrr.io/r/base/tapply.html" class="external-link">tapply</a></span><span class="op">(</span><span class="va">history</span><span class="op">$</span><span class="va">year</span>, <span class="va">history</span><span class="op">$</span><span class="va">id</span>, <span class="va">max</span><span class="op">)</span>   <span class="co"># each patient's last visit V</span></span>
 <span><span class="co">#&gt;        1        3        4        7        8       10 </span></span>
 <span><span class="co">#&gt; 2.663798 2.767505 1.656316 2.445580 2.509715 1.657085</span></span>
-<span><span class="va">risk</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/predictRisk.html">predictRisk</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">history</span><span class="op">)</span>, <span class="va">fit</span><span class="op">$</span><span class="va">long_fit_all</span>, <span class="va">fit</span><span class="op">$</span><span class="va">survival_fit_all</span>,</span>
-<span>                    prediction_time <span class="op">=</span> <span class="fl">4</span>, horizon <span class="op">=</span> <span class="fl">2</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>                    survival_variable_all <span class="op">=</span> <span class="cn">NULL</span>, survival_trans_function <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>                    bandcount1 <span class="op">=</span> <span class="fl">20</span>, bandcount2 <span class="op">=</span> <span class="fl">40</span><span class="op">)</span></span>
+<span><span class="va">risk</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="va">history</span>, prediction_time <span class="op">=</span> <span class="fl">4</span>, horizon <span class="op">=</span> <span class="fl">2</span>,</span>
+<span>                bandcount1 <span class="op">=</span> <span class="fl">20</span>, bandcount2 <span class="op">=</span> <span class="fl">40</span><span class="op">)</span></span>
 <span><span class="va">risk</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; =================================================================</span></span>
@@ -406,8 +411,8 @@ event could otherwise already have happened.</p>
 <h2 id="competing-risks">Competing risks<a class="anchor" aria-label="anchor" href="#competing-risks"></a>
 </h2>
 <p>With competing risks, the event type is taken as known once the event
-is detected. Pass the event-type model to <code><a href="../reference/fitIntervalBJM.html">fitIntervalBJM()</a></code>.
-It draws each
+is detected. Pass the event-type model to <code><a href="../reference/fitBJM.html">fitBJM()</a></code>. It
+draws each
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>
 from
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>∣</mo><mi>T</mi><mo>,</mo><mi>D</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>P</mi><mo stretchy="false" form="prefix">(</mo><mi>D</mi><mo>∣</mo><mi>T</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>T</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">f(Y \mid T, D)\, P(D \mid T)\, f(T)</annotation></semantics></math>
@@ -416,11 +421,11 @@ and refits the event-type model, which uses
 on every draw. <code><a href="../reference/predictRisk.html">predictRisk()</a></code> then reports both risks and
 both undetected probabilities:</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">fit_cr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitIntervalBJM.html">fitIntervalBJM</a></span><span class="op">(</span></span>
-<span>  <span class="va">surv</span>, <span class="va">long</span>, <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">L</span>, <span class="va">R</span>, type <span class="op">=</span> <span class="st">"interval2"</span><span class="op">)</span> <span class="op">~</span> <span class="va">x</span>, <span class="st">"Tev"</span>,</span>
+<code class="sourceCode R"><span><span class="va">fit_cr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitBJM.html">fitBJM</a></span><span class="op">(</span></span>
+<span>  <span class="va">surv</span>, <span class="va">long</span>, <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">L</span>, <span class="va">R</span>, type <span class="op">=</span> <span class="st">"interval2"</span><span class="op">)</span> <span class="op">~</span> <span class="va">x</span>,</span>
 <span>  long_sub_fixed <span class="op">=</span> <span class="va">y</span> <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="va">Tev</span> <span class="op">+</span> <span class="va">type</span> <span class="op">+</span> <span class="va">x</span>,</span>
 <span>  long_sub_random <span class="op">=</span> <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>  form_conditional_cr <span class="op">=</span> <span class="va">type</span> <span class="op">~</span> <span class="va">Tev</span> <span class="op">+</span> <span class="va">x</span><span class="op">)</span></span></code></pre></div>
+<span>  form_conditional_cr <span class="op">=</span> <span class="va">type</span> <span class="op">~</span> <span class="va">Tev</span> <span class="op">+</span> <span class="va">x</span>, event_time <span class="op">=</span> <span class="st">"Tev"</span><span class="op">)</span></span></code></pre></div>
 <p>The event type (<code>type</code>, 0/1) must be in both data sets, as
 for right-censored competing risks.</p>
 </div>
@@ -492,8 +497,8 @@ inspection).</li>
 visit
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>V</mi><annotation encoding="application/x-tex">V</annotation></semantics></math>
 used in prediction is the last biomarker measurement up to the
-prediction time. When fitting, <code><a href="../reference/fitIntervalBJM.html">fitIntervalBJM()</a></code> uses a
-subject’s measurements up to the last visit without the event
+prediction time. When fitting, <code><a href="../reference/fitBJM.html">fitBJM()</a></code> uses a subject’s
+measurements up to the last visit without the event
 (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>L</mi><annotation encoding="application/x-tex">L</annotation></semantics></math>)
 only: the one at the detecting visit
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>R</mi><annotation encoding="application/x-tex">R</annotation></semantics></math>

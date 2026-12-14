@@ -1,58 +1,44 @@
 # Package index
 
-## Fit sub-models
+## Fit the model and predict
 
-Fit the survival and longitudinal sub-models that dynamic prediction is
-built on.
+Fit the backward joint model, with every subject (the censored included)
+in the longitudinal sub-model, to right- or interval-censored event
+times, and make dynamic predictions with the fit.
+
+- [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) :
+  Fit the backward joint model
+- [`predict(`*`<fitBJM>`*`)`](https://wenhaoli18.github.io/BJM/reference/predict.fitBJM.md)
+  : Dynamic prediction from a fitted backward joint model
+
+## Sub-models
+
+Fit the survival and longitudinal sub-models one at a time.
 
 - [`survivalSub()`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)
   : Fit the survival sub-model
 - [`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
   : Fit a multivariate longitudinal sub-model
 
-## Dynamic prediction
+## More prediction
 
-Predict event risk and future biomarker values from the fitted
-sub-models.
+Simulate whole future trajectories and event times, and build event-time
+bases for the longitudinal formulas.
 
-- [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
-  : Dynamic prediction function for future event risk
-- [`predictLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md)
-  : Dynamic prediction function for future longitudinal outcomes
 - [`simulateTrajectory()`](https://wenhaoli18.github.io/BJM/reference/simulateTrajectory.md)
   : Simulate future trajectories from the backward joint model
-- [`checkBandcountConvergence()`](https://wenhaoli18.github.io/BJM/reference/checkBandcountConvergence.md)
-  : Check whether bandcount1/bandcount2/bandcount3 are large enough
-- [`survivalTrans()`](https://wenhaoli18.github.io/BJM/reference/survivalTrans.md)
-  : Build a survival-time transform basis from cut points
 - [`backwardTimeBasis()`](https://wenhaoli18.github.io/BJM/reference/backwardTimeBasis.md)
   : Add a backward-time basis to longitudinal sub-model formulas
 
 ## Censored subjects and long-term prediction (experimental)
 
-Impute the censored subjects’ event times so that the longitudinal
-sub-model is not fit on the events only, compare longitudinal fits,
-borrow the survival tail from an external cohort, and predict the whole
-distribution of the event time.
+Borrow the survival tail from an external cohort, for predictions (such
+as predict(type = “event_time_distribution”)) that reach beyond the
+follow-up.
 
-- [`fitImputedBJM()`](https://wenhaoli18.github.io/BJM/reference/fitImputedBJM.md)
-  : Fit the backward joint model with censored subjects in the
-  longitudinal sub-model
-- [`observedLongLogLik()`](https://wenhaoli18.github.io/BJM/reference/observedLongLogLik.md)
-  : Observed-data log-likelihood of the longitudinal sub-model
 - [`survivalSubExternal()`](https://wenhaoli18.github.io/BJM/reference/survivalSubExternal.md)
   : Survival sub-model that borrows a long-term tail from an external
   cohort
-- [`predictEventTime()`](https://wenhaoli18.github.io/BJM/reference/predictEventTime.md)
-  : Predictive distribution of the event time
-
-## Interval-censored events
-
-Fit the backward joint model when the event time is only known to lie
-between two visits.
-
-- [`fitIntervalBJM()`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)
-  : Fit the backward joint model to interval-censored event times
 
 ## Recurrent events (experimental)
 
@@ -87,8 +73,10 @@ across imputations.
 
 ## Plots
 
-Visualize predictions, fitted sub-models, observed longitudinal
-trajectories, and observed event outcomes.
+Visualize predictions, observed longitudinal trajectories and event
+outcomes, and predictive performance. plot() of a fitted sub-model, of
+predictLongitudinal() or of simulateTrajectory() draws diagnostics or
+the predictions; see the plotting article.
 
 - [`predictPlot()`](https://wenhaoli18.github.io/BJM/reference/predictPlot.md)
   : Plot risk and future biomarker predictions across a horizon sweep
@@ -104,14 +92,6 @@ trajectories, and observed event outcomes.
   : Plot predictive performance across landmark times
 - [`calibrationPlot()`](https://wenhaoli18.github.io/BJM/reference/calibrationPlot.md)
   : Plot calibration of dynamic risk predictions
-- [`plot(`*`<longitudinalSub.BJM>`*`)`](https://wenhaoli18.github.io/BJM/reference/plot.longitudinalSub.BJM.md)
-  : Plot a fitted longitudinal sub-model
-- [`plot(`*`<survivalSub.BJM>`*`)`](https://wenhaoli18.github.io/BJM/reference/plot.survivalSub.BJM.md)
-  : Plot a fitted survival sub-model
-- [`plot(`*`<predictLongitudinal.BJM>`*`)`](https://wenhaoli18.github.io/BJM/reference/plot.predictLongitudinal.BJM.md)
-  : Plot predicted biomarker distributions
-- [`plot(`*`<simulateTrajectory.BJM>`*`)`](https://wenhaoli18.github.io/BJM/reference/plot.simulateTrajectory.BJM.md)
-  : Plot simulated futures
 
 ## Data
 

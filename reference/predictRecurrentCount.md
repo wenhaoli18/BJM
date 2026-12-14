@@ -59,7 +59,13 @@ predictRecurrentCount(
   [`longitudinalSub`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
   and
   [`survivalSub`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md),
-  on episode data.
+  on episode data; or, as `long_fit_all`, a
+  [`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) fit
+  on episode data, whose longitudinal sub-model then uses the open
+  (censored) episodes too. A fit also supplies `survival_fit_all`,
+  `time_variable`, `survival_variable_all` and
+  `survival_trans_function`: leave them out and name the arguments that
+  follow, as in the example.
 
 - prediction_time:
 
@@ -74,12 +80,13 @@ predictRecurrentCount(
 - time_variable:
 
   Name of the time variable of the longitudinal sub-model (e.g.
-  `"time_in_episode"`).
+  `"time_in_episode"`); taken from a `fitBJM` fit.
 
 - survival_variable_all, survival_trans_function:
 
   As in
-  [`predictRisk`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md).
+  [`predictRisk`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md);
+  taken from a `fitBJM` fit.
 
 - episode_variable:
 
@@ -241,30 +248,29 @@ data_long <- do.call(rbind, lapply(c(seq_len(n), 9999), function(id) {
 built <- buildRecurrentEpisodes(data_events, data_long, time_variable_long = "year")
 #> buildRecurrentEpisodes(): dropped 50 row(s) of `data_long` whose year fell outside every modeled episode (before time 0 or the `lookback` window, inside a hospital stay not covered by `lookback`, or after the subject's recurrent-event process had already ended).
 
-survival_fit_recur <- survivalSub(
-  built$episode_data,
-  Surv(gap, event_any) ~ age + sex + episode,
-  event_type ~ gap + age + sex + episode
-)
-long_fit_recur <- longitudinalSub(
-  built$long_data[built$long_data$event_any == 1, ],
-  biomarker ~ time_in_episode + age + sex + gap + gap * time_in_episode,
-  ~ time_in_episode | episode_id
+## One survival "subject" per episode; the longitudinal sub-model is fit to
+## every episode, the open (censored) ones included
+fit_recur <- fitBJM(
+  built$episode_data, built$long_data,
+  form_marginal_surv = Surv(gap, event_any) ~ age + sex + episode,
+  form_conditional_cr = event_type ~ gap + age + sex + episode,
+  long_sub_fixed = biomarker ~ time_in_episode + age + sex + gap + gap * time_in_episode,
+  long_sub_random = ~ time_in_episode | episode_id,
+  time_variable = "time_in_episode"
 )
 
 ## The number of recurrences over the next 3 time units
 open <- built$long_data[built$long_data$id == 9999 & built$long_data$event_any == 0, ]
 counts <- predictRecurrentCount(
-  open, long_fit_recur, survival_fit_recur,
-  prediction_time = max(open$time_in_episode), horizon = 3,
-  time_variable = "time_in_episode", n_sim = 50, bandcount2 = 30, seed = 1
+  open, fit_recur, prediction_time = max(open$time_in_episode), horizon = 3,
+  n_sim = 50, bandcount2 = 30, seed = 1
 )
 counts
 #> Predicted recurrences in (0.7, 3.7], 1 patient(s), 50 simulated paths each
-#> mean expected count 0.500; P(>=1) 0.380; P(>=2) 0.100; P(death) 0.860
+#> mean expected count 0.480; P(>=1) 0.380; P(>=2) 0.080; P(death) 0.880
 #> 
 #>  episode_id mean_count p_count_0 p_count_1 p_count_2 p_count_3plus p_ge1 p_ge2
-#>      9999:2        0.5      0.62      0.28      0.08          0.02  0.38   0.1
+#>      9999:2       0.48      0.62       0.3      0.06          0.02  0.38  0.08
 #>  p_death
-#>     0.86
+#>     0.88
 ```

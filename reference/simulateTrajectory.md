@@ -74,14 +74,21 @@ simulateTrajectory(
 
 - long_fit_all:
 
-  Outputs from the model fitting process using the `nlme` package,
-  encompassing the results and parameters obtained from the analysis.
+  A `longitudinalSub.BJM` object from
+  [`longitudinalSub`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md),
+  or a [`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  fit. A fit also supplies `survival_fit_all`, `time_variable`,
+  `survival_variable_all` and `survival_trans_function`: leave them out
+  and name the arguments that follow, e.g.
+  `simulateTrajectory(history, fit, prediction_time = 3, times = 3:8)`.
+  (`time_variable` and the event-time transformations may still be
+  given, if they agree with the fit's.)
 
 - survival_fit_all:
 
-  Results and parameters generated from the model fitting procedure,
-  utilizing the `coxph` function. These outputs include the
-  comprehensive findings and variables derived from the analysis.
+  A `survivalSub.BJM` object from
+  [`survivalSub`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md);
+  left out with a `fitBJM` fit.
 
 - prediction_time:
 
@@ -92,22 +99,11 @@ simulateTrajectory(
   Numeric vector of times (on the scale of `time_variable`) at which to
   simulate the biomarkers, each at least `prediction_time`.
 
-- time_variable:
+- time_variable, survival_variable_all, survival_trans_function:
 
-  The name of time variable in linear mixed model.
-
-- survival_variable_all:
-
-  The name of the transformed time-to-event outcomes variable. The
-  longitudinal sub-model must use the event time, directly or through
-  one of these transformations.
-
-- survival_trans_function:
-
-  The transformation function used for time-to-event outcomes, in the
-  order of `survival_variable_all`. They are checked against the columns
-  the longitudinal sub-model was fit on, and a mismatch (e.g. two
-  functions in the wrong order) is an error.
+  As for
+  [`predictRisk`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md);
+  taken from a `fitBJM` fit.
 
 - n_sim:
 
@@ -238,62 +234,49 @@ to plot the draws.
 ``` r
 # \donttest{
 data(pbc3)
-
-survival_fit_all = survivalSub(pbc3[!duplicated(pbc3$id), ],
-                               Surv(years, status3) ~ age + sex, NULL)
-
-long_sub_fixed = list(
-  "long1" = serBilir ~ year + age + sex + (years) + (years) * year,
-  "long2" = albumin ~ year + age + sex + (years) + (years) * year)
-long_sub_random = list("long1" = ~ year | id, "long2" = ~ year | id)
-data_fit_all = list(pbc3[pbc3$status3 == 1, ], pbc3[pbc3$status3 == 1, ])
-long_fit_all = longitudinalSub(data_fit_all, long_sub_fixed, long_sub_random)
-
-trans = survivalTrans(c(1, 3, 5, 7))
+fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + sex,
+              long_sub_fixed = list(serBilir ~ year + age + sex + I(exp(-years / 5)) +
+                                      I(year * exp(-years / 5)),
+                                    albumin ~ year + age + sex + I(exp(-years / 5))),
+              long_sub_random = list(~ year | id, ~ year | id), time_variable = "year")
 
 # Patient 2's history up to year 3: 200 possible futures over years 3-8
-history = pbc3[pbc3$id == 2 & pbc3$year <= 3, ]
-sims = simulateTrajectory(list(history, history), long_fit_all, survival_fit_all,
-                          prediction_time = 3, times = seq(3, 8, by = 0.5),
-                          time_variable = "year", trans$survival_variable_all,
-                          trans$survival_trans_function, n_sim = 200, seed = 1)
+history <- pbc3[pbc3$id == 2 & pbc3$year <= 3, ]
+sims <- simulateTrajectory(history, fit, prediction_time = 3, times = seq(3, 8, by = 0.5),
+                           n_sim = 200, seed = 1)
 head(sims)
 #>   id sim year event_time event  serBilir  albumin
-#> 1  2   1  3.0   10.38897     1 0.4706703 3.352183
-#> 2  2   1  3.5   10.38897     1 1.6382763 3.307927
-#> 3  2   1  4.0   10.38897     1 1.3521624 3.253706
-#> 4  2   1  4.5   10.38897     1 1.5868607 3.428060
-#> 5  2   1  5.0   10.38897     1 1.5203634 3.151511
-#> 6  2   1  5.5   10.38897     1 2.2174637 2.981973
+#> 1  2   1  3.0    10.6962     1 0.4593926 3.311274
+#> 2  2   1  3.5    10.6962     1 1.4367695 3.267946
+#> 3  2   1  4.0    10.6962     1 1.2061787 3.214332
+#> 4  2   1  4.5    10.6962     1 1.4083565 3.396605
+#> 5  2   1  5.0    10.6962     1 1.3602560 3.113554
+#> 6  2   1  5.5    10.6962     1 1.9466664 2.940936
 
 # Covariates after the last row are carried forward unless
 # future_covariates sets them from a given time on. Age at entry does not
 # change, so this is only a sensitivity check of the forecast's dependence
 # on age; a time-varying covariate such as ascites would be set the same
 # way, e.g. data.frame(year = 6, ascites = "Yes").
-sims_older = simulateTrajectory(list(history, history), long_fit_all, survival_fit_all,
-                                prediction_time = 3, times = seq(3, 8, by = 0.5),
-                                time_variable = "year", trans$survival_variable_all,
-                                trans$survival_trans_function, n_sim = 200, seed = 1,
-                                future_covariates = data.frame(year = 5, age = history$age[1] + 10))
+sims_older <- simulateTrajectory(history, fit, prediction_time = 3, times = seq(3, 8, by = 0.5),
+                                 n_sim = 200, seed = 1,
+                                 future_covariates = data.frame(year = 5, age = history$age[1] + 10))
 tapply(sims_older$serBilir - sims$serBilir, sims$year, mean, na.rm = TRUE)
 #>          3        3.5          4        4.5          5        5.5          6 
-#>  0.0000000  0.0000000  0.0000000  0.0000000 -0.1167546 -0.1167546 -0.1167546 
+#>  0.0000000  0.0000000  0.0000000  0.0000000 -0.1294396 -0.1294396 -0.1294396 
 #>        6.5          7        7.5          8 
-#> -0.1167546 -0.1167546 -0.1167546 -0.1167546 
+#> -0.1294396 -0.1294396 -0.1294396 -0.1294396 
 
 # Probability of an event within 2 years, from the draws
-first = sims[!duplicated(sims$sim), ]
+first <- sims[!duplicated(sims$sim), ]
 mean(first$event == 1 & first$event_time <= 5)
-#> [1] 0.03
+#> [1] 0.04
 
 # A new synthetic patient: baseline covariates only, biomarkers NA
-new_patient = data.frame(id = "new", year = 0, age = 50, sex = 1,
-                         serBilir = NA, albumin = NA)
-synthetic = simulateTrajectory(new_patient, long_fit_all, survival_fit_all,
-                               prediction_time = 0, times = 0:6, time_variable = "year",
-                               trans$survival_variable_all,
-                               trans$survival_trans_function, n_sim = 100, seed = 1)
+new_patient <- data.frame(id = "new", year = 0, age = 50, sex = 1,
+                          serBilir = NA, albumin = NA)
+synthetic <- simulateTrajectory(new_patient, fit, prediction_time = 0, times = 0:6,
+                                n_sim = 100, seed = 1)
 
 plot(sims)
 

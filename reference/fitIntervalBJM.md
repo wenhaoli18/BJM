@@ -1,11 +1,16 @@
 # Fit the backward joint model to interval-censored event times
 
-**Experimental.** With interval censoring nobody's event time \\T\\ is
-known exactly – only \\L \< T \le R\\ – so the longitudinal sub-model
-\\f(Y \mid T)\\, which has \\T\\ as a covariate, cannot be fit on the
-subjects with an observed event the way it is for right-censored data.
-`fitIntervalBJM()` fills in \\T\\ by stochastic EM, then by multiple
-imputation:
+**Experimental.**
+[`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) calls
+this function when `form_marginal_surv` is interval-censored; call
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md), with
+the same arguments. This page describes the method and its fit.
+
+With interval censoring nobody's event time \\T\\ is known exactly –
+only \\L \< T \le R\\ – so the longitudinal sub-model \\f(Y \mid T)\\,
+which has \\T\\ as a covariate, cannot be fit on the subjects with an
+observed event the way it is for right-censored data. `fitIntervalBJM()`
+fills in \\T\\ by stochastic EM, then by multiple imputation:
 
 1.  fit the marginal survival model to the intervals
     ([`survivalSub()`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)
@@ -169,12 +174,13 @@ fitIntervalBJM(
 
 ## Value
 
-An object of class `"fitIntervalBJM"`, a list with `survival_fit_all`
-(with competing risks, its event-type model has the coefficients
-averaged over the imputations, while the rest of that `glm` object, e.g.
-its standard errors, is the first imputation's fit;
-`survival_fit_all_list` has one fit per imputation); `long_fit_all_list`
-(one
+An object of class `c("fitIntervalBJM", "fitBJM")`, so that
+[`predict()`](https://wenhaoli18.github.io/BJM/reference/predict.fitBJM.md)
+makes dynamic predictions with it: a list with `survival_fit_all` (with
+competing risks, its event-type model has the coefficients averaged over
+the imputations, while the rest of that `glm` object, e.g. its standard
+errors, is the first imputation's fit; `survival_fit_all_list` has one
+fit per imputation); `long_fit_all_list` (one
 [`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
 fit per imputation); `long_fit_all` (the imputations combined, see
 Description, for use with
@@ -183,8 +189,12 @@ and friends); `pooled`
 ([`poolLongitudinalSub`](https://wenhaoli18.github.io/BJM/reference/poolLongitudinalSub.md)
 of the fits, when `n_imputations > 1`); `imputed_T` (a subjects x
 imputations matrix); `trace` (each iteration's fixed effects, to check
-the chain has settled); and `settings` (the iteration settings).
+the chain has settled); `settings` (the iteration settings); and
+`time_variable`, `survival_variable_all` and `survival_trans_function`,
+for [`predict()`](https://rdrr.io/r/stats/predict.html).
 [`print()`](https://rdrr.io/r/base/print.html) shows a short summary.
+[`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) calls
+`fitIntervalBJM()` for an interval-censored `form_marginal_surv`.
 
 ## Examples
 
@@ -244,13 +254,10 @@ fit$pooled
 #> 
 #> =================================================================
 
-# the fit plugs into the prediction functions; Tev is unknown for a new patient
+# dynamic prediction from patient 1's visits up to year 2
 history <- long[long$id == 1 & long$year <= 2, ]
-history$Tev <- NA_real_
-predictRisk(history, fit$long_fit_all, fit$survival_fit_all,
-            prediction_time = 2, horizon = 2, time_variable = "year",
-            survival_variable_all = NULL, survival_trans_function = NULL,
-            bandcount1 = 10, bandcount2 = 20)
+predict(fit, newdata = history, prediction_time = 2, horizon = 2,
+        bandcount1 = 10, bandcount2 = 20)
 #> 
 #> =================================================================
 #>  Dynamic Prediction - Event Risk
@@ -268,5 +275,13 @@ predictRisk(history, fit$long_fit_all, fit$survival_fit_all,
 #> 
 #> =================================================================
 #> 
+
+# the same fit through the package's main entry point
+fit2 <- fitBJM(surv, long, Surv(L, R, type = "interval2") ~ x,
+               long_sub_fixed = y ~ year + Tev + x, long_sub_random = ~ year | id,
+               time_variable = "year", event_time = "Tev",
+               n_burnin = 2, n_imputations = 2, n_thin = 1, n_grid = 15, seed = 1)
+all.equal(fit$long_fit_all$lfit[[1]]$coefficients, fit2$long_fit_all$lfit[[1]]$coefficients)
+#> [1] TRUE
 # }
 ```

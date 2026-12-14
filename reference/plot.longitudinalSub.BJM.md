@@ -31,6 +31,20 @@ biomarker (fit by
 [`ordinal::clmm()`](https://rdrr.io/pkg/ordinal/man/clmm.html)) has no
 residuals on the response scale and is left out of them with a message.
 
+For the longitudinal sub-model of a
+[`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) fit by
+exact EM (the default `method = "em"`), the residuals and random effects
+are the EM fit's, at its estimates (the mixed models stored in the fit
+keep those of the starting fit on the subjects with an event). For a
+subject with an event they are the usual subject-level residuals and
+predicted random effects given its event time; for a censored subject
+they are averaged over the posterior of its event time given its data
+(the weights in the fit's `posterior`). Censored subjects are drawn in a
+second color, with their own smoother and Q-Q line, to be judged
+separately: their values are averages over the event time, and their
+follow-up, hence the shrinkage of their random effects, differs from
+that of subjects with an event.
+
 ## Usage
 
 ``` r

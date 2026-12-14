@@ -53,9 +53,32 @@
     </div>
 
     <div class="section level2">
-      <h2 id="fit-sub-models">Fit sub-models<a class="anchor" aria-label="anchor" href="#fit-sub-models"></a></h2>
+      <h2 id="fit-the-model-and-predict">Fit the model and predict<a class="anchor" aria-label="anchor" href="#fit-the-model-and-predict"></a></h2>
 
-      <div class="section-desc"><p>Fit the survival and longitudinal sub-models that dynamic prediction is built on.</p></div>
+      <div class="section-desc"><p>Fit the backward joint model, with every subject (the censored included) in the longitudinal sub-model, to right- or interval-censored event times, and make dynamic predictions with the fit.</p></div>
+
+      <dl></dl></div><div class="section level2">
+
+
+
+
+      <dl><dt>
+
+          <code><a href="fitBJM.html">fitBJM()</a></code>
+
+        </dt>
+        <dd>Fit the backward joint model</dd>
+
+        <dt>
+
+          <code><a href="predict.fitBJM.html">predict(<i>&lt;fitBJM&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Dynamic prediction from a fitted backward joint model</dd>
+      </dl></div><div class="section level2">
+      <h2 id="sub-models">Sub-models<a class="anchor" aria-label="anchor" href="#sub-models"></a></h2>
+
+      <div class="section-desc"><p>Fit the survival and longitudinal sub-models one at a time.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -76,9 +99,9 @@
         </dt>
         <dd>Fit a multivariate longitudinal sub-model</dd>
       </dl></div><div class="section level2">
-      <h2 id="dynamic-prediction">Dynamic prediction<a class="anchor" aria-label="anchor" href="#dynamic-prediction"></a></h2>
+      <h2 id="more-prediction">More prediction<a class="anchor" aria-label="anchor" href="#more-prediction"></a></h2>
 
-      <div class="section-desc"><p>Predict event risk and future biomarker values from the fitted sub-models.</p></div>
+      <div class="section-desc"><p>Simulate whole future trajectories and event times, and build event-time bases for the longitudinal formulas.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -87,38 +110,10 @@
 
       <dl><dt>
 
-          <code><a href="predictRisk.html">predictRisk()</a></code>
-
-        </dt>
-        <dd>Dynamic prediction function for future event risk</dd>
-
-        <dt>
-
-          <code><a href="predictLongitudinal.html">predictLongitudinal()</a></code>
-
-        </dt>
-        <dd>Dynamic prediction function for future longitudinal outcomes</dd>
-
-        <dt>
-
           <code><a href="simulateTrajectory.html">simulateTrajectory()</a></code>
 
         </dt>
         <dd>Simulate future trajectories from the backward joint model</dd>
-
-        <dt>
-
-          <code><a href="checkBandcountConvergence.html">checkBandcountConvergence()</a></code>
-
-        </dt>
-        <dd>Check whether bandcount1/bandcount2/bandcount3 are large enough</dd>
-
-        <dt>
-
-          <code><a href="survivalTrans.html">survivalTrans()</a></code>
-
-        </dt>
-        <dd>Build a survival-time transform basis from cut points</dd>
 
         <dt>
 
@@ -129,7 +124,7 @@
       </dl></div><div class="section level2">
       <h2 id="censored-subjects-and-long-term-prediction-experimental-">Censored subjects and long-term prediction (experimental)<a class="anchor" aria-label="anchor" href="#censored-subjects-and-long-term-prediction-experimental-"></a></h2>
 
-      <div class="section-desc"><p>Impute the censored subjects’ event times so that the longitudinal sub-model is not fit on the events only, compare longitudinal fits, borrow the survival tail from an external cohort, and predict the whole distribution of the event time.</p></div>
+      <div class="section-desc"><p>Borrow the survival tail from an external cohort, for predictions (such as predict(type = “event_time_distribution”)) that reach beyond the follow-up.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -137,48 +132,11 @@
 
 
       <dl><dt>
-
-          <code><a href="fitImputedBJM.html">fitImputedBJM()</a></code>
-
-        </dt>
-        <dd>Fit the backward joint model with censored subjects in the longitudinal sub-model</dd>
-
-        <dt>
-
-          <code><a href="observedLongLogLik.html">observedLongLogLik()</a></code>
-
-        </dt>
-        <dd>Observed-data log-likelihood of the longitudinal sub-model</dd>
-
-        <dt>
 
           <code><a href="survivalSubExternal.html">survivalSubExternal()</a></code>
 
         </dt>
         <dd>Survival sub-model that borrows a long-term tail from an external cohort</dd>
-
-        <dt>
-
-          <code><a href="predictEventTime.html">predictEventTime()</a></code>
-
-        </dt>
-        <dd>Predictive distribution of the event time</dd>
-      </dl></div><div class="section level2">
-      <h2 id="interval-censored-events">Interval-censored events<a class="anchor" aria-label="anchor" href="#interval-censored-events"></a></h2>
-
-      <div class="section-desc"><p>Fit the backward joint model when the event time is only known to lie between two visits.</p></div>
-
-      <dl></dl></div><div class="section level2">
-
-
-
-
-      <dl><dt>
-
-          <code><a href="fitIntervalBJM.html">fitIntervalBJM()</a></code>
-
-        </dt>
-        <dd>Fit the backward joint model to interval-censored event times</dd>
       </dl></div><div class="section level2">
       <h2 id="recurrent-events-experimental-">Recurrent events (experimental)<a class="anchor" aria-label="anchor" href="#recurrent-events-experimental-"></a></h2>
 
@@ -244,7 +202,7 @@
       </dl></div><div class="section level2">
       <h2 id="plots">Plots<a class="anchor" aria-label="anchor" href="#plots"></a></h2>
 
-      <div class="section-desc"><p>Visualize predictions, fitted sub-models, observed longitudinal trajectories, and observed event outcomes.</p></div>
+      <div class="section-desc"><p>Visualize predictions, observed longitudinal trajectories and event outcomes, and predictive performance. plot() of a fitted sub-model, of predictLongitudinal() or of simulateTrajectory() draws diagnostics or the predictions; see the plotting article.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -299,34 +257,6 @@
 
         </dt>
         <dd>Plot calibration of dynamic risk predictions</dd>
-
-        <dt>
-
-          <code><a href="plot.longitudinalSub.BJM.html">plot(<i>&lt;longitudinalSub.BJM&gt;</i>)</a></code>
-
-        </dt>
-        <dd>Plot a fitted longitudinal sub-model</dd>
-
-        <dt>
-
-          <code><a href="plot.survivalSub.BJM.html">plot(<i>&lt;survivalSub.BJM&gt;</i>)</a></code>
-
-        </dt>
-        <dd>Plot a fitted survival sub-model</dd>
-
-        <dt>
-
-          <code><a href="plot.predictLongitudinal.BJM.html">plot(<i>&lt;predictLongitudinal.BJM&gt;</i>)</a></code>
-
-        </dt>
-        <dd>Plot predicted biomarker distributions</dd>
-
-        <dt>
-
-          <code><a href="plot.simulateTrajectory.BJM.html">plot(<i>&lt;simulateTrajectory.BJM&gt;</i>)</a></code>
-
-        </dt>
-        <dd>Plot simulated futures</dd>
       </dl></div><div class="section level2">
       <h2 id="data">Data<a class="anchor" aria-label="anchor" href="#data"></a></h2>
 

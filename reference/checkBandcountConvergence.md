@@ -35,14 +35,20 @@ checkBandcountConvergence(
 
 - predict_fun:
 
-  The prediction function to check: `predictRisk` or
+  The prediction function to check: `predict`, with a
+  [`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) fit
+  as the first argument in `...`, or `predictRisk` or
   `predictLongitudinal` themselves (not a string, and not
   [`predictPlot()`](https://wenhaoli18.github.io/BJM/reference/predictPlot.md)/[`riskPlot()`](https://wenhaoli18.github.io/BJM/reference/riskPlot.md),
   which return a plot rather than the underlying numeric predictions
-  this function compares). When passing `predictLongitudinal`, forward a
-  `bio_i` (via `...`) that names exactly **one** biomarker – this
-  function only supports comparing a single biomarker's prediction at a
-  time (see `...`).
+  this function compares). With `predict`, `type = "risk"` (the default)
+  checks the bandcounts of
+  [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
+  and `type = "longitudinal"` those of
+  [`predictLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md).
+  For a longitudinal prediction, forward a `bio_i` (via `...`) that
+  names exactly **one** biomarker – this function only supports
+  comparing a single biomarker's prediction at a time (see `...`).
 
 - ...:
 
@@ -120,30 +126,47 @@ Printing the object summarizes these fields.
 
 # \donttest{
 data(pbc3)
-
-data_survival_fitting = pbc3[!duplicated(pbc3$id), ]
-survival_fit_all = survivalSub(data_survival_fitting, Surv(years, status3) ~ age + sex, NULL)
-
-long_sub_fixed = serBilir ~ year + age + sex + (years) + (years) * year
-long_sub_random = ~ year | id
-long_fit_all = longitudinalSub(pbc3[pbc3$status3 == 1, ], long_sub_fixed, long_sub_random)
-
-trans = survivalTrans(c(1, 3, 5, 7))
-
-data_predict_all = pbc3[pbc3$id == 2 & pbc3$year <= 3, ]
+fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + sex,
+              long_sub_fixed = serBilir ~ year + age + sex + I(exp(-years / 5)) +
+                I(year * exp(-years / 5)),
+              long_sub_random = ~ year | id, time_variable = "year")
+history <- pbc3[pbc3$id == 2 & pbc3$year <= 3, ]
 
 # Check bandcount1/bandcount2 together: are they both already large enough?
-check = checkBandcountConvergence(
-  predictRisk, data_predict_all, long_fit_all, survival_fit_all,
-  prediction_time = 3, horizon = 3, time_variable = "year",
-  trans$survival_variable_all, trans$survival_trans_function,
+check <- checkBandcountConvergence(
+  predict, fit, newdata = history, prediction_time = 3, horizon = 3,
   bandcount_args = list(bandcount1 = 10, bandcount2 = 10)
 )
 print(check)
 #> Bandcount convergence check
 #>   base:   bandcount1 = 10, bandcount2 = 10
 #>   scaled: bandcount1 = 20, bandcount2 = 20
-#>   max relative change in risk_prob_1: 0.0013
-#>   Converged: max relative change (0.0013) is below tol (0.01); the base bandcount value(s) look adequate.
+#>   max relative change in risk_prob_1: 0.00389
+#>   Converged: max relative change (0.00389) is below tol (0.01); the base bandcount value(s) look adequate.
+
+# bandcount3 of the predicted biomarker density, bandcount2 held fixed
+checkBandcountConvergence(
+  predict, fit, newdata = history, prediction_time = 3, horizon = 2,
+  type = "longitudinal", bio_i = 1, bandcount2 = 40,
+  bandcount_args = list(bandcount3 = 50)
+)
+#> Bandcount convergence check
+#>   base:   bandcount3 = 50
+#>   scaled: bandcount3 = 100
+#>   max relative change in Y_predict: 0.000368
+#>   Converged: max relative change (0.000368) is below tol (0.01); the base bandcount value(s) look adequate.
+
+# the same check as the first, on the sub-models
+checkBandcountConvergence(
+  predictRisk, history, fit$long_fit_all, fit$survival_fit_all,
+  prediction_time = 3, horizon = 3, time_variable = "year",
+  survival_variable_all = NULL, survival_trans_function = NULL,
+  bandcount_args = list(bandcount1 = 10, bandcount2 = 10)
+)
+#> Bandcount convergence check
+#>   base:   bandcount1 = 10, bandcount2 = 10
+#>   scaled: bandcount1 = 20, bandcount2 = 20
+#>   max relative change in risk_prob_1: 0.00389
+#>   Converged: max relative change (0.00389) is below tol (0.01); the base bandcount value(s) look adequate.
 # }
 ```

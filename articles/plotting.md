@@ -142,8 +142,6 @@ long_sub_fixed <- list(
 )
 long_sub_random <- list("serBilir" = ~ year | id, "albumin" = ~ year | id)
 long_fit_all <- longitudinalSub(pbc3[pbc3$status3 == 1, ], long_sub_fixed, long_sub_random)
-
-trans <- survivalTrans(c(1, 3, 5, 7))
 ```
 
 ### Survival sub-model: `plot(survival_fit_all)`
@@ -217,6 +215,28 @@ of bilirubin and albumin; the strongest is -0.50, between the bilirubin
 slope and the albumin
 slope.](plotting_files/figure-html/plot-corr-1.png)
 
+The longitudinal sub-model of a
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) fit,
+fit to every subject, is checked the same way. Its residuals and random
+effects are those of the EM fit. A censored subject’s are averaged over
+its unknown event time, given its data, and drawn in a second color with
+their own smoother.
+
+``` r
+
+fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + sex,
+              long_sub_fixed, long_sub_random, time_variable = "year",
+              form_conditional_cr = status4 ~ years + age + sex)
+plot(fit$long_fit_all)
+```
+
+![Standardized residuals against fitted values for bilirubin and
+albumin, subjects with an event in black and censored subjects in
+orange, each group with its own smoother; the smoothers stay near zero
+over most of the range, and the censored subjects' bends away from zero
+at the highest fitted
+values.](plotting_files/figure-html/plot-residuals-em-1.png)
+
 ## Predictions for one patient
 
 Patient 2’s measurements up to year 5. In a real prediction, later
@@ -239,7 +259,7 @@ event type, and the predicted future bilirubin.
 
 predictPlot(list(patient, patient), long_fit_all, survival_fit_all,
             prediction_time = 5, horizon = seq(0, 3, 0.5), time_variable = "year",
-            trans$survival_variable_all, trans$survival_trans_function,
+            NULL, NULL,
             bandcount1 = 10, bandcount2 = 20, bandcount3 = 50)
 ```
 
@@ -259,8 +279,7 @@ point uses more of the patient’s history.
 
 riskPlot(list(patient, patient), long_fit_all, survival_fit_all,
          prediction_time = c(1, 2, 3, 4, 5), bio_i = 1, horizon = 1,
-         time_variable = "year", trans$survival_variable_all,
-         trans$survival_trans_function, bandcount1 = 10, bandcount2 = 20)
+         time_variable = "year", NULL, NULL, bandcount1 = 10, bandcount2 = 20)
 ```
 
 ![Patient 2's bilirubin history from year 0 to 5 together with the
@@ -281,7 +300,7 @@ three$years <- NA
 three$status4 <- NA
 pred <- predictLongitudinal(list(three, three), long_fit_all, survival_fit_all,
                             prediction_time = 3, horizon = 1, time_variable = "year",
-                            trans$survival_variable_all, trans$survival_trans_function,
+                            NULL, NULL,
                             bio_i = 1, bandcount2 = 20, bandcount3 = 50)
 plot(pred)
 ```
@@ -309,7 +328,7 @@ Patient 2’s history up to year 5, as above, with 500 futures over years
 
 sims <- simulateTrajectory(list(patient, patient), long_fit_all, survival_fit_all,
                            prediction_time = 5, times = seq(5, 12, 0.5), time_variable = "year",
-                           trans$survival_variable_all, trans$survival_trans_function,
+                           NULL, NULL,
                            n_sim = 500, seed = 1)
 ```
 
@@ -364,7 +383,7 @@ cohort$serBilir <- NA
 cohort$albumin <- NA
 synthetic <- simulateTrajectory(cohort, long_fit_all, survival_fit_all,
                                 prediction_time = 0, times = 0:10, time_variable = "year",
-                                trans$survival_variable_all, trans$survival_trans_function,
+                                NULL, NULL,
                                 n_sim = 1, seed = 1)
 ```
 
@@ -434,7 +453,7 @@ weighting.
 
 performancePlot(test, long_train, survival_train,
                 prediction_time = c(1, 2, 3, 4, 5), horizon = 2, time_variable = "year",
-                trans$survival_variable_all, trans$survival_trans_function,
+                NULL, NULL,
                 bandcount1 = 20, bandcount2 = 80)
 #> AUC is undefined (no cases or no event-free subjects in the window) at some landmarks; those points are left out.
 ```
@@ -464,7 +483,7 @@ underestimates it.
 
 calibrationPlot(test, long_train, survival_train,
                 prediction_time = c(2, 4), horizon = 2, time_variable = "year",
-                trans$survival_variable_all, trans$survival_trans_function,
+                NULL, NULL,
                 n_groups = 4, bandcount1 = 20, bandcount2 = 80)
 ```
 

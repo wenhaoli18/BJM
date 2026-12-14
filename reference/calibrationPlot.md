@@ -73,12 +73,20 @@ calibrationPlot(
 - long_fit_all:
 
   A `longitudinalSub.BJM` object from
-  [`longitudinalSub`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md).
+  [`longitudinalSub`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md),
+  or a [`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  fit. A fit also supplies `survival_fit_all`, `time_variable`,
+  `survival_variable_all` and `survival_trans_function`: leave them out
+  and name the arguments that follow, e.g.
+  `prediction_time = c(1, 3, 5), horizon = 2`. (`time_variable` and the
+  event-time transformations may still be given, if they agree with the
+  fit's.)
 
 - survival_fit_all:
 
   A `survivalSub.BJM` object from
-  [`survivalSub`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md).
+  [`survivalSub`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md);
+  left out with a `fitBJM` fit.
 
 - prediction_time:
 
@@ -91,12 +99,14 @@ calibrationPlot(
 
 - time_variable:
 
-  The name of the time variable in the linear mixed models.
+  The name of the time variable in the linear mixed models; taken from a
+  `fitBJM` fit.
 
 - survival_variable_all, survival_trans_function:
 
   As for
-  [`predictRisk`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md).
+  [`predictRisk`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md);
+  taken from a `fitBJM` fit.
 
 - n_groups:
 
@@ -127,19 +137,13 @@ and `n_cases` (events of that type observed in the window).
 ``` r
 # \donttest{
 data(pbc3)
-survival_fit_all <- survivalSub(pbc3[!duplicated(pbc3$id), ],
-                                Surv(years, status3) ~ age + sex, NULL)
-long_sub_fixed <- list("long1" = serBilir ~ year + age + sex + years)
-long_sub_random <- list("long1" = ~ year | id)
-long_fit_all <- longitudinalSub(list(pbc3[pbc3$status3 == 1, ]),
-                                long_sub_fixed, long_sub_random)
-trans <- survivalTrans(c(1, 3, 5, 7))
+fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + sex,
+              long_sub_fixed = serBilir ~ year + age + sex + I(exp(-years / 5)) +
+                I(year * exp(-years / 5)),
+              long_sub_random = ~ year | id, time_variable = "year")
 
 # apparent calibration on the fitting data: 3-year landmark, 2-year window
-calibrationPlot(pbc3, long_fit_all, survival_fit_all,
-  prediction_time = 3, horizon = 2, time_variable = "year",
-  trans$survival_variable_all, trans$survival_trans_function, n_groups = 5)
-#> Warning: The longitudinal sub-model has 169 subjects, no more than the 169 with an event, while 46% of the 312 subjects in the survival sub-model are censored. Fitted on the events only, f(Y | T) extrapolates the event-time effect to the long event times of the censored, which can overestimate risk. fitImputedBJM() uses the censored subjects too. (Shown once per session; options(BJM.check_complete_case = FALSE) turns it off.)
+calibrationPlot(pbc3, fit, prediction_time = 3, horizon = 2, n_groups = 5)
 
 # }
 ```

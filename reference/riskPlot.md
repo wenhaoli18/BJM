@@ -58,18 +58,29 @@ riskPlot(
   `list`. Alternatively, a single bare `data.frame` (not wrapped in a
   list) may be supplied directly; it is then reused for every
   longitudinal outcome. It is presumed that each data frame is
-  structured in a long format.
+  structured in a long format. With a
+  [`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) fit,
+  the patient's event time (and event type) can be left out, as for
+  [`predict()`](https://wenhaoli18.github.io/BJM/reference/predict.fitBJM.md);
+  no end of follow-up is then drawn.
 
 - long_fit_all:
 
-  Outputs from the model fitting process using the `nlme` package,
-  encompassing the results and parameters obtained from the analysis.
+  A `longitudinalSub.BJM` object from
+  [`longitudinalSub`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md),
+  or a [`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  fit. A fit also supplies `survival_fit_all`, `time_variable`,
+  `survival_variable_all` and `survival_trans_function`: leave them out
+  and name the arguments that follow, e.g.
+  `riskPlot(patient, fit, prediction_time = c(2, 3, 4), horizon = 2)`.
+  (`time_variable` and the event-time transformations may still be
+  given, if they agree with the fit's.)
 
 - survival_fit_all:
 
-  Results and parameters generated from the model fitting procedure,
-  utilizing the `coxph` function. These outputs include the
-  comprehensive findings and variables derived from the analysis.
+  A `survivalSub.BJM` object from
+  [`survivalSub`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md);
+  left out with a `fitBJM` fit.
 
 - prediction_time:
 
@@ -82,7 +93,8 @@ riskPlot(
 - bio_i:
 
   Biomarker whose observed history is drawn alongside the predicted
-  risks (by position in `long_fit_all`); `NULL` draws the first one.
+  risks (by position in `long_fit_all`); `NULL` (the default) draws the
+  predicted risks only.
 
 - horizon:
 
@@ -90,16 +102,18 @@ riskPlot(
 
 - time_variable:
 
-  The name of time variable in linear mixed model.
+  The name of time variable in linear mixed model; taken from a `fitBJM`
+  fit.
 
 - survival_variable_all:
 
-  The name of the transformed time-to-event outcomes variable.
+  The name of the transformed time-to-event outcomes variable; taken
+  from a `fitBJM` fit.
 
 - survival_trans_function:
 
   The transformation function used for time-to-event outcomes, in the
-  order of `survival_variable_all`.
+  order of `survival_variable_all`; taken from a `fitBJM` fit.
 
 - bandcount1:
 
@@ -156,18 +170,22 @@ Plot of risk using dynamic prediction.
 ``` r
 # \donttest{
 data(pbc3)
-survival_fit_all <- survivalSub(pbc3[!duplicated(pbc3$id), ],
-                                Surv(years, status3) ~ age + sex, NULL)
-long_fit_all <- longitudinalSub(pbc3[pbc3$status3 == 1, ],
-                                list(serBilir ~ year + age + sex + years,
-                                     albumin ~ year + age + sex + years),
-                                list(~ year | id, ~ year | id))
+fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + sex,
+              long_sub_fixed = list(serBilir ~ year + age + sex + I(exp(-years / 5)) +
+                                      I(year * exp(-years / 5)),
+                                    albumin ~ year + age + sex + I(exp(-years / 5))),
+              long_sub_random = list(~ year | id, ~ year | id), time_variable = "year")
 
 # one patient's whole history; risks within 2 years of landmarks 2, 3, 4
 patient <- pbc3[pbc3$id == 2, ]
-riskPlot(patient, long_fit_all, survival_fit_all, prediction_time = c(2, 3, 4),
+riskPlot(patient, fit, prediction_time = c(2, 3, 4), bio_i = 1, horizon = 2,
+         bandcount1 = 10, bandcount2 = 20)
+
+
+# the same from the two sub-models, with the settings spelled out
+riskPlot(patient, fit$long_fit_all, fit$survival_fit_all, prediction_time = c(2, 3, 4),
          bio_i = 1, horizon = 2, time_variable = "year",
-         survival_variable_all = list(), survival_trans_function = list(),
+         survival_variable_all = NULL, survival_trans_function = NULL,
          bandcount1 = 10, bandcount2 = 20)
 
 # }

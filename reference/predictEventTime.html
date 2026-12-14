@@ -7,7 +7,7 @@ prediction_time + horizons and its quantiles. The CDF at a horizon
 is predictRisk()'s risk (summed over the event types under
 competing risks), but computing the whole curve at once is much faster
 than calling predictRisk() once per horizon. The quantiles give
-prediction intervals for \(T\) itself, e.g. the 10\
+prediction intervals for \(T\) itself, e.g. the 10% quantile is a
 time the patient outlives with probability 0.9.
 Beyond the last follow-up of the survival sub-model the distribution
 rests on its extrapolated baseline hazard, so upper quantiles that fall
@@ -23,7 +23,7 @@ prediction_time + horizons and its quantiles. The CDF at a horizon
 is predictRisk()'s risk (summed over the event types under
 competing risks), but computing the whole curve at once is much faster
 than calling predictRisk() once per horizon. The quantiles give
-prediction intervals for \(T\) itself, e.g. the 10\
+prediction intervals for \(T\) itself, e.g. the 10% quantile is a
 time the patient outlives with probability 0.9.
 Beyond the last follow-up of the survival sub-model the distribution
 rests on its extrapolated baseline hazard, so upper quantiles that fall
@@ -95,7 +95,7 @@ distribution of the event time \(T\) given the biomarker history and
 is <code><a href="predictRisk.html">predictRisk()</a></code>'s risk (summed over the event types under
 competing risks), but computing the whole curve at once is much faster
 than calling <code><a href="predictRisk.html">predictRisk()</a></code> once per horizon. The quantiles give
-prediction intervals for \(T\) itself, e.g. the 10\<!-- % quantile is a -->
+prediction intervals for \(T\) itself, e.g. the 10% quantile is a
 time the patient outlives with probability 0.9.</p>
 <p>Beyond the last follow-up of the survival sub-model the distribution
 rests on its extrapolated baseline hazard, so upper quantiles that fall

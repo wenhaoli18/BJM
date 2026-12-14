@@ -123,7 +123,12 @@ frame that has the patient) supplies the covariates of later episodes.</p></dd>
 
 <dt id="arg-long-fit-all-survival-fit-all">long_fit_all, survival_fit_all<a class="anchor" aria-label="anchor" href="#arg-long-fit-all-survival-fit-all"></a></dt>
 <dd><p>Fits from <code><a href="longitudinalSub.html">longitudinalSub</a></code>
-and <code><a href="survivalSub.html">survivalSub</a></code>, on episode data.</p></dd>
+and <code><a href="survivalSub.html">survivalSub</a></code>, on episode data; or, as <code>long_fit_all</code>,
+a <code><a href="fitBJM.html">fitBJM</a></code> fit on episode data, whose longitudinal sub-model
+then uses the open (censored) episodes too. A fit also supplies
+<code>survival_fit_all</code>, <code>time_variable</code>,
+<code>survival_variable_all</code> and <code>survival_trans_function</code>: leave
+them out and name the arguments that follow, as in the example.</p></dd>
 
 
 <dt id="arg-prediction-time">prediction_time<a class="anchor" aria-label="anchor" href="#arg-prediction-time"></a></dt>
@@ -138,12 +143,13 @@ same time unit.</p></dd>
 
 <dt id="arg-time-variable">time_variable<a class="anchor" aria-label="anchor" href="#arg-time-variable"></a></dt>
 <dd><p>Name of the time variable of the longitudinal
-sub-model (e.g. <code>"time_in_episode"</code>).</p></dd>
+sub-model (e.g. <code>"time_in_episode"</code>); taken from a <code>fitBJM</code>
+fit.</p></dd>
 
 
 <dt id="arg-survival-variable-all-survival-trans-function">survival_variable_all, survival_trans_function<a class="anchor" aria-label="anchor" href="#arg-survival-variable-all-survival-trans-function"></a></dt>
 <dd><p>As in
-<code><a href="predictRisk.html">predictRisk</a></code>.</p></dd>
+<code><a href="predictRisk.html">predictRisk</a></code>; taken from a <code>fitBJM</code> fit.</p></dd>
 
 
 <dt id="arg-episode-variable">episode_variable<a class="anchor" aria-label="anchor" href="#arg-episode-variable"></a></dt>
@@ -292,32 +298,31 @@ tumour recurrence, say); for hospitalizations pass observed stay lengths
 <span class="r-in"><span><span class="va">built</span> <span class="op">&lt;-</span> <span class="fu"><a href="buildRecurrentEpisodes.html">buildRecurrentEpisodes</a></span><span class="op">(</span><span class="va">data_events</span>, <span class="va">data_long</span>, time_variable_long <span class="op">=</span> <span class="st">"year"</span><span class="op">)</span></span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> buildRecurrentEpisodes(): dropped 50 row(s) of `data_long` whose year fell outside every modeled episode (before time 0 or the `lookback` window, inside a hospital stay not covered by `lookback`, or after the subject's recurrent-event process had already ended).</span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="va">survival_fit_recur</span> <span class="op">&lt;-</span> <span class="fu"><a href="survivalSub.html">survivalSub</a></span><span class="op">(</span></span></span>
-<span class="r-in"><span>  <span class="va">built</span><span class="op">$</span><span class="va">episode_data</span>,</span></span>
-<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">gap</span>, <span class="va">event_any</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">episode</span>,</span></span>
-<span class="r-in"><span>  <span class="va">event_type</span> <span class="op">~</span> <span class="va">gap</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">episode</span></span></span>
-<span class="r-in"><span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="va">long_fit_recur</span> <span class="op">&lt;-</span> <span class="fu"><a href="longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span></span></span>
-<span class="r-in"><span>  <span class="va">built</span><span class="op">$</span><span class="va">long_data</span><span class="op">[</span><span class="va">built</span><span class="op">$</span><span class="va">long_data</span><span class="op">$</span><span class="va">event_any</span> <span class="op">==</span> <span class="fl">1</span>, <span class="op">]</span>,</span></span>
-<span class="r-in"><span>  <span class="va">biomarker</span> <span class="op">~</span> <span class="va">time_in_episode</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">gap</span> <span class="op">+</span> <span class="va">gap</span> <span class="op">*</span> <span class="va">time_in_episode</span>,</span></span>
-<span class="r-in"><span>  <span class="op">~</span> <span class="va">time_in_episode</span> <span class="op">|</span> <span class="va">episode_id</span></span></span>
+<span class="r-in"><span><span class="co">## One survival "subject" per episode; the longitudinal sub-model is fit to</span></span></span>
+<span class="r-in"><span><span class="co">## every episode, the open (censored) ones included</span></span></span>
+<span class="r-in"><span><span class="va">fit_recur</span> <span class="op">&lt;-</span> <span class="fu"><a href="fitBJM.html">fitBJM</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  <span class="va">built</span><span class="op">$</span><span class="va">episode_data</span>, <span class="va">built</span><span class="op">$</span><span class="va">long_data</span>,</span></span>
+<span class="r-in"><span>  form_marginal_surv <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">gap</span>, <span class="va">event_any</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">episode</span>,</span></span>
+<span class="r-in"><span>  form_conditional_cr <span class="op">=</span> <span class="va">event_type</span> <span class="op">~</span> <span class="va">gap</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">episode</span>,</span></span>
+<span class="r-in"><span>  long_sub_fixed <span class="op">=</span> <span class="va">biomarker</span> <span class="op">~</span> <span class="va">time_in_episode</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">gap</span> <span class="op">+</span> <span class="va">gap</span> <span class="op">*</span> <span class="va">time_in_episode</span>,</span></span>
+<span class="r-in"><span>  long_sub_random <span class="op">=</span> <span class="op">~</span> <span class="va">time_in_episode</span> <span class="op">|</span> <span class="va">episode_id</span>,</span></span>
+<span class="r-in"><span>  time_variable <span class="op">=</span> <span class="st">"time_in_episode"</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co">## The number of recurrences over the next 3 time units</span></span></span>
 <span class="r-in"><span><span class="va">open</span> <span class="op">&lt;-</span> <span class="va">built</span><span class="op">$</span><span class="va">long_data</span><span class="op">[</span><span class="va">built</span><span class="op">$</span><span class="va">long_data</span><span class="op">$</span><span class="va">id</span> <span class="op">==</span> <span class="fl">9999</span> <span class="op">&amp;</span> <span class="va">built</span><span class="op">$</span><span class="va">long_data</span><span class="op">$</span><span class="va">event_any</span> <span class="op">==</span> <span class="fl">0</span>, <span class="op">]</span></span></span>
 <span class="r-in"><span><span class="va">counts</span> <span class="op">&lt;-</span> <span class="fu">predictRecurrentCount</span><span class="op">(</span></span></span>
-<span class="r-in"><span>  <span class="va">open</span>, <span class="va">long_fit_recur</span>, <span class="va">survival_fit_recur</span>,</span></span>
-<span class="r-in"><span>  prediction_time <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="va">open</span><span class="op">$</span><span class="va">time_in_episode</span><span class="op">)</span>, horizon <span class="op">=</span> <span class="fl">3</span>,</span></span>
-<span class="r-in"><span>  time_variable <span class="op">=</span> <span class="st">"time_in_episode"</span>, n_sim <span class="op">=</span> <span class="fl">50</span>, bandcount2 <span class="op">=</span> <span class="fl">30</span>, seed <span class="op">=</span> <span class="fl">1</span></span></span>
+<span class="r-in"><span>  <span class="va">open</span>, <span class="va">fit_recur</span>, prediction_time <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="va">open</span><span class="op">$</span><span class="va">time_in_episode</span><span class="op">)</span>, horizon <span class="op">=</span> <span class="fl">3</span>,</span></span>
+<span class="r-in"><span>  n_sim <span class="op">=</span> <span class="fl">50</span>, bandcount2 <span class="op">=</span> <span class="fl">30</span>, seed <span class="op">=</span> <span class="fl">1</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">counts</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Predicted recurrences in (0.7, 3.7], 1 patient(s), 50 simulated paths each</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> mean expected count 0.500; P(&gt;=1) 0.380; P(&gt;=2) 0.100; P(death) 0.860</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> mean expected count 0.480; P(&gt;=1) 0.380; P(&gt;=2) 0.080; P(death) 0.880</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  episode_id mean_count p_count_0 p_count_1 p_count_2 p_count_3plus p_ge1 p_ge2</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>      9999:2        0.5      0.62      0.28      0.08          0.02  0.38   0.1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>      9999:2       0.48      0.62       0.3      0.06          0.02  0.38  0.08</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  p_death</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>     0.86</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     0.88</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

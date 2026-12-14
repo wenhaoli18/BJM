@@ -22,12 +22,14 @@ experimental interval-censoring support in BJM:
 
 - [`survivalSub()`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)
   fits the survival sub-model to `Surv(L, R, type = "interval2")`;
-- [`fitIntervalBJM()`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)
-  fits the longitudinal sub-model by imputing $`T`$;
-- [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
+- [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  fits the longitudinal sub-model by imputing $`T`$ when the outcome is
+  `Surv(L, R, type = "interval2")`;
+- [`predict()`](https://rdrr.io/r/stats/predict.html), like
+  [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
   and
-  [`predictLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md)
-  account for the event being possibly already present, but not yet
+  [`predictLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md),
+  accounts for the event being possibly already present, but not yet
   detected, at the prediction time;
 - [`performancePlot()`](https://wenhaoli18.github.io/BJM/reference/performancePlot.md)
   and
@@ -145,13 +147,14 @@ more), results depend noticeably on that extrapolation.
 A [`strata()`](https://rdrr.io/pkg/survival/man/strata.html) term gives
 each stratum its own baseline hazard, as in a stratified Cox model.
 
-## Fitting the longitudinal sub-model: `fitIntervalBJM()`
+## Fitting the longitudinal sub-model: `fitBJM()`
 
 With right-censored data, the longitudinal sub-model is fit to the
 subjects whose event was observed, using their event times. With
-interval censoring no event time is known.
-[`fitIntervalBJM()`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)
-fills it in by stochastic EM and multiple imputation:
+interval censoring no event time is known. Given an interval-censored
+outcome,
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) fills
+it in by stochastic EM and multiple imputation:
 
 1.  fit the survival sub-model to the intervals;
 2.  start every event time at its interval midpoint and fit
@@ -165,10 +168,14 @@ fills it in by stochastic EM and multiple imputation:
 
 Step 3 uses the backward model’s own structure: $`f(Y \mid T)`$ on a
 grid of event times is exactly what dynamic prediction already computes.
+`event_time` names the column that holds $`T`$ in the longitudinal
+formula;
+[`?fitIntervalBJM`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)
+describes the method in detail.
 
 ``` r
 
-fit <- fitIntervalBJM(
+fit <- fitBJM(
   study$surv, study$long,
   form_marginal_surv = Surv(L, R, type = "interval2") ~ x,
   event_time = "Tev",
@@ -216,34 +223,32 @@ with_T <- function(T_values) {
 round(rbind(truth = c(1, 0.3, -0.2, 0.4),
             `true event times` = with_T(events$true_T),
             midpoint = with_T((events$L + events$R) / 2),
-            fitIntervalBJM = fit$pooled$pooled[[1]]$estimate), 3)
+            imputed = fit$pooled$pooled[[1]]$estimate), 3)
 #>                  (Intercept)  year    Tev     x
 #> truth                  1.000 0.300 -0.200 0.400
 #> true event times       0.980 0.295 -0.201 0.375
 #> midpoint               0.948 0.295 -0.195 0.397
-#> fitIntervalBJM         0.994 0.295 -0.204 0.395
+#> imputed                0.994 0.295 -0.204 0.395
 ```
 
 One data set says little. In simulations of this design (300 subjects,
 many replicates), the midpoint fit’s coefficient of `Tev` was attenuated
-by about 4%, and
-[`fitIntervalBJM()`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)
-removed this. With visits only every 2–6 years the midpoint bias grew to
-about 9%, and
-[`fitIntervalBJM()`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)
-left about 1–2%.
+by about 4%, and imputing $`T`$ removed this. With visits only every 2–6
+years the midpoint bias grew to about 9%, and imputing $`T`$ left about
+1–2%.
 
 ## Dynamic prediction between visits
 
-`fit$survival_fit_all` and `fit$long_fit_all` plug into the usual
-prediction functions; `fit$long_fit_all` combines the imputations (the
-pooled fixed effects and the averaged variances), so a prediction does
-not hinge on any single imputation. One thing changes: an event is only
-detected at a visit, so at a prediction time $`s`$ between visits, a
-patient is known to be event-free only up to their last visit $`V`$, not
-up to $`s`$.
-[`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
-therefore returns
+`predict(fit, ...)` passes `fit$survival_fit_all` and
+`fit$long_fit_all`, with the fit’s settings, to the usual prediction
+functions; `fit$long_fit_all` combines the imputations (the pooled fixed
+effects and the averaged variances), so a prediction does not hinge on
+any single imputation. One thing changes: an event is only detected at a
+visit, so at a prediction time $`s`$ between visits, a patient is known
+to be event-free only up to their last visit $`V`$, not up to $`s`$. The
+predicted risk
+([`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md))
+therefore holds
 
 - `risk_prob_1`:
   $`P(s < T \le s + \text{horizon} \mid T > V, \text{history})`$;
@@ -260,10 +265,8 @@ history$Tev <- NA          # unknown for a patient still being followed
 tapply(history$year, history$id, max)   # each patient's last visit V
 #>        1        3        4        7        8       10 
 #> 2.663798 2.767505 1.656316 2.445580 2.509715 1.657085
-risk <- predictRisk(list(history), fit$long_fit_all, fit$survival_fit_all,
-                    prediction_time = 4, horizon = 2, time_variable = "year",
-                    survival_variable_all = NULL, survival_trans_function = NULL,
-                    bandcount1 = 20, bandcount2 = 40)
+risk <- predict(fit, newdata = history, prediction_time = 4, horizon = 2,
+                bandcount1 = 20, bandcount2 = 40)
 risk
 #> 
 #> =================================================================
@@ -308,19 +311,19 @@ happened.
 
 With competing risks, the event type is taken as known once the event is
 detected. Pass the event-type model to
-[`fitIntervalBJM()`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md).
-It draws each $`T`$ from $`f(Y \mid T, D)\, P(D \mid T)\, f(T)`$ and
-refits the event-type model, which uses $`T`$, on every draw.
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md). It
+draws each $`T`$ from $`f(Y \mid T, D)\, P(D \mid T)\, f(T)`$ and refits
+the event-type model, which uses $`T`$, on every draw.
 [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
 then reports both risks and both undetected probabilities:
 
 ``` r
 
-fit_cr <- fitIntervalBJM(
-  surv, long, Surv(L, R, type = "interval2") ~ x, "Tev",
+fit_cr <- fitBJM(
+  surv, long, Surv(L, R, type = "interval2") ~ x,
   long_sub_fixed = y ~ year + Tev + type + x,
   long_sub_random = ~ year | id, time_variable = "year",
-  form_conditional_cr = type ~ Tev + x)
+  form_conditional_cr = type ~ Tev + x, event_time = "Tev")
 ```
 
 The event type (`type`, 0/1) must be in both data sets, as for
@@ -407,7 +410,7 @@ performance. Use held-out data when you can.
 - **Biomarker visits are inspection visits.** The last visit $`V`$ used
   in prediction is the last biomarker measurement up to the prediction
   time. When fitting,
-  [`fitIntervalBJM()`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
   uses a subject’s measurements up to the last visit without the event
   ($`L`$) only: the one at the detecting visit $`R`$ is taken after the
   event, which the backward model does not describe, and is left out

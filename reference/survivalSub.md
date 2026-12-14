@@ -182,6 +182,12 @@ study (cut at 3 years, about 4 transplants) and the other half as the
 external cohort, the range narrowed from 0.36-2.06 to 0.56-1.22 times
 the observed.
 
+## See also
+
+[`plot.survivalSub.BJM`](https://wenhaoli18.github.io/BJM/reference/plot.survivalSub.BJM.md):
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) of the fit
+draws a forest plot or the baseline cumulative hazard.
+
 ## Examples
 
 ``` r

@@ -255,6 +255,12 @@ results are the same on every run and for any `n_cores`, without
 [`set.seed()`](https://rdrr.io/r/base/Random.html), and the caller's
 random-number state is left unchanged.
 
+## See also
+
+[`plot.predictLongitudinal.BJM`](https://wenhaoli18.github.io/BJM/reference/plot.predictLongitudinal.BJM.md):
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) of the result
+draws the predicted trajectory.
+
 ## Examples
 
 ``` r

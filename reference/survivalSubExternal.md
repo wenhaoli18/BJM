@@ -104,7 +104,7 @@ A `survivalSub.BJM` fit, usable wherever
 [`survivalSub()`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)'s
 is (e.g.
 [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md),
-`fitImputedBJM(survival_fit_all = )`), with an `external` element: the
+`fitBJM(survival_fit_all = )`), with an `external` element: the
 generation variable, the cohort sizes and follow-up, the hazard ratio of
 the study against the external cohort (`hazard_ratio`, the one used;
 `hazard_ratio_estimated`, from the data; `tail_hr_fixed`) and the PH

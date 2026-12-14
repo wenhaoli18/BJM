@@ -4,13 +4,190 @@
 
 ### New features
 
-- [`fitImputedBJM()`](https://wenhaoli18.github.io/BJM/reference/fitImputedBJM.md)
-  now defaults to `n_imputations = 3, n_thin = 1` (was 5 and 2): 8
-  stochastic-EM iterations instead of 14, about 1.5 times faster. In
-  temporal hold-outs on `pbc2` and `prothro` (burn-in 1-10, imputations
-  1-5, three seeds each) predictions did not change beyond Monte Carlo
-  noise (about 0.01 in predicted/observed) once the burn-in was at least
-  5, which is kept: with 3 years of follow-up on `pbc2` fewer burn-in
+- New
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md),
+  the package’s main function, fits both sub-models, the longitudinal
+  one to **every** subject, the censored included, and the new
+  [`predict()`](https://rdrr.io/r/stats/predict.html) method makes
+  dynamic predictions with the fit:
+  `predict(fit, newdata = history, prediction_time = 3, horizon = 3)`
+  for the risk of each event type, `type = "longitudinal"` for a
+  biomarker’s future value and `type = "event_time_distribution"` for
+  the distribution of the event time.
+  [`predict()`](https://rdrr.io/r/stats/predict.html) passes the
+  sub-models, the time variable and the event-time transformations of
+  the fit to
+  [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md),
+  [`predictLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md)
+  and
+  [`predictEventTime()`](https://wenhaoli18.github.io/BJM/reference/predictEventTime.md),
+  and a patient’s history needs no event-time or event-type column. The
+  usual fit estimates `f(Y | T)` on the subjects with an event, which
+  with many censored subjects are the early events, so prediction
+  extrapolates the event-time effect to long event times and tends to
+  overestimate risk, more so at later landmarks.
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  maximizes the observed-data likelihood, in which a censored subject’s
+  `f(Y | T)` is averaged over the survival sub-model’s distribution of
+  `T > C`. It takes any right-censored data: without censored subjects
+  it is the [`nlme::lme()`](https://rdrr.io/pkg/nlme/man/lme.html)
+  maximum-likelihood fit, and an interval-censored outcome,
+  `Surv(L, R, type = "interval2")`, is passed to
+  [`fitIntervalBJM()`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md),
+  whose fits now have class `c("fitIntervalBJM", "fitBJM")` and work
+  with [`predict()`](https://rdrr.io/r/stats/predict.html) too. The
+  README and the introductory vignette now use
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) and
+  [`predict()`](https://rdrr.io/r/stats/predict.html). During
+  development the function was called
+  [`fitImputedBJM()`](https://wenhaoli18.github.io/BJM/reference/BJM-deprecated.md),
+  which still works, with a deprecation warning.
+
+- [`predictPlot()`](https://wenhaoli18.github.io/BJM/reference/predictPlot.md),
+  [`riskPlot()`](https://wenhaoli18.github.io/BJM/reference/riskPlot.md),
+  [`performancePlot()`](https://wenhaoli18.github.io/BJM/reference/performancePlot.md),
+  [`calibrationPlot()`](https://wenhaoli18.github.io/BJM/reference/calibrationPlot.md),
+  [`simulateTrajectory()`](https://wenhaoli18.github.io/BJM/reference/simulateTrajectory.md)
+  and
+  [`predictRecurrentCount()`](https://wenhaoli18.github.io/BJM/reference/predictRecurrentCount.md)
+  also take a
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) fit
+  in place of `long_fit_all`. The fit supplies the survival sub-model,
+  the time variable and the event-time transformations, so
+  `riskPlot(patient, fit, prediction_time = c(2, 3, 4), horizon = 2)`
+  and
+  `performancePlot(data, fit, prediction_time = c(1, 3, 5), horizon = 2)`
+  need nothing else. As for
+  [`predict()`](https://rdrr.io/r/stats/predict.html), the history
+  passed to
+  [`predictPlot()`](https://wenhaoli18.github.io/BJM/reference/predictPlot.md),
+  [`riskPlot()`](https://wenhaoli18.github.io/BJM/reference/riskPlot.md),
+  [`simulateTrajectory()`](https://wenhaoli18.github.io/BJM/reference/simulateTrajectory.md)
+  and
+  [`predictRecurrentCount()`](https://wenhaoli18.github.io/BJM/reference/predictRecurrentCount.md)
+  needs no event-time or event-type column.
+  `checkBandcountConvergence(predict, fit, newdata = history, ...)`
+  checks the bandcounts of
+  [`predict()`](https://rdrr.io/r/stats/predict.html) (`type = "risk"`
+  or `"longitudinal"`). Sub-models and settings work as before. The
+  examples of
+  [`simulateTrajectory()`](https://wenhaoli18.github.io/BJM/reference/simulateTrajectory.md),
+  [`predictRecurrentCount()`](https://wenhaoli18.github.io/BJM/reference/predictRecurrentCount.md)
+  and
+  [`checkBandcountConvergence()`](https://wenhaoli18.github.io/BJM/reference/checkBandcountConvergence.md)
+  now use
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md),
+  the first on two biomarkers, the second on recurrent-event episode
+  data.
+
+- [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  fits by exact EM (`method = "em"`, the default): the
+  maximum-likelihood fit of the longitudinal sub-model to every subject,
+  in place of stochastic EM. A censored subject’s likelihood integrates
+  `f(Y | T)` over the survival sub-model’s own distribution of `T > C`
+  (its Breslow jumps, merged into `n_grid` cells); with Gaussian
+  biomarkers the random effects integrate out in closed form, so the
+  E-step needs no simulation. The EM is accelerated by SQUAREM, gives
+  the same fit on every run, refits the competing-risks event-type model
+  in the same likelihood, estimates the random-effects covariance
+  jointly across biomarkers, and reports the observed-data
+  log-likelihood (`$loglik`, to compare forms of the event-time effect),
+  the number of parameters and standard errors of the fixed effects from
+  the observed information (Louis’ method). It is 5-15 times faster than
+  `method = "sem"` (2 s against 35 s with 500 subjects and one
+  biomarker, 5 s against 27 s on `pbc3` with three biomarkers and
+  competing risks). Ordinal biomarkers fall back to `"sem"`. A subject
+  with no measurement of a biomarker (a biomarker never measured for
+  some patients, a recurrent-event episode without visits) adds nothing
+  to that biomarker’s likelihood, and its event time is weighted by its
+  other biomarkers and the survival sub-model, as in `"sem"`. The fitted
+  `lme()` objects in `fit$long_fit_all` carry the EM’s coefficients,
+  residual variance and standard errors, but still hold the starting
+  fit’s residuals, random effects and log-likelihood. With censored
+  subjects, its printout therefore gives the numbers of subjects and
+  observations the EM used, the censored included, in place of `lme()`’s
+  log-likelihood, AIC and BIC. The EM fit’s own residuals and predicted
+  random effects are in `fit$long_fit_all$em_diagnostics`, and
+  `plot(fit$long_fit_all)` draws them (`which = "residuals"`, `"qq"`,
+  `"ranef"`): a censored subject’s average the mixed model’s over the
+  posterior of its event time, and are drawn in a second color with
+  their own smoother or Q-Q line. Without censoring they are the mixed
+  model’s usual ones. The plotting article shows an example.
+
+- `fitBJM(method = "sem")` draws each censored subject’s `T > C` from
+  `f(Y | T) f(T)` (with competing risks, `T` and the event type
+  jointly), refits on everyone by stochastic EM and pools the
+  imputations, as
+  [`fitIntervalBJM()`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)
+  does for interval censoring.
+
+- The event-type model that
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  refits with competing risks now prints standard errors from the
+  observed information (exact EM; Louis’ method) or by Rubin’s rules
+  (stochastic EM), and the numbers of events of each type. It used to
+  print the [`glm()`](https://rdrr.io/r/stats/glm.html) summary of the
+  data expanded over the censored subjects’ event times, whose standard
+  errors were too small (by about a quarter on `pbc3`) and whose event
+  counts included the expanded rows.
+
+- [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  checks `survival_variable_all` and `survival_trans_function` against
+  the data when it fits, as the prediction functions do: a transformed
+  event-time column that its function does not reproduce is an error at
+  fit time.
+
+- [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  caps the event time at `event_time_cap`, by default the survival
+  sub-model’s last follow-up time `tau`: an event time beyond it enters
+  the longitudinal and event-type sub-models at `tau`, in the fit and in
+  every prediction made with it
+  ([`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md),
+  [`predictLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md),
+  [`simulateTrajectory()`](https://wenhaoli18.github.io/BJM/reference/simulateTrajectory.md),
+  …), since nothing in the data says how they change with `T` there.
+  Only the probability `S(tau)` of the survival tail then enters the
+  fit, and a prediction whose window ends by `tau` no longer depends on
+  how the survival sub-model is extrapolated. `Inf` restores the
+  extrapolated event-time effect.
+
+- In simulations from a joint model in which the biomarker drives the
+  hazard (60% of 500 subjects censored by 2-6 years), the usual fit on
+  the events with a linear event-time effect overestimated the 2-year
+  risk by 20%, 27% and 40% at landmarks 1, 2 and 3 years (correlation
+  with the true risk down to 0.68). With `method = "em"` the mean
+  predicted risk was within 0.3-1.4% of that of the same model fit with
+  every subject’s true event time revealed: the bias from censoring was
+  gone. The remaining error was the same with the true event times,
+  i.e. from the form of `f(Y | T)`; a natural spline in the event time,
+  safe now that the censored subjects are in the fit, did best.
+
+- In 5-fold cross-validation on `pbc3` (three biomarkers, death with
+  transplantation competing, landmarks 1-3 years, 3-year window, 10
+  random splits), predicted over observed cumulative incidence of death
+  was 1.04, 1.11 and 1.18 for the usual fit and 0.95, 1.00 and 0.99 for
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  with `I(exp(-years / 5))` (0.93-1.00 with a natural spline; 0.96-1.01
+  with stochastic EM), with the same or slightly higher AUC. With
+  `years` entering linearly,
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  underestimated instead (0.79-0.87), and its log-likelihood was 22
+  lower at the same number of parameters: compare forms on `fit$loglik`.
+  The bounded form alone also corrects the mean of the events-only fit
+  on `pbc3` (0.97-1.03), but not its individual risks: in the simulation
+  above their correlation with the true risk fell to 0.66 at landmark 3,
+  against 0.87-0.97 with
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md).
+  See the “Many censored subjects” article on the package website and
+  `simulations/pbc3-cv` in the source repository.
+
+- `fitBJM(method = "sem")` now defaults to
+  `n_imputations = 3, n_thin = 1` (was 5 and 2): 8 stochastic-EM
+  iterations instead of 14, about 1.5 times faster. In temporal
+  hold-outs on `pbc2` and `prothro` (burn-in 1-10, imputations 1-5,
+  three seeds each) predictions did not change beyond Monte Carlo noise
+  (about 0.01 in predicted/observed) once the burn-in was at least 5,
+  which is kept: with 3 years of follow-up on `pbc2` fewer burn-in
   iterations left part of the overestimation of the starting fit. For
   pooled standard errors of the coefficients, use a larger `n_thin`.
 
@@ -67,12 +244,12 @@
   transplantation went from 1.9-2.4 times the observed to 0.91-1.01
   times, and that of death from 0.57-0.70 to 0.86-0.93 times (all-cause
   0.88-0.93); with the full follow-up these predictions did not change.
-  [`fitImputedBJM()`](https://wenhaoli18.github.io/BJM/reference/fitImputedBJM.md)
-  and
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  (both methods) and
   [`fitIntervalBJM()`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)
-  cap the drawn event times when they refit the event-type model,
-  `transportBJM(update_event_type = TRUE)` recomputes the cap on the
-  target,
+  cap the censored subjects’ event times when they refit the event-type
+  model, `transportBJM(update_event_type = TRUE)` recomputes the cap on
+  the target,
   [`survivalSubExternal()`](https://wenhaoli18.github.io/BJM/reference/survivalSubExternal.md)
   passes `cr_time_cap` on, and
   [`print()`](https://rdrr.io/r/base/print.html) reports the cap.
@@ -93,32 +270,14 @@
   0.36-2.06 to 0.56-1.22.
 
 - New
-  [`fitImputedBJM()`](https://wenhaoli18.github.io/BJM/reference/fitImputedBJM.md)
-  – **experimental** – also uses the censored subjects in the
-  longitudinal sub-model. The usual fit estimates `f(Y | T)` on the
-  subjects with an event, which with many censored subjects are the
-  early events, so prediction extrapolates the event-time effect to long
-  event times and tends to overestimate risk, more so at later
-  landmarks.
-  [`fitImputedBJM()`](https://wenhaoli18.github.io/BJM/reference/fitImputedBJM.md)
-  draws each censored subject’s `T > C` from `f(Y | T) f(T)` (with
-  competing risks, `T` and the event type jointly), refits on everyone
-  by stochastic EM and pools the imputations, as
-  [`fitIntervalBJM()`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)
-  does for interval censoring. On `pbc3` (landmarks 1-3 years, 3-year
-  window, 5-fold cross-validation) predicted over observed cumulative
-  incidence of death goes from 1.08-1.32 to 0.99-1.07, with the same AUC
-  (see the “Many censored subjects” article on the package website).
-
-- New
   [`observedLongLogLik()`](https://wenhaoli18.github.io/BJM/reference/observedLongLogLik.md)
   gives the observed-data log-likelihood of the longitudinal sub-model,
   with the censored subjects contributing through `T > C`, to compare
   longitudinal fits – for instance the scale of a bounded event-time
   effect such as `I(exp(-years / 5))`.
 
-- [`fitImputedBJM()`](https://wenhaoli18.github.io/BJM/reference/fitImputedBJM.md)
-  no longer stops when the starting fit on the subjects with an event is
+- [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) no
+  longer stops when the starting fit on the subjects with an event is
   singular (few events): the chain then starts from everyone. Its help
   page now says plainly that beyond the last follow-up it is only as
   good as the survival tail – in simulations it underestimated 8-12-year
@@ -132,7 +291,7 @@
   survival sub-model’s last follow-up time.
   `options(BJM.check_extrapolation = FALSE)` turns it off.
 
-- [`fitImputedBJM()`](https://wenhaoli18.github.io/BJM/reference/fitImputedBJM.md)
+- [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
   takes `biomarker_type`, so ordinal biomarkers are fit with
   [`ordinal::clmm()`](https://rdrr.io/pkg/ordinal/man/clmm.html) as in
   [`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
@@ -140,7 +299,7 @@
   [`observedLongLogLik()`](https://wenhaoli18.github.io/BJM/reference/observedLongLogLik.md)
   uses the copula densities for them.
 
-- [`fitImputedBJM()`](https://wenhaoli18.github.io/BJM/reference/fitImputedBJM.md)
+- [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
   refits the competing-risks event-type model on every draw
   (`refit_event_type = TRUE`), accepts a ready survival sub-model
   (`survival_fit_all`, e.g. from
@@ -170,7 +329,7 @@
   now warns, once per session, when the longitudinal sub-model has no
   more subjects than the survival sub-model has events while at least
   30% of the subjects are censored, pointing to
-  [`fitImputedBJM()`](https://wenhaoli18.github.io/BJM/reference/fitImputedBJM.md).
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md).
   `options(BJM.check_complete_case = FALSE)` turns it off.
 
 - Internal:
@@ -217,6 +376,17 @@
 
 ### Bug fixes
 
+- [`riskPlot()`](https://wenhaoli18.github.io/BJM/reference/riskPlot.md)
+  with competing risks and the default `bio_i = NULL` (the risks without
+  a biomarker) returned a plot that failed when drawn (“object
+  ‘scale_prob’ not found”). Its help page said `NULL` draws the first
+  biomarker; it draws the risks alone.
+
+- [`summary()`](https://rdrr.io/r/base/summary.html) of a longitudinal
+  sub-model with a single random effect (one biomarker with a random
+  intercept only) failed when computing the correlations of the
+  random-effects covariance.
+
 - `imputeLongitudinal(method = "miwae"/"diffusion", history = TRUE)` no
   longer breaks down when some subjects were never measured for a
   biomarker. Their history features for it (a count of 0 and the overall
@@ -242,6 +412,47 @@
 
 ### Documentation
 
+- The reference index on the package website starts with
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) and
+  [`predict()`](https://rdrr.io/r/stats/predict.html), then the
+  sub-models and the lower-level prediction functions.
+
+- Fewer topics in the help index, the PDF manual and the website’s
+  reference index: the
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) methods of
+  fitted sub-models,
+  [`predictLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md)
+  and
+  [`simulateTrajectory()`](https://wenhaoli18.github.io/BJM/reference/simulateTrajectory.md);
+  [`fitIntervalBJM()`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md),
+  which
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  calls for an interval-censored outcome;
+  [`checkBandcountConvergence()`](https://wenhaoli18.github.io/BJM/reference/checkBandcountConvergence.md),
+  as the bandcounts are tuned automatically;
+  [`observedLongLogLik()`](https://wenhaoli18.github.io/BJM/reference/observedLongLogLik.md),
+  as a
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) fit
+  has `$loglik`;
+  [`survivalTrans()`](https://wenhaoli18.github.io/BJM/reference/survivalTrans.md),
+  as the event time is best transformed in the formula; and
+  [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md),
+  [`predictLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md)
+  and
+  [`predictEventTime()`](https://wenhaoli18.github.io/BJM/reference/predictEventTime.md),
+  which [`predict()`](https://rdrr.io/r/stats/predict.html) calls, and
+  whose options [`predict()`](https://rdrr.io/r/stats/predict.html)’s
+  help page now lists. All remain exported with their help pages (e.g.
+  [`?plot.longitudinalSub.BJM`](https://wenhaoli18.github.io/BJM/reference/plot.longitudinalSub.BJM.md),
+  [`?fitIntervalBJM`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)),
+  linked from the pages of the functions they go with. The
+  interval-censoring article now calls
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md);
+  the plotting and digital-twins articles no longer pass event-time
+  transformations their formulas do not use; the README, the intro
+  vignette and the nonlinear-terms vignette describe transforming the
+  event time in the formula. Their results are unchanged.
+
 - [`predictRecurrentCount()`](https://wenhaoli18.github.io/BJM/reference/predictRecurrentCount.md)’s
   limitation under a patient-level frailty is now described as
   simulations showed it – the fitted episode effect absorbs the
@@ -255,8 +466,10 @@
   (e.g. [`cifPlot()`](https://wenhaoli18.github.io/BJM/reference/cifPlot.md)’s
   `conf_int`,
   [`calibrationPlot()`](https://wenhaoli18.github.io/BJM/reference/calibrationPlot.md),
-  [`imputeLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/imputeLongitudinal.md))
-  no longer lose the rest of the line after the `%` sign.
+  [`imputeLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/imputeLongitudinal.md),
+  [`predictEventTime()`](https://wenhaoli18.github.io/BJM/reference/predictEventTime.md),
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)) no
+  longer lose the rest of the line after the `%` sign.
 
 ## BJM 0.3.1
 

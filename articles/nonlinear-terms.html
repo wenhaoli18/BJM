@@ -248,31 +248,34 @@ patient-specific data at prediction time the same way
 <code><a href="https://rdrr.io/r/base/Log.html" class="external-link">log()</a></code>, or <code><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt()</a></code>.</p>
 </div>
 <div class="section level2">
-<h2 id="precomputed-time-transforms-with-survivaltrans">Precomputed time transforms with <code>survivalTrans()</code><a class="anchor" aria-label="anchor" href="#precomputed-time-transforms-with-survivaltrans"></a>
+<h2 id="precomputed-event-time-transforms">Precomputed event-time transforms<a class="anchor" aria-label="anchor" href="#precomputed-event-time-transforms"></a>
 </h2>
-<p>A transformed-time column built once, ahead of fitting, is just an
-ordinary numeric column by the time <code>long_sub_fixed</code> sees it
-– always safe, including in <code>long_sub_random</code>:</p>
+<p>A transformed event-time column built once, ahead of fitting, is just
+an ordinary numeric column by the time <code>long_sub_fixed</code> sees
+it – always safe, including in <code>long_sub_random</code>:</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">trans</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/survivalTrans.html">survivalTrans</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">3</span>, <span class="fl">5</span>, <span class="fl">7</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">data_fit_trans</span> <span class="op">&lt;-</span> <span class="va">data_fit</span></span>
-<span><span class="va">data_fit_trans</span><span class="op">$</span><span class="va">Tyears1</span> <span class="op">&lt;-</span> <span class="va">trans</span><span class="op">$</span><span class="va">survival_trans_function</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">(</span><span class="va">data_fit_trans</span><span class="op">$</span><span class="va">year</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">data_fit_trans</span> <span class="op">&lt;-</span> <span class="va">data_fit</span></span>
+<span><span class="va">data_fit_trans</span><span class="op">$</span><span class="va">Tyears1</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">data_fit_trans</span><span class="op">$</span><span class="va">years</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">fit_trans</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span></span>
 <span>  <span class="va">data_fit_trans</span>, <span class="va">serBilir</span> <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="va">Tyears1</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>, <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span></span>
 <span><span class="op">)</span></span></code></pre></div>
+<p>Prediction must recompute the column for every candidate event time,
+so name it and its function:
+<code>survival_variable_all = list("Tyears1")</code>,
+<code>survival_trans_function = list(function(x) abs(x - 1))</code>.</p>
 </div>
 <div class="section level2">
 <h2 id="backward-time-terms-with-backwardtimebasis">Backward-time terms with <code>backwardTimeBasis()</code><a class="anchor" aria-label="anchor" href="#backward-time-terms-with-backwardtimebasis"></a>
 </h2>
-<p><code><a href="../reference/survivalTrans.html">survivalTrans()</a></code> terms are functions of the event time
-<code>years</code> alone, so they take the same value at every visit of
-a patient. Biomarkers often change with the <em>backward time</em>
-instead: the time left until the event, <code>u = years - year</code>.
-One example is a marker that stays flat for years and then accelerates
-in the last year or two before the event. With only <code>year</code>,
-<code>years</code> and <code>year:years</code>, the mean has to be
-linear in <code>u</code>.</p>
+<p>Such terms are functions of the event time <code>years</code> alone,
+so they take the same value at every visit of a patient. Biomarkers
+often change with the <em>backward time</em> instead: the time left
+until the event, <code>u = years - year</code>. One example is a marker
+that stays flat for years and then accelerates in the last year or two
+before the event. With only <code>year</code>, <code>years</code> and
+<code>year:years</code>, the mean has to be linear in
+<code>u</code>.</p>
 <p><code><a href="../reference/backwardTimeBasis.html">backwardTimeBasis()</a></code> adds the piecewise-linear basis
 <code>|u - c|</code>, one term <code>I(abs(years - year - c))</code> per
 cut point <code>c</code>:</p>
@@ -329,8 +332,8 @@ over):</p>
 <span><span class="co">#&gt; Warning: The longitudinal sub-model has 169 subjects, no more than the 169 with</span></span>
 <span><span class="co">#&gt; an event, while 46% of the 312 subjects in the survival sub-model are censored.</span></span>
 <span><span class="co">#&gt; Fitted on the events only, f(Y | T) extrapolates the event-time effect to the</span></span>
-<span><span class="co">#&gt; long event times of the censored, which can overestimate risk. fitImputedBJM()</span></span>
-<span><span class="co">#&gt; uses the censored subjects too. (Shown once per session;</span></span>
+<span><span class="co">#&gt; long event times of the censored, which can overestimate risk. fitBJM() fits it</span></span>
+<span><span class="co">#&gt; to every subject, the censored included. (Shown once per session;</span></span>
 <span><span class="co">#&gt; options(BJM.check_complete_case = FALSE) turns it off.)</span></span>
 <span><span class="va">risk</span></span>
 <span><span class="co">#&gt; </span></span>

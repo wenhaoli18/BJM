@@ -43,15 +43,10 @@ landmark_predictions(
   and is hidden from
   [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md).
 
-- long_fit_all:
+- long_fit_all, survival_fit_all:
 
-  A `longitudinalSub.BJM` object from
-  [`longitudinalSub`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md).
-
-- survival_fit_all:
-
-  A `survivalSub.BJM` object from
-  [`survivalSub`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md).
+  The two sub-models (a `fitBJM` fit has been taken apart by the
+  caller).
 
 - prediction_time:
 
@@ -62,11 +57,7 @@ landmark_predictions(
   The prediction horizon (a single positive number): the window after
   each landmark in which events are counted.
 
-- time_variable:
-
-  The name of the time variable in the linear mixed models.
-
-- survival_variable_all, survival_trans_function:
+- time_variable, survival_variable_all, survival_trans_function:
 
   As for
   [`predictRisk`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md).

@@ -10,7 +10,8 @@ risk (summed over the event types under competing risks), but computing
 the whole curve at once is much faster than calling
 [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
 once per horizon. The quantiles give prediction intervals for \\T\\
-itself, e.g. the 10\\ time the patient outlives with probability 0.9.
+itself, e.g. the 10% quantile is a time the patient outlives with
+probability 0.9.
 
 Beyond the last follow-up of the survival sub-model the distribution
 rests on its extrapolated baseline hazard, so upper quantiles that fall

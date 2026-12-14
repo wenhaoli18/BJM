@@ -244,9 +244,7 @@ and two biomarkers.</p>
 <span>  <span class="st">"albumin"</span>  <span class="op">=</span> <span class="va">albumin</span>  <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">years</span> <span class="op">+</span> <span class="va">years</span> <span class="op">*</span> <span class="va">year</span></span>
 <span><span class="op">)</span></span>
 <span><span class="va">long_sub_random</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"serBilir"</span> <span class="op">=</span> <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span>, <span class="st">"albumin"</span> <span class="op">=</span> <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span><span class="op">)</span></span>
-<span><span class="va">long_fit_all</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span><span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">status3</span> <span class="op">==</span> <span class="fl">1</span>, <span class="op">]</span>, <span class="va">long_sub_fixed</span>, <span class="va">long_sub_random</span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">trans</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/survivalTrans.html">survivalTrans</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">3</span>, <span class="fl">5</span>, <span class="fl">7</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<span><span class="va">long_fit_all</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span><span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">status3</span> <span class="op">==</span> <span class="fl">1</span>, <span class="op">]</span>, <span class="va">long_sub_fixed</span>, <span class="va">long_sub_random</span><span class="op">)</span></span></code></pre></div>
 <div class="section level3">
 <h3 id="survival-sub-model-plotsurvival_fit_all">Survival sub-model: <code>plot(survival_fit_all)</code><a class="anchor" aria-label="anchor" href="#survival-sub-model-plotsurvival_fit_all"></a>
 </h3>
@@ -283,6 +281,17 @@ falls faster.</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">long_fit_all</span>, which <span class="op">=</span> <span class="st">"corr"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="plotting_files/figure-html/plot-corr-1.png" class="r-plt" alt="Heat map of the correlations between the random intercepts and slopes of bilirubin and albumin; the strongest is -0.50, between the bilirubin slope and the albumin slope." width="100%"></p>
+<p>The longitudinal sub-model of a <code><a href="../reference/fitBJM.html">fitBJM()</a></code> fit, fit to
+every subject, is checked the same way. Its residuals and random effects
+are those of the EM fit. A censored subject’s are averaged over its
+unknown event time, given its data, and drawn in a second color with
+their own smoother.</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitBJM.html">fitBJM</a></span><span class="op">(</span><span class="va">pbc3</span><span class="op">[</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/duplicated.html" class="external-link">duplicated</a></span><span class="op">(</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span><span class="op">)</span>, <span class="op">]</span>, <span class="va">pbc3</span>, <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">years</span>, <span class="va">status3</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>,</span>
+<span>              <span class="va">long_sub_fixed</span>, <span class="va">long_sub_random</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
+<span>              form_conditional_cr <span class="op">=</span> <span class="va">status4</span> <span class="op">~</span> <span class="va">years</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">fit</span><span class="op">$</span><span class="va">long_fit_all</span><span class="op">)</span></span></code></pre></div>
+<p><img src="plotting_files/figure-html/plot-residuals-em-1.png" class="r-plt" alt="Standardized residuals against fitted values for bilirubin and albumin, subjects with an event in black and censored subjects in orange, each group with its own smoother; the smoothers stay near zero over most of the range, and the censored subjects' bends away from zero at the highest fitted values." width="100%"></p>
 </div>
 </div>
 <div class="section level2">
@@ -290,7 +299,7 @@ falls faster.</p>
 </h2>
 <p>Patient 2’s measurements up to year 5. In a real prediction, later
 measurements and the event time are not known yet.</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">patient</span> <span class="op">&lt;-</span> <span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span> <span class="op">==</span> <span class="fl">2</span> <span class="op">&amp;</span> <span class="va">pbc3</span><span class="op">$</span><span class="va">year</span> <span class="op">&lt;=</span> <span class="fl">5</span>, <span class="op">]</span></span>
 <span><span class="va">patient</span><span class="op">$</span><span class="va">years</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span>
 <span><span class="va">patient</span><span class="op">$</span><span class="va">status4</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span></code></pre></div>
@@ -300,10 +309,10 @@ measurements and the event time are not known yet.</p>
 <p>The landmark is fixed at year 5 and the prediction window grows. The
 plot shows the patient’s bilirubin history, the predicted risk of each
 event type, and the predicted future bilirubin.</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/predictPlot.html">predictPlot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">patient</span><span class="op">)</span>, <span class="va">long_fit_all</span>, <span class="va">survival_fit_all</span>,</span>
 <span>            prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">3</span>, <span class="fl">0.5</span><span class="op">)</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>            <span class="va">trans</span><span class="op">$</span><span class="va">survival_variable_all</span>, <span class="va">trans</span><span class="op">$</span><span class="va">survival_trans_function</span>,</span>
+<span>            <span class="cn">NULL</span>, <span class="cn">NULL</span>,</span>
 <span>            bandcount1 <span class="op">=</span> <span class="fl">10</span>, bandcount2 <span class="op">=</span> <span class="fl">20</span>, bandcount3 <span class="op">=</span> <span class="fl">50</span><span class="op">)</span></span></code></pre></div>
 <p><img src="plotting_files/figure-html/predict-plot-1.png" class="r-plt" alt="Prediction plot for patient 2 at year 5: the observed bilirubin history up to year 5, the predicted future bilirubin with widening uncertainty bands from year 5 to 8, and the predicted risk of the two event types growing with the horizon, death to about 0.25 by year 8 and transplantation staying near 0." width="100%"></p>
 </div>
@@ -312,11 +321,10 @@ event type, and the predicted future bilirubin.</p>
 </h3>
 <p>Here the window is fixed at one year and the landmark moves, so each
 point uses more of the patient’s history.</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/riskPlot.html">riskPlot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">patient</span><span class="op">)</span>, <span class="va">long_fit_all</span>, <span class="va">survival_fit_all</span>,</span>
 <span>         prediction_time <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">3</span>, <span class="fl">4</span>, <span class="fl">5</span><span class="op">)</span>, bio_i <span class="op">=</span> <span class="fl">1</span>, horizon <span class="op">=</span> <span class="fl">1</span>,</span>
-<span>         time_variable <span class="op">=</span> <span class="st">"year"</span>, <span class="va">trans</span><span class="op">$</span><span class="va">survival_variable_all</span>,</span>
-<span>         <span class="va">trans</span><span class="op">$</span><span class="va">survival_trans_function</span>, bandcount1 <span class="op">=</span> <span class="fl">10</span>, bandcount2 <span class="op">=</span> <span class="fl">20</span><span class="op">)</span></span></code></pre></div>
+<span>         time_variable <span class="op">=</span> <span class="st">"year"</span>, <span class="cn">NULL</span>, <span class="cn">NULL</span>, bandcount1 <span class="op">=</span> <span class="fl">10</span>, bandcount2 <span class="op">=</span> <span class="fl">20</span><span class="op">)</span></span></code></pre></div>
 <p><img src="plotting_files/figure-html/risk-plot-1.png" class="r-plt" alt="Patient 2's bilirubin history from year 0 to 5 together with the predicted one-year risks of the two event types at landmarks 1 to 5; the risk of death rises slowly as bilirubin increases, and the transplantation risk stays near 0." width="100%"></p>
 </div>
 <div class="section level3">
@@ -326,13 +334,13 @@ point uses more of the patient’s history.</p>
 <p>The predicted distribution of bilirubin one year after the landmark,
 for three patients, with the most likely value marked by a dashed
 line.</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">three</span> <span class="op">&lt;-</span> <span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">4</span>, <span class="fl">5</span><span class="op">)</span> <span class="op">&amp;</span> <span class="va">pbc3</span><span class="op">$</span><span class="va">year</span> <span class="op">&lt;=</span> <span class="fl">3</span>, <span class="op">]</span></span>
 <span><span class="va">three</span><span class="op">$</span><span class="va">years</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span>
 <span><span class="va">three</span><span class="op">$</span><span class="va">status4</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span>
 <span><span class="va">pred</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/predictLongitudinal.html">predictLongitudinal</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">three</span>, <span class="va">three</span><span class="op">)</span>, <span class="va">long_fit_all</span>, <span class="va">survival_fit_all</span>,</span>
 <span>                            prediction_time <span class="op">=</span> <span class="fl">3</span>, horizon <span class="op">=</span> <span class="fl">1</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>                            <span class="va">trans</span><span class="op">$</span><span class="va">survival_variable_all</span>, <span class="va">trans</span><span class="op">$</span><span class="va">survival_trans_function</span>,</span>
+<span>                            <span class="cn">NULL</span>, <span class="cn">NULL</span>,</span>
 <span>                            bio_i <span class="op">=</span> <span class="fl">1</span>, bandcount2 <span class="op">=</span> <span class="fl">20</span>, bandcount3 <span class="op">=</span> <span class="fl">50</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">pred</span><span class="op">)</span></span></code></pre></div>
 <p><img src="plotting_files/figure-html/predict-longitudinal-1.png" class="r-plt" alt="Predicted density curves of bilirubin one year after year 3 for patients 2, 4 and 5, each with a dashed line at its most likely value; the curves have similar spread and are centred at increasing values, patient 2 lowest and patient 5 highest." width="100%"></p>
@@ -349,17 +357,17 @@ chosen times. Its <code><a href="https://rdrr.io/r/graphics/plot.default.html" c
 </h3>
 <p>Patient 2’s history up to year 5, as above, with 500 futures over
 years 5 to 12.</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sims</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulateTrajectory.html">simulateTrajectory</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">patient</span><span class="op">)</span>, <span class="va">long_fit_all</span>, <span class="va">survival_fit_all</span>,</span>
 <span>                           prediction_time <span class="op">=</span> <span class="fl">5</span>, times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">5</span>, <span class="fl">12</span>, <span class="fl">0.5</span><span class="op">)</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>                           <span class="va">trans</span><span class="op">$</span><span class="va">survival_variable_all</span>, <span class="va">trans</span><span class="op">$</span><span class="va">survival_trans_function</span>,</span>
+<span>                           <span class="cn">NULL</span>, <span class="cn">NULL</span>,</span>
 <span>                           n_sim <span class="op">=</span> <span class="fl">500</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
 <p><code>plot(sims)</code> draws 30 of the simulated trajectories in
 grey, the median and 90% interval of the draws at each time in blue, and
 the measurements the draws are conditioned on as points. A draw stops at
 its event, so at later times the band describes the draws still
 event-free.</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">sims</span><span class="op">)</span></span></code></pre></div>
 <p><img src="plotting_files/figure-html/simulate-trajectory-plot-1.png" class="r-plt" alt="Simulated futures of patient 2 from year 5 to 12, one panel per biomarker: the observed measurements up to year 5 as points, 30 simulated trajectories as grey lines, and the median and 90% interval of the draws as a blue line and band. The median bilirubin rises from about 1 at year 5 to about 2 at year 12, and the median albumin falls from about 3.3 to about 2.4, with the band widening over time." width="100%"></p>
 <p><code>plot(sims, which = "event")</code> draws the cumulative
@@ -367,7 +375,7 @@ incidence of each event type (<code>status4 = 0</code> is death,
 <code>status4 = 1</code> transplantation) computed from the drawn event
 times. Draws whose event comes after the last follow-up time (14.3
 years) are counted as event-free through it.</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">sims</span>, which <span class="op">=</span> <span class="st">"event"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="plotting_files/figure-html/simulate-event-plot-1.png" class="r-plt" alt="Cumulative incidence of death and transplantation for patient 2 after year 5, computed from 500 simulated event times: death rises to about 0.83 by year 14.3, mostly between years 8 and 11, and transplantation stays below 0.05; 14% of the draws are event-free through year 14.3." width="100%"></p>
 </div>
@@ -378,7 +386,7 @@ years) are counted as event-free through it.</p>
 given their baseline covariates alone. Here 200 synthetic patients, with
 ages and sexes resampled from <code>pbc3</code>, get one future
 each.</p>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">baseline</span> <span class="op">&lt;-</span> <span class="va">pbc3</span><span class="op">[</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/duplicated.html" class="external-link">duplicated</a></span><span class="op">(</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"age"</span>, <span class="st">"sex"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="va">cohort</span> <span class="op">&lt;-</span> <span class="va">baseline</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">baseline</span><span class="op">)</span>, <span class="fl">200</span>, replace <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>, <span class="op">]</span></span>
@@ -388,15 +396,15 @@ each.</p>
 <span><span class="va">cohort</span><span class="op">$</span><span class="va">albumin</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span>
 <span><span class="va">synthetic</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulateTrajectory.html">simulateTrajectory</a></span><span class="op">(</span><span class="va">cohort</span>, <span class="va">long_fit_all</span>, <span class="va">survival_fit_all</span>,</span>
 <span>                                prediction_time <span class="op">=</span> <span class="fl">0</span>, times <span class="op">=</span> <span class="fl">0</span><span class="op">:</span><span class="fl">10</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>                                <span class="va">trans</span><span class="op">$</span><span class="va">survival_variable_all</span>, <span class="va">trans</span><span class="op">$</span><span class="va">survival_trans_function</span>,</span>
+<span>                                <span class="cn">NULL</span>, <span class="cn">NULL</span>,</span>
 <span>                                n_sim <span class="op">=</span> <span class="fl">1</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
 <p>The plot now pools one draw from each of the 200 patients, so it
 shows the spread of the cohort rather than one patient’s uncertainty.
 Use <code>id</code> to plot a subset of the patients.</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">synthetic</span><span class="op">)</span></span></code></pre></div>
 <p><img src="plotting_files/figure-html/synthetic-trajectory-plot-1.png" class="r-plt" alt="Simulated trajectories of a synthetic cohort of 200 patients from year 0 to 10, one panel per biomarker, with 30 trajectories as grey lines and the median and 90% interval of the cohort in blue: median bilirubin stays near 0 and falls slightly after year 7, median albumin stays between about 3.5 and 3.9, and both bands are wide throughout." width="100%"></p>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">synthetic</span>, which <span class="op">=</span> <span class="st">"event"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="plotting_files/figure-html/synthetic-event-plot-1.png" class="r-plt" alt="Cumulative incidence of death and transplantation in the synthetic cohort from year 0 to 14.3: death rises steadily to about 0.5 and transplantation to about 0.12; 37% of the synthetic patients are event-free through year 14.3." width="100%"></p>
 <p>See <code><a href="../reference/simulateTrajectory.html">?simulateTrajectory</a></code> for how the draws are made and
@@ -410,7 +418,7 @@ follow-up are handled.</p>
 <p>Performance measured on the data the model was fit on is optimistic.
 Here we split the patients at random, fit the sub-models on two thirds
 of them, and evaluate on the remaining third.</p>
-<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
 <span><span class="va">ids</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span><span class="op">)</span></span>
 <span><span class="va">train_ids</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample</a></span><span class="op">(</span><span class="va">ids</span>, <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fl">2</span> <span class="op">/</span> <span class="fl">3</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">ids</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
@@ -431,10 +439,10 @@ patients who have the event from those who do not (0.5 is chance, 1 is
 perfect); the Brier score is the mean squared error of the risks (lower
 is better). Censoring is handled by inverse probability of censoring
 weighting.</p>
-<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/performancePlot.html">performancePlot</a></span><span class="op">(</span><span class="va">test</span>, <span class="va">long_train</span>, <span class="va">survival_train</span>,</span>
 <span>                prediction_time <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">3</span>, <span class="fl">4</span>, <span class="fl">5</span><span class="op">)</span>, horizon <span class="op">=</span> <span class="fl">2</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>                <span class="va">trans</span><span class="op">$</span><span class="va">survival_variable_all</span>, <span class="va">trans</span><span class="op">$</span><span class="va">survival_trans_function</span>,</span>
+<span>                <span class="cn">NULL</span>, <span class="cn">NULL</span>,</span>
 <span>                bandcount1 <span class="op">=</span> <span class="fl">20</span>, bandcount2 <span class="op">=</span> <span class="fl">80</span><span class="op">)</span></span>
 <span><span class="co">#&gt; AUC is undefined (no cases or no event-free subjects in the window) at some landmarks; those points are left out.</span></span></code></pre></div>
 <p><img src="plotting_files/figure-html/performance-1.png" class="r-plt" alt="Time-dependent AUC and Brier score at landmarks 1 to 5 for death and transplantation on the test patients; AUCs are well above the chance line of 0.5 and Brier scores stay below 0.1, with the transplantation AUC missing at landmark 1." width="100%"></p>
@@ -453,10 +461,10 @@ group’s mean predicted risk is plotted against the risk actually
 observed in it. Points near the diagonal mean the predictions are
 accurate; below it, the model overestimates the risk, above it, it
 underestimates it.</p>
-<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/calibrationPlot.html">calibrationPlot</a></span><span class="op">(</span><span class="va">test</span>, <span class="va">long_train</span>, <span class="va">survival_train</span>,</span>
 <span>                prediction_time <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">4</span><span class="op">)</span>, horizon <span class="op">=</span> <span class="fl">2</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>                <span class="va">trans</span><span class="op">$</span><span class="va">survival_variable_all</span>, <span class="va">trans</span><span class="op">$</span><span class="va">survival_trans_function</span>,</span>
+<span>                <span class="cn">NULL</span>, <span class="cn">NULL</span>,</span>
 <span>                n_groups <span class="op">=</span> <span class="fl">4</span>, bandcount1 <span class="op">=</span> <span class="fl">20</span>, bandcount2 <span class="op">=</span> <span class="fl">80</span><span class="op">)</span></span></code></pre></div>
 <p><img src="plotting_files/figure-html/calibration-1.png" class="r-plt" alt="Calibration plots for landmarks 2 and 4 and the two event types: mean predicted against observed risk in four risk groups with 95% confidence intervals; the points lie near the diagonal, with wide intervals where few events occurred." width="100%"></p>
 <p>With only about a hundred test patients, and few transplants among

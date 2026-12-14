@@ -94,27 +94,32 @@ predictions</strong>: given a patient’s longitudinal history up to some
 <code>prediction_time</code>, predict their risk of an event (and, if
 desired, their future biomarker values) conditional on survival to that
 point.</p>
-<p>Fitting and prediction is a four-step pipeline:</p>
+<p>The model factorizes the joint distribution of the event time
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>
+and the biomarkers
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>
+as
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>T</mi><mo stretchy="false" form="postfix">)</mo><mspace width="0.167em"></mspace><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>∣</mo><mi>T</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">f(T)\,f(Y \mid T)</annotation></semantics></math>:
+a survival sub-model for
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>
+and a longitudinal sub-model, one mixed model per biomarker, with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>
+as a covariate. Two functions do the work:</p>
 <ol style="list-style-type: decimal">
 <li>
-<code><a href="../reference/survivalSub.html">survivalSub()</a></code> fits the marginal survival sub-model
-(and, optionally, a competing-risks sub-model).</li>
+<code><a href="../reference/fitBJM.html">fitBJM()</a></code> fits both sub-models;</li>
 <li>
-<code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code> fits the longitudinal sub-model(s),
-one per biomarker.</li>
-<li>
-<code><a href="../reference/predictRisk.html">predictRisk()</a></code> combines the two fits to predict a
-patient’s event risk over a future horizon.</li>
-<li>
-<code><a href="../reference/predictLongitudinal.html">predictLongitudinal()</a></code> additionally predicts a future
-value of one or more specific biomarkers.</li>
+<code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> combines them to predict a patient’s event
+risk over a future horizon, a biomarker’s future value, or the
+distribution of the event time.</li>
 </ol>
-<p>This vignette walks through all four steps on the <code>pbc3</code>
-data set that ships with the package, then covers two practical
-questions that come up once the mechanics are working: how to choose the
-<code>bandcount1</code>/ <code>bandcount2</code>/<code>bandcount3</code>
+<p>This vignette walks through both on the <code>pbc3</code> data set
+that ships with the package, shows the two sub-models inside the fit,
+and covers two practical questions that come up once the mechanics are
+working: how to choose the
+<code>bandcount1</code>/<code>bandcount2</code>/<code>bandcount3</code>
 numerical-integration tuning parameters, and what happens when the
-pipeline functions are called with malformed inputs.</p>
+functions are called with malformed inputs.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://wenhaoli18.github.io/BJM/">BJM</a></span><span class="op">)</span></span>
 <span><span class="co">#&gt; Loading required package: survival</span></span>
@@ -126,26 +131,250 @@ event-time variables (<code>years</code>, <code>status3</code>, …) that
 are also constant within patient.</p>
 </div>
 <div class="section level2">
-<h2 id="step-1-fit-the-survival-sub-model-with-survivalsub">Step 1: Fit the survival sub-model with
-<code>survivalSub()</code><a class="anchor" aria-label="anchor" href="#step-1-fit-the-survival-sub-model-with-survivalsub"></a>
+<h2 id="fit-the-model-with-fitbjm">Fit the model with <code>fitBJM()</code><a class="anchor" aria-label="anchor" href="#fit-the-model-with-fitbjm"></a>
 </h2>
-<p><code><a href="../reference/survivalSub.html">survivalSub()</a></code> needs one row per patient, so we first
-drop the repeated longitudinal rows. <code>form_marginal_surv</code> is
-a standard <code><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">survival::Surv()</a></code> formula for the overall event.
-<code>form_conditional_cr</code> is optional: supply it when there is
-more than one competing event type and you want to predict
+<p><code><a href="../reference/fitBJM.html">fitBJM()</a></code> takes the survival data, one row per patient,
+and the longitudinal data, in long format, for <strong>every</strong>
+patient.</p>
+<ul>
+<li>
+<code>form_marginal_surv</code> is a standard
+<code><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">survival::Surv()</a></code> formula for the overall event, here death
+or transplantation (<code>status3</code>), with its covariates.</li>
+<li>
+<code>form_conditional_cr</code> is optional: supply it when there
+is more than one competing event type and you want to predict
 event-specific risk (here, <code>status4</code> distinguishes the two
-causes among patients who had <em>some</em> event).</p>
+causes among patients who had <em>some</em> event).</li>
+<li>
+<code>long_sub_fixed</code> and <code>long_sub_random</code> give
+each biomarker’s fixed-effects and random-effects formula, as
+same-length, same-order lists. The event time <code>years</code> enters
+the fixed effects, here through
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mi>T</mi><mi>/</mi><mn>5</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\exp(-T/5)</annotation></semantics></math>
+and its interaction with the visit time <code>year</code>: this is what
+links the biomarkers to the event.</li>
+<li>
+<code>time_variable</code> names the visit-time column.</li>
+</ul>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">data_survival_fitting</span> <span class="op">&lt;-</span> <span class="va">pbc3</span><span class="op">[</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/duplicated.html" class="external-link">duplicated</a></span><span class="op">(</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span><span class="op">)</span>, <span class="op">]</span></span>
+<code class="sourceCode R"><span><span class="va">pbc3_surv</span> <span class="op">&lt;-</span> <span class="va">pbc3</span><span class="op">[</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/duplicated.html" class="external-link">duplicated</a></span><span class="op">(</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span><span class="op">)</span>, <span class="op">]</span></span>
 <span></span>
-<span><span class="va">survival_fit_all</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/survivalSub.html">survivalSub</a></span><span class="op">(</span></span>
-<span>  <span class="va">data_survival_fitting</span>,</span>
-<span>  form_marginal_surv <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">years</span>, <span class="va">status3</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>,</span>
-<span>  form_conditional_cr <span class="op">=</span> <span class="va">status4</span> <span class="op">~</span> <span class="va">years</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span></span>
+<span><span class="va">long_sub_fixed</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>  <span class="st">"serBilir"</span> <span class="op">=</span> <span class="va">serBilir</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">year</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="va">years</span> <span class="op">/</span> <span class="fl">5</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  <span class="st">"albumin"</span>  <span class="op">=</span> <span class="va">albumin</span>  <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">year</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="va">years</span> <span class="op">/</span> <span class="fl">5</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">long_sub_random</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>  <span class="st">"serBilir"</span> <span class="op">=</span> <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span>,</span>
+<span>  <span class="st">"albumin"</span>  <span class="op">=</span> <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span></span>
 <span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">survival_fit_all</span></span>
+<span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitBJM.html">fitBJM</a></span><span class="op">(</span></span>
+<span>  data_survival <span class="op">=</span> <span class="va">pbc3_surv</span>,</span>
+<span>  data_fit_all <span class="op">=</span> <span class="va">pbc3</span>,</span>
+<span>  form_marginal_surv <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">years</span>, <span class="va">status3</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>,</span>
+<span>  form_conditional_cr <span class="op">=</span> <span class="va">status4</span> <span class="op">~</span> <span class="va">years</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>,</span>
+<span>  long_sub_fixed <span class="op">=</span> <span class="va">long_sub_fixed</span>,</span>
+<span>  long_sub_random <span class="op">=</span> <span class="va">long_sub_random</span>,</span>
+<span>  time_variable <span class="op">=</span> <span class="st">"year"</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">fit</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Backward joint model (fitBJM, exact EM)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;   169 subjects with an event, 143 censored; event time held constant beyond 14.31</span></span>
+<span><span class="co">#&gt;   EM converged after 63 iterations; observed-data log-likelihood -2229.61 (28 parameters)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Longitudinal sub-model, fixed effects (maximum likelihood):</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;   [1] serBilir</span></span>
+<span><span class="co">#&gt;                        estimate std_error</span></span>
+<span><span class="co">#&gt; (Intercept)            0.358400  0.250800</span></span>
+<span><span class="co">#&gt; age                   -0.012690  0.003991</span></span>
+<span><span class="co">#&gt; sex                   -0.063030  0.128900</span></span>
+<span><span class="co">#&gt; year                   0.009129  0.014130</span></span>
+<span><span class="co">#&gt; I(exp(-years/5))       2.705000  0.164100</span></span>
+<span><span class="co">#&gt; year:I(exp(-years/5))  0.753800  0.057110</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;   [2] albumin</span></span>
+<span><span class="co">#&gt;                        estimate std_error</span></span>
+<span><span class="co">#&gt; (Intercept)            4.173000  0.104100</span></span>
+<span><span class="co">#&gt; age                   -0.004822  0.001647</span></span>
+<span><span class="co">#&gt; sex                   -0.155200  0.053170</span></span>
+<span><span class="co">#&gt; year                  -0.039930  0.006978</span></span>
+<span><span class="co">#&gt; I(exp(-years/5))      -0.792300  0.077750</span></span>
+<span><span class="co">#&gt; year:I(exp(-years/5)) -0.311200  0.034700</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Event-type model:</span></span>
+<span><span class="co">#&gt; (Intercept)       years         age         sex </span></span>
+<span><span class="co">#&gt;     5.65600    -0.02898    -0.15300     0.02109 </span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; predict(x, newdata, prediction_time, horizon) makes dynamic predictions.</span></span></code></pre></div>
+<p>The longitudinal sub-model has the event time as a covariate, and 143
+of the 312 patients are censored: for them only
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mo>&gt;</mo><mi>C</mi></mrow><annotation encoding="application/x-tex">T &gt; C</annotation></semantics></math>
+is known. Leaving them out, as fitting the mixed models to the patients
+with an event would, learns
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi><mo stretchy="false" form="prefix">(</mo><mi>Y</mi><mo>∣</mo><mi>T</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">f(Y \mid T)</annotation></semantics></math>
+only from the events, which are mostly the early ones, and extrapolates
+it to the long event times of the patients doing well; predicted risks
+then come out too high, increasingly so at later landmarks.
+<code><a href="../reference/fitBJM.html">fitBJM()</a></code> keeps them: a censored patient contributes the
+probability of their measurements averaged over the event times after
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>C</mi><annotation encoding="application/x-tex">C</annotation></semantics></math>,
+weighted by the survival sub-model. With the default
+<code>method = "em"</code> this observed-data likelihood is maximized
+exactly; the printout shows the EM’s convergence and the fixed effects
+with their standard errors. Without censored patients the fit is the
+usual maximum-likelihood fit of the mixed models.</p>
+<p>How the event time enters matters.
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mi>T</mi><mi>/</mi><mn>5</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\exp(-T/5)</annotation></semantics></math>
+changes most when the event is near and levels off when it is far: a
+patient’s biomarkers look much the same whether their event is 10 or 15
+years away. A term linear in <code>years</code> would have them keep
+changing at the same rate however far away the event is.
+<code>fit$loglik</code>, the observed-data log-likelihood, compares
+forms fit to the same data (higher is better; penalize by
+<code>fit$n_parameters</code>, as in AIC, when the numbers of parameters
+differ):</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_linear</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitBJM.html">fitBJM</a></span><span class="op">(</span></span>
+<span>  data_survival <span class="op">=</span> <span class="va">pbc3_surv</span>,</span>
+<span>  data_fit_all <span class="op">=</span> <span class="va">pbc3</span>,</span>
+<span>  form_marginal_surv <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">years</span>, <span class="va">status3</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>,</span>
+<span>  form_conditional_cr <span class="op">=</span> <span class="va">status4</span> <span class="op">~</span> <span class="va">years</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>,</span>
+<span>  long_sub_fixed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>    <span class="st">"serBilir"</span> <span class="op">=</span> <span class="va">serBilir</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">year</span> <span class="op">*</span> <span class="va">years</span>,</span>
+<span>    <span class="st">"albumin"</span>  <span class="op">=</span> <span class="va">albumin</span>  <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">year</span> <span class="op">*</span> <span class="va">years</span></span>
+<span>  <span class="op">)</span>,</span>
+<span>  long_sub_random <span class="op">=</span> <span class="va">long_sub_random</span>,</span>
+<span>  time_variable <span class="op">=</span> <span class="st">"year"</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>exp5 <span class="op">=</span> <span class="va">fit</span><span class="op">$</span><span class="va">loglik</span>, linear <span class="op">=</span> <span class="va">fit_linear</span><span class="op">$</span><span class="va">loglik</span><span class="op">)</span></span>
+<span><span class="co">#&gt;      exp5    linear </span></span>
+<span><span class="co">#&gt; -2229.614 -2249.198</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>exp5 <span class="op">=</span> <span class="va">fit</span><span class="op">$</span><span class="va">n_parameters</span>, linear <span class="op">=</span> <span class="va">fit_linear</span><span class="op">$</span><span class="va">n_parameters</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   exp5 linear </span></span>
+<span><span class="co">#&gt;     28     28</span></span></code></pre></div>
+<p>The linear form fits clearly worse, and in cross-validation on
+<code>pbc3</code> it underestimated the risk of death, while
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mi>T</mi><mi>/</mi><mn>5</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\exp(-T/5)</annotation></semantics></math>
+and a natural spline in <code>years</code> were calibrated; the “Many
+censored subjects” article on the package website has the details.</p>
+<p>Two other kinds of data use the same function. An interval-censored
+outcome, <code>Surv(L, R, type = "interval2")</code>, where the event is
+only known to lie between two visits, is fit by imputing the event time;
+ordinal biomarkers (<code>biomarker_type</code>) are fit by stochastic
+EM (<code>method = "sem"</code>). The articles on the package website
+cover both.</p>
+</div>
+<div class="section level2">
+<h2 id="missing-biomarker-values">Missing biomarker values<a class="anchor" aria-label="anchor" href="#missing-biomarker-values"></a>
+</h2>
+<p>The mixed models use every visit at which a biomarker was measured,
+which is already valid when values are missing at random, so incomplete
+follow-up usually needs no special treatment.
+<code><a href="../reference/imputeLongitudinal.html">imputeLongitudinal()</a></code> can fill in missing biomarker values
+first, which helps mainly when many patients never had some biomarker
+measured; see the <a href="https://wenhaoli18.github.io/BJM/articles/missing-data-imputation.html">Missing
+data imputation</a> article on the package website.</p>
+</div>
+<div class="section level2">
+<h2 id="predict-event-risk-with-predict">Predict event risk with <code>predict()</code><a class="anchor" aria-label="anchor" href="#predict-event-risk-with-predict"></a>
+</h2>
+<p>To predict for a patient, pass their measurements <em>up to</em>
+<code>prediction_time</code> — later measurements would not be available
+yet in a real prediction setting. Below we predict, for patient 2, the
+risk of each event type within one year of <code>year = 5</code>.</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">history</span> <span class="op">&lt;-</span> <span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span> <span class="op">==</span> <span class="fl">2</span> <span class="op">&amp;</span> <span class="va">pbc3</span><span class="op">$</span><span class="va">year</span> <span class="op">&lt;=</span> <span class="fl">5</span>, <span class="op">]</span></span>
+<span></span>
+<span><span class="va">risk</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="va">history</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">risk</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; =================================================================</span></span>
+<span><span class="co">#&gt;  Dynamic Prediction - Event Risk</span></span>
+<span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
+<span><span class="co">#&gt;   Competing risks   : Yes</span></span>
+<span><span class="co">#&gt;   Subjects          : 1</span></span>
+<span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;  Subject Cause 1 Risk Cause 2 Risk Total Risk</span></span>
+<span><span class="co">#&gt;        2       0.0362       0.0016     0.0378</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; =================================================================</span></span></code></pre></div>
+<p><code>risk_prob_1</code> and <code>risk_prob_2</code> are the
+predicted probabilities of experiencing each of the two competing event
+types (here death and transplantation, <code>status4</code> = 0 and 1)
+within the one-year horizon, conditional on the patient’s longitudinal
+history and survival to <code>prediction_time</code>.
+(<code>risk_prob_2</code> is <code>NULL</code> when the model was fit
+without <code>form_conditional_cr</code>.)</p>
+<p><code>newdata</code> holds one data frame used for every biomarker,
+or a list with one per biomarker. It needs the visit time, the
+biomarkers and the covariates of the formulas, but not the patient’s
+event time or event type, which are unknown at the time of prediction.
+Several patients are predicted at once by passing all their rows.</p>
+<p><code><a href="../reference/riskPlot.html">riskPlot()</a></code> draws a patient’s predicted risks at several
+landmarks, each from the history up to it, with a biomarker’s observed
+values (<code>bio_i</code>). Given the whole follow-up, it also marks
+how that ended. Patient 81’s risk of death within a year rose with their
+serum bilirubin, and they died shortly before year 7:</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/riskPlot.html">riskPlot</a></span><span class="op">(</span><span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span> <span class="op">==</span> <span class="fl">81</span>, <span class="op">]</span>, <span class="va">fit</span>, prediction_time <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">6</span>, horizon <span class="op">=</span> <span class="fl">1</span>, bio_i <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
+<p><img src="BJM-intro_files/figure-html/risk-plot-1.png" class="r-plt" alt="" width="100%"></p>
+</div>
+<div class="section level2">
+<h2 id="predict-a-future-biomarker-value">Predict a future biomarker value<a class="anchor" aria-label="anchor" href="#predict-a-future-biomarker-value"></a>
+</h2>
+<p><code>type = "longitudinal"</code> answers a different question: not
+<em>whether</em> an event happens, but what a biomarker’s value is
+likely to be at <code>prediction_time + horizon</code>, conditional on
+survival to that time. <code>bio_i</code> selects the biomarker(s) by
+position (<code>1</code> = <code>serBilir</code> here); naming exactly
+one biomarker returns a single result, while naming more than one (or
+leaving <code>bio_i = NULL</code> for every biomarker) returns a named
+list of results.</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">bio_pred</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="va">history</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>                    type <span class="op">=</span> <span class="st">"longitudinal"</span>, bio_i <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">bio_pred</span><span class="op">$</span><span class="va">Y_predict</span></span>
+<span><span class="co">#&gt;        2 </span></span>
+<span><span class="co">#&gt; 1.066177</span></span></code></pre></div>
+<p><code>Y_predict</code> is the MAP (most likely) predicted value;
+<code>Y_density</code>/<code>Y_all</code> give the full predicted
+density over a grid of candidate values, which is what
+<code><a href="../reference/predictPlot.html">predictPlot()</a></code> visualizes (see
+<code><a href="../reference/predictPlot.html">?predictPlot</a></code>).</p>
+<p><code>type = "event_time_distribution"</code> gives the predictive
+distribution of the event time itself: its distribution function at
+several horizons and its quantiles, e.g. the 10% quantile is a time the
+patient outlives with probability 0.9.</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="va">history</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">3</span>, <span class="fl">5</span><span class="op">)</span>,</span>
+<span>        type <span class="op">=</span> <span class="st">"event_time_distribution"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; Predictive distribution of the event time at prediction_time = 5</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; P(T &lt;= prediction_time + h | history, T &gt; prediction_time):</span></span>
+<span><span class="co">#&gt;       h1    h3   h5</span></span>
+<span><span class="co">#&gt; 2 0.0376 0.201 0.42</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; Quantiles of T (absolute times):</span></span>
+<span><span class="co">#&gt;    10%  50%  90%</span></span>
+<span><span class="co">#&gt; 2 6.72 10.6 28.2</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="the-two-sub-models">The two sub-models<a class="anchor" aria-label="anchor" href="#the-two-sub-models"></a>
+</h2>
+<p><code>fit$survival_fit_all</code> and <code>fit$long_fit_all</code>
+are the two sub-models, of the same kind as those
+<code><a href="../reference/survivalSub.html">survivalSub()</a></code> and <code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code> fit one at
+a time:</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit</span><span class="op">$</span><span class="va">survival_fit_all</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Call:</span></span>
 <span><span class="co">#&gt; survivalSub(form_marginal_surv = Surv(years, status3) ~ age + sex,</span></span>
@@ -187,142 +416,19 @@ causes among patients who had <em>some</em> event).</p>
 <span><span class="co">#&gt; ---</span></span>
 <span><span class="co">#&gt; Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;   Null deviance     : 154.94  on 168 df</span></span>
-<span><span class="co">#&gt;   Residual deviance : 115.05  on 165 df</span></span>
-<span><span class="co">#&gt;   AIC : 123.05</span></span>
+<span><span class="co">#&gt;   Fit by fitBJM() to every subject, the censored with their posterior event</span></span>
+<span><span class="co">#&gt;   time and type; standard errors from the observed information.</span></span>
 <span><span class="co">#&gt;   Time effect held constant beyond years = 13.89 (cr_time_cap)</span></span>
 <span><span class="co">#&gt; =================================================================</span></span></code></pre></div>
-</div>
-<div class="section level2">
-<h2 id="step-2-fit-the-longitudinal-sub-models-with-longitudinalsub">Step 2: Fit the longitudinal sub-models with
-<code>longitudinalSub()</code><a class="anchor" aria-label="anchor" href="#step-2-fit-the-longitudinal-sub-models-with-longitudinalsub"></a>
-</h2>
-<p>Each biomarker gets its own fixed-effects formula and random-effects
-formula, supplied as same-length, same-order lists.
-<code>data_fit_all</code> is a matching list of fitting data sets (one
-per biomarker) — or a single <code>data.frame</code> that is reused for
-every biomarker, if all biomarkers are fit on the same data. Here we fit
-two biomarkers, <code>serBilir</code> and <code>albumin</code>, on the
-complete-case subset.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">long_sub_fixed</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
-<span>  <span class="st">"serBilir"</span> <span class="op">=</span> <span class="va">serBilir</span> <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="op">(</span><span class="va">years</span><span class="op">)</span> <span class="op">+</span> <span class="op">(</span><span class="va">years</span><span class="op">)</span> <span class="op">*</span> <span class="va">year</span>,</span>
-<span>  <span class="st">"albumin"</span>  <span class="op">=</span> <span class="va">albumin</span>  <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="op">(</span><span class="va">years</span><span class="op">)</span> <span class="op">+</span> <span class="op">(</span><span class="va">years</span><span class="op">)</span> <span class="op">*</span> <span class="va">year</span></span>
-<span><span class="op">)</span></span>
-<span><span class="va">long_sub_random</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
-<span>  <span class="st">"serBilir"</span> <span class="op">=</span> <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span>,</span>
-<span>  <span class="st">"albumin"</span>  <span class="op">=</span> <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span></span>
-<span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">data_fit_all</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">status3</span> <span class="op">==</span> <span class="fl">1</span>, <span class="op">]</span>, <span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">status3</span> <span class="op">==</span> <span class="fl">1</span>, <span class="op">]</span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">long_fit_all</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span><span class="va">data_fit_all</span>, <span class="va">long_sub_fixed</span>, <span class="va">long_sub_random</span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">long_fit_all</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Call:</span></span>
-<span><span class="co">#&gt; longitudinalSub(M = 2 longitudinal outcomes)</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; =================================================================</span></span>
-<span><span class="co">#&gt;  Longitudinal Sub-model(s)</span></span>
-<span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
-<span><span class="co">#&gt;  [1] serBilir (continuous)</span></span>
-<span><span class="co">#&gt;  Formula: serBilir ~ year + age + sex + (years) + (years) * year</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;                 Value        SE      t  p-value    </span></span>
-<span><span class="co">#&gt; (Intercept)  2.424554  0.384604  6.304 5.13e-10 ***</span></span>
-<span><span class="co">#&gt; year         0.442242  0.042957 10.295  &lt; 2e-16 ***</span></span>
-<span><span class="co">#&gt; age         -0.011675  0.005785 -2.018   0.0439 *  </span></span>
-<span><span class="co">#&gt; sex          0.078449  0.167140  0.469   0.6390    </span></span>
-<span><span class="co">#&gt; years       -0.204130  0.021557 -9.469  &lt; 2e-16 ***</span></span>
-<span><span class="co">#&gt; year:years  -0.027852  0.006112 -4.557 6.12e-06 ***</span></span>
-<span><span class="co">#&gt; ---</span></span>
-<span><span class="co">#&gt; Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;   Residual std. error (sigma): 0.4186</span></span>
-<span><span class="co">#&gt;   n (subjects) = 169,  N (observations) = 872</span></span>
-<span><span class="co">#&gt;   Log-likelihood: -772.87</span></span>
-<span><span class="co">#&gt;   AIC: 1565.74,  BIC: 1613.45</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
-<span><span class="co">#&gt;  [2] albumin (continuous)</span></span>
-<span><span class="co">#&gt;  Formula: albumin ~ year + age + sex + (years) + (years) * year</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;                 Value        SE      t  p-value    </span></span>
-<span><span class="co">#&gt; (Intercept)  3.578828  0.150261 23.817  &lt; 2e-16 ***</span></span>
-<span><span class="co">#&gt; year        -0.219541  0.026452 -8.300 5.36e-16 ***</span></span>
-<span><span class="co">#&gt; age         -0.006625  0.002261 -2.930  0.00350 ** </span></span>
-<span><span class="co">#&gt; sex         -0.170236  0.064981 -2.620  0.00899 ** </span></span>
-<span><span class="co">#&gt; years        0.077939  0.008732  8.926  &lt; 2e-16 ***</span></span>
-<span><span class="co">#&gt; year:years   0.010955  0.003585  3.056  0.00233 ** </span></span>
-<span><span class="co">#&gt; ---</span></span>
-<span><span class="co">#&gt; Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;   Residual std. error (sigma): 0.3121</span></span>
-<span><span class="co">#&gt;   n (subjects) = 169,  N (observations) = 872</span></span>
-<span><span class="co">#&gt;   Log-likelihood: -386.29</span></span>
-<span><span class="co">#&gt;   AIC: 792.58,  BIC: 840.29</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; =================================================================</span></span>
-<span><span class="co">#&gt;  Multivariate Random-Effects Covariance Matrix (D)</span></span>
-<span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
-<span><span class="co">#&gt;               (Intercept)_1  year_1 (Intercept)_2  year_2</span></span>
-<span><span class="co">#&gt; (Intercept)_1        0.6012 -0.0231       -0.0473 -0.0070</span></span>
-<span><span class="co">#&gt; year_1              -0.0231  0.0193        0.0121 -0.0050</span></span>
-<span><span class="co">#&gt; (Intercept)_2       -0.0473  0.0121        0.0721 -0.0044</span></span>
-<span><span class="co">#&gt; year_2              -0.0070 -0.0050       -0.0044  0.0050</span></span>
-<span><span class="co">#&gt; =================================================================</span></span></code></pre></div>
-</div>
-<div class="section level2">
-<h2 id="missing-biomarker-values">Missing biomarker values<a class="anchor" aria-label="anchor" href="#missing-biomarker-values"></a>
-</h2>
-<p><code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code> fits each biomarker’s mixed model on
-every visit at which that biomarker was measured, which is already valid
-when values are missing at random, so incomplete follow-up usually needs
-no special treatment. <code><a href="../reference/imputeLongitudinal.html">imputeLongitudinal()</a></code> can fill in
-missing biomarker values first, which helps mainly when many patients
-never had some biomarker measured; see the <a href="https://wenhaoli18.github.io/BJM/articles/missing-data-imputation.html">Missing
-data imputation</a> article on the package website.</p>
-</div>
-<div class="section level2">
-<h2 id="step-3-predict-event-risk-with-predictrisk">Step 3: Predict event risk with <code>predictRisk()</code><a class="anchor" aria-label="anchor" href="#step-3-predict-event-risk-with-predictrisk"></a>
-</h2>
-<p>To predict for a specific patient, build a
-<code>data_predict_all</code> list (one <code>data.frame</code> per
-biomarker, mirroring <code>data_fit_all</code>) containing only that
-patient’s measurements <em>up to</em> <code>prediction_time</code> —
-later measurements would not be available yet in a real prediction
-setting. Below we predict, for patient 2, the risk of each event type
-within one year of <code>year = 5</code>.</p>
-<p><code>survival_variable_all</code>/<code>survival_trans_function</code>
-describe how the raw event-time variable is transformed for the
-integration grid; see <code><a href="../reference/predictRisk.html">?predictRisk</a></code> for details.</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">survival_variable_all</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"Tyears1"</span>, <span class="st">"Tyears2"</span>, <span class="st">"Tyears3"</span>, <span class="st">"Tyears4"</span><span class="op">)</span></span>
-<span><span class="va">survival_trans_function</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
-<span>  fun1 <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">x</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span>,</span>
-<span>  fun2 <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">x</span> <span class="op">-</span> <span class="fl">3</span><span class="op">)</span>,</span>
-<span>  fun3 <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">x</span> <span class="op">-</span> <span class="fl">5</span><span class="op">)</span>,</span>
-<span>  fun4 <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">x</span> <span class="op">-</span> <span class="fl">7</span><span class="op">)</span></span>
-<span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">data_raw_predict</span> <span class="op">&lt;-</span> <span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span> <span class="op">==</span> <span class="fl">2</span> <span class="op">&amp;</span> <span class="va">pbc3</span><span class="op">$</span><span class="va">year</span> <span class="op">&lt;=</span> <span class="fl">5</span>, <span class="op">]</span></span>
-<span><span class="va">data_predict_all</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">data_raw_predict</span>, <span class="va">data_raw_predict</span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">risk</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/predictRisk.html">predictRisk</a></span><span class="op">(</span></span>
-<span>  <span class="va">data_predict_all</span>, <span class="va">long_fit_all</span>, <span class="va">survival_fit_all</span>,</span>
-<span>  prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">1</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>  <span class="va">survival_variable_all</span>, <span class="va">survival_trans_function</span>,</span>
-<span>  bandcount1 <span class="op">=</span> <span class="fl">10</span>, bandcount2 <span class="op">=</span> <span class="fl">20</span></span>
-<span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning: The longitudinal sub-model has 169 subjects, no more than the 169 with</span></span>
-<span><span class="co">#&gt; an event, while 46% of the 312 subjects in the survival sub-model are censored.</span></span>
-<span><span class="co">#&gt; Fitted on the events only, f(Y | T) extrapolates the event-time effect to the</span></span>
-<span><span class="co">#&gt; long event times of the censored, which can overestimate risk. fitImputedBJM()</span></span>
-<span><span class="co">#&gt; uses the censored subjects too. (Shown once per session;</span></span>
-<span><span class="co">#&gt; options(BJM.check_complete_case = FALSE) turns it off.)</span></span>
-<span></span>
-<span><span class="va">risk</span></span>
+<p><code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> passes them, with the time variable and the
+other settings of the fit, to <code><a href="../reference/predictRisk.html">predictRisk()</a></code>,
+<code><a href="../reference/predictLongitudinal.html">predictLongitudinal()</a></code> and <code><a href="../reference/predictEventTime.html">predictEventTime()</a></code>,
+which can also be called directly, e.g. on sub-models fit
+separately:</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/predictRisk.html">predictRisk</a></span><span class="op">(</span><span class="va">history</span>, <span class="va">fit</span><span class="op">$</span><span class="va">long_fit_all</span>, <span class="va">fit</span><span class="op">$</span><span class="va">survival_fit_all</span>,</span>
+<span>            prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">1</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
+<span>            survival_variable_all <span class="op">=</span> <span class="cn">NULL</span>, survival_trans_function <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; =================================================================</span></span>
 <span><span class="co">#&gt;  Dynamic Prediction - Event Risk</span></span>
@@ -332,75 +438,38 @@ integration grid; see <code><a href="../reference/predictRisk.html">?predictRisk
 <span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  Subject Cause 1 Risk Cause 2 Risk Total Risk</span></span>
-<span><span class="co">#&gt;        2       0.0377       0.0017     0.0393</span></span>
+<span><span class="co">#&gt;        2       0.0362       0.0016     0.0378</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; =================================================================</span></span></code></pre></div>
-<p><code>survival_variable_all</code>/<code>survival_trans_function</code>
-almost always follow the same convention shown above: variables named
-<code>"Tyears1"</code>, <code>"Tyears2"</code>, …, each the absolute
-distance from a fixed cut point. <code><a href="../reference/survivalTrans.html">survivalTrans()</a></code> builds
-exactly that pair from a plain vector of cut points, so you do not have
-to hand-write two matching parallel lists:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">trans</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/survivalTrans.html">survivalTrans</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">3</span>, <span class="fl">5</span>, <span class="fl">7</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="va">trans</span><span class="op">$</span><span class="va">survival_variable_all</span>, <span class="va">survival_variable_all</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] TRUE</span></span>
-<span><span class="va">trans</span><span class="op">$</span><span class="va">survival_trans_function</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">(</span><span class="fl">2</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 1</span></span></code></pre></div>
-<p><code>risk_prob_1</code> and <code>risk_prob_2</code> are the
-predicted probabilities of experiencing each of the two competing event
-types within the one-year horizon, conditional on the patient’s
-longitudinal history and survival to <code>prediction_time</code>.
-(<code>risk_prob_2</code> is <code>NULL</code> whenever
-<code>survival_fit_all</code> was fit without
-<code>form_conditional_cr</code>.)</p>
-</div>
-<div class="section level2">
-<h2 id="step-4-predict-a-future-biomarker-value-with-predictlongitudinal">Step 4: Predict a future biomarker value with
-<code>predictLongitudinal()</code><a class="anchor" aria-label="anchor" href="#step-4-predict-a-future-biomarker-value-with-predictlongitudinal"></a>
-</h2>
-<p><code><a href="../reference/predictLongitudinal.html">predictLongitudinal()</a></code> answers a different question: not
-<em>whether</em> an event happens, but what a specific biomarker’s value
-is likely to be at <code>prediction_time + horizon</code>, conditional
-on survival to that time. <code>bio_i</code> selects the biomarker(s) by
-position in <code>long_fit_all</code> (<code>1</code> =
-<code>serBilir</code> here); naming exactly one biomarker returns a
-single result, while naming more than one (or leaving
-<code>bio_i = NULL</code> for every biomarker) returns a named list of
-results instead, computing the shared, bio_i-independent part of the
-pipeline only once and reusing it across every biomarker.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">bio_pred</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/predictLongitudinal.html">predictLongitudinal</a></span><span class="op">(</span></span>
-<span>  bio_i <span class="op">=</span> <span class="fl">1</span>, <span class="va">data_predict_all</span>, <span class="va">long_fit_all</span>, <span class="va">survival_fit_all</span>,</span>
-<span>  prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">1</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>  <span class="va">survival_variable_all</span>, <span class="va">survival_trans_function</span>,</span>
-<span>  bandcount2 <span class="op">=</span> <span class="fl">20</span>, bandcount3 <span class="op">=</span> <span class="fl">50</span></span>
-<span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">bio_pred</span><span class="op">$</span><span class="va">Y_predict</span></span>
-<span><span class="co">#&gt;        2 </span></span>
-<span><span class="co">#&gt; 1.193408</span></span></code></pre></div>
-<p><code>Y_predict</code> is the MAP (most likely) predicted value;
-<code>Y_density</code>/<code>Y_all</code> give the full predicted
-density over a grid of candidate values, which is what
-<code><a href="../reference/predictPlot.html">predictPlot()</a></code> visualizes (see
-<code><a href="../reference/predictPlot.html">?predictPlot</a></code>).</p>
+<p><code><a href="../reference/predictPlot.html">predictPlot()</a></code>, <code><a href="../reference/riskPlot.html">riskPlot()</a></code>,
+<code><a href="../reference/performancePlot.html">performancePlot()</a></code> and <code><a href="../reference/calibrationPlot.html">calibrationPlot()</a></code> take
+either the fit, as above, or the sub-models with these settings.</p>
+<p>The event time enters <code>long_sub_fixed</code> like any covariate,
+and is best transformed in the formula itself, as
+<code>I(exp(-years / 5))</code> above, or with
+<code>splines::ns(years, knots = c(2, 5))</code>; the “Nonlinear terms”
+vignette also covers terms in the time left to the event. A
+transformation stored as a column of the data instead (such as
+<code>Tyears1</code>, …, <code>Tyears4</code> in <code>pbc3</code>) must
+be named in <code>survival_variable_all</code>, with the function that
+computes it from the event time in <code>survival_trans_function</code>,
+so that <code><a href="../reference/fitBJM.html">fitBJM()</a></code> and the prediction functions can recompute
+it for every candidate event time.</p>
 </div>
 <div class="section level2">
 <h2 id="choosing-bandcount1-bandcount2-bandcount3">Choosing <code>bandcount1</code>, <code>bandcount2</code>,
 <code>bandcount3</code><a class="anchor" aria-label="anchor" href="#choosing-bandcount1-bandcount2-bandcount3"></a>
 </h2>
-<p><code><a href="../reference/predictRisk.html">predictRisk()</a></code> and <code><a href="../reference/predictLongitudinal.html">predictLongitudinal()</a></code>
-estimate their outputs by numerical integration over patient-specific
-time and biomarker grids. The <code>bandcount*</code> arguments control
-how fine those grids are:</p>
+<p>The predictions are computed by numerical integration over
+patient-specific time and biomarker grids. The <code>bandcount*</code>
+arguments, passed through <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>, control how fine those
+grids are:</p>
 <ul>
 <li>
-<strong><code>bandcount1</code></strong> (<code><a href="../reference/predictRisk.html">predictRisk()</a></code>
-only) is the number of grid points spanning the prediction window
-itself, from <code>prediction_time</code> to
-<code>prediction_time + horizon</code>. This is the numerator of the
-risk probability.</li>
+<strong><code>bandcount1</code></strong> (risk only) is the number
+of grid points spanning the prediction window itself, from
+<code>prediction_time</code> to <code>prediction_time + horizon</code>.
+This is the numerator of the risk probability.</li>
 <li>
 <strong><code>bandcount2</code></strong> is the number of grid
 points spanning the time after the prediction window, up to an
@@ -410,76 +479,56 @@ This approximates “integrating out to infinity” for the denominator that
 normalizes the risk probability. A wider follow-up range needs a larger
 <code>bandcount2</code> to keep the grid spacing comparable.</li>
 <li>
-<strong><code>bandcount3</code></strong>
-(<code><a href="../reference/predictLongitudinal.html">predictLongitudinal()</a></code> only) is the number of points in the
-candidate-biomarker-value grid (<code>Y_all</code>) used to build the
-predicted density and locate its mode (<code>Y_predict</code>). It
-controls the resolution of the density curve, not a time integral.</li>
+<strong><code>bandcount3</code></strong> (biomarker values only) is
+the number of points in the candidate-biomarker-value grid
+(<code>Y_all</code>) used to build the predicted density and locate its
+mode (<code>Y_predict</code>). It controls the resolution of the density
+curve, not a time integral.</li>
 </ul>
 <p>Larger values give more accurate, smoother results at the cost of
-more computation. There is no universal “correct” value because it
+more computation. There is no universal “correct” value, because it
 depends on how quickly the underlying hazard and biomarker trajectories
-change and on the length of follow-up in your data — so the practical
-approach is a <strong>convergence check</strong>: run the prediction
-once with the defaults, once with every <code>bandcount*</code> doubled,
-and confirm the results barely move.</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">risk_default</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/predictRisk.html">predictRisk</a></span><span class="op">(</span></span>
-<span>  <span class="va">data_predict_all</span>, <span class="va">long_fit_all</span>, <span class="va">survival_fit_all</span>,</span>
-<span>  prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">1</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>  <span class="va">survival_variable_all</span>, <span class="va">survival_trans_function</span>,</span>
-<span>  bandcount1 <span class="op">=</span> <span class="fl">10</span>, bandcount2 <span class="op">=</span> <span class="fl">20</span></span>
-<span><span class="op">)</span></span>
+change and on the length of follow-up in your data. By default
+(<code>"auto"</code>) the risk prediction runs a <strong>convergence
+check</strong> for you, doubling <code>bandcount1</code> and
+<code>bandcount2</code> from small starting values until the risks
+change by less than 1%. The same check by hand: run the prediction with
+given values, then with every <code>bandcount*</code> doubled, and
+confirm the results barely move.</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">risk_default</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="va">history</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>                        bandcount1 <span class="op">=</span> <span class="fl">10</span>, bandcount2 <span class="op">=</span> <span class="fl">20</span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">risk_doubled</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/predictRisk.html">predictRisk</a></span><span class="op">(</span></span>
-<span>  <span class="va">data_predict_all</span>, <span class="va">long_fit_all</span>, <span class="va">survival_fit_all</span>,</span>
-<span>  prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">1</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>  <span class="va">survival_variable_all</span>, <span class="va">survival_trans_function</span>,</span>
-<span>  bandcount1 <span class="op">=</span> <span class="fl">20</span>, bandcount2 <span class="op">=</span> <span class="fl">40</span></span>
-<span><span class="op">)</span></span>
+<span><span class="va">risk_doubled</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="va">history</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>                        bandcount1 <span class="op">=</span> <span class="fl">20</span>, bandcount2 <span class="op">=</span> <span class="fl">40</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">risk_default</span><span class="op">$</span><span class="va">risk_prob_1</span> <span class="op">-</span> <span class="va">risk_doubled</span><span class="op">$</span><span class="va">risk_prob_1</span><span class="op">)</span></span>
 <span><span class="co">#&gt;            2 </span></span>
-<span><span class="co">#&gt; 0.0004505047</span></span>
+<span><span class="co">#&gt; 0.0001073157</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">risk_default</span><span class="op">$</span><span class="va">risk_prob_2</span> <span class="op">-</span> <span class="va">risk_doubled</span><span class="op">$</span><span class="va">risk_prob_2</span><span class="op">)</span></span>
 <span><span class="co">#&gt;            2 </span></span>
-<span><span class="co">#&gt; 1.993996e-05</span></span></code></pre></div>
+<span><span class="co">#&gt; 4.786928e-06</span></span></code></pre></div>
 <p>If doubling the <code>bandcount*</code> values changes the result by
 more than you can tolerate, keep doubling until it doesn’t; if it barely
 changes anything (as above), the smaller, cheaper value is fine to use.
-The same check applies to <code>bandcount3</code> for
-<code><a href="../reference/predictLongitudinal.html">predictLongitudinal()</a></code>.</p>
+The same check applies to <code>bandcount3</code> for biomarker values;
+<code><a href="../reference/checkBandcountConvergence.html">?checkBandcountConvergence</a></code> runs it with more control over
+the tolerance.</p>
 </div>
 <div class="section level2">
 <h2 id="friendly-error-messages">Friendly error messages<a class="anchor" aria-label="anchor" href="#friendly-error-messages"></a>
 </h2>
-<p>The pipeline functions validate their arguments before doing any
-model fitting or numerical integration, so common mistakes fail fast
-with a message that names the offending argument — instead of a cryptic
-error from deep inside <code><a href="https://rdrr.io/r/stats/model.matrix.html" class="external-link">model.matrix()</a></code> or list indexing. For
-example, passing a single <code>data.frame</code> instead of a list to
-<code><a href="../reference/predictRisk.html">predictRisk()</a></code>:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/predictRisk.html">predictRisk</a></span><span class="op">(</span></span>
-<span>  <span class="va">data_predict_all</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span>, <span class="va">long_fit_all</span>, <span class="va">survival_fit_all</span>,</span>
-<span>  prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">1</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>  <span class="va">survival_variable_all</span>, <span class="va">survival_trans_function</span>,</span>
-<span>  bandcount1 <span class="op">=</span> <span class="fl">10</span>, bandcount2 <span class="op">=</span> <span class="fl">20</span></span>
-<span><span class="op">)</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; =================================================================</span></span>
-<span><span class="co">#&gt;  Dynamic Prediction - Event Risk</span></span>
-<span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
-<span><span class="co">#&gt;   Competing risks   : Yes</span></span>
-<span><span class="co">#&gt;   Subjects          : 1</span></span>
-<span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;  Subject Cause 1 Risk Cause 2 Risk Total Risk</span></span>
-<span><span class="co">#&gt;        2       0.0377       0.0017     0.0393</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; =================================================================</span></span></code></pre></div>
+<p>The functions validate their arguments before doing any model fitting
+or numerical integration, so common mistakes fail fast with a message
+that names the offending argument — instead of a cryptic error from deep
+inside <code><a href="https://rdrr.io/r/stats/model.matrix.html" class="external-link">model.matrix()</a></code> or list indexing. For example, a
+negative horizon:</p>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="va">history</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="op">-</span><span class="fl">1</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;">:</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BBBB00;">!</span> `horizon` must be &gt;= 0 (the length of the window after prediction_time), not -1.</span></span></code></pre></div>
 <p>or a formula referencing a column that doesn’t exist:</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span><span class="va">pbc3</span>, <span class="va">serBilir</span> <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="va">not_a_column</span>, <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;">:</span></span></span>
 <span><span class="co">#&gt; <span style="color: #BBBB00;">!</span> Variable(s) used in `long_sub_fixed[[1]]/long_sub_random[[1]]` not found in `data_fit_all[[1]]`: not_a_column.</span></span></code></pre></div>
@@ -490,12 +539,13 @@ example, passing a single <code>data.frame</code> instead of a list to
 <ul>
 <li>The articles on the <a href="https://wenhaoli18.github.io/BJM/">package website</a> cover
 competing risks, plotting, categorical (ordinal or binary) biomarkers,
-missing data imputation, interval-censored and recurrent events, and
-simulated futures in more depth.</li>
+missing data imputation, many censored subjects (what using the censored
+patients changes, and how to choose the form of the event-time effect),
+interval-censored and recurrent events, and simulated futures in more
+depth.</li>
 <li>
 <code><a href="../reference/predictPlot.html">?predictPlot</a></code> and <code><a href="../reference/riskPlot.html">?riskPlot</a></code> visualize the
-outputs of <code><a href="../reference/predictLongitudinal.html">predictLongitudinal()</a></code>/<code><a href="../reference/predictRisk.html">predictRisk()</a></code>
-for a single patient.</li>
+predictions for a single patient.</li>
 <li>
 <code><a href="../reference/cmtPlot.html">?cmtPlot</a></code> plots observed longitudinal trajectories
 stratified by eventual outcome, useful for checking whether a biomarker
