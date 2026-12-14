@@ -226,3 +226,4 @@ counts
 \code{\link{buildRecurrentEpisodes}}, \code{\link{predictRisk}},
 \code{\link{simulateTrajectory}}
 }
+\keyword{internal}

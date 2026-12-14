@@ -389,9 +389,9 @@
   `checkBandcountConvergence()`, as the bandcounts are tuned automatically;
   `observedLongLogLik()`, as a `fitBJM()` fit has `$loglik`;
   `survivalTrans()`, as the event time is best transformed in the formula;
-  and `predictRisk()`, `predictLongitudinal()` and `predictEventTime()`,
-  which `predict()` calls, and whose options `predict()`'s help page now
-  lists.
+  and `predictRisk()`, `predictLongitudinal()`, `predictEventTime()` and
+  `predictRecurrentCount()`, which `predict()` calls, and whose options
+  `predict()`'s help page now lists.
   All remain exported with their help pages (e.g.
   `?plot.longitudinalSub.BJM`, `?fitIntervalBJM`), linked from the pages
   of the functions they go with. The interval-censoring article now calls

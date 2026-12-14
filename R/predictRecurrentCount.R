@@ -188,6 +188,7 @@
 #'   n_sim = 50, bandcount2 = 30, seed = 1
 #' )
 #' counts
+#' @keywords internal
 #' @export
 predictRecurrentCount <- function(data_predict, long_fit_all, survival_fit_all,
                                   prediction_time, horizon, time_variable,
