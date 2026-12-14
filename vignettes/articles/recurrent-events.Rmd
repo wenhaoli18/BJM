@@ -434,12 +434,14 @@ fit_shared$long_fit_all$frailty_link$coefficients   # the biomarker's shift per 
 The biomarker's mean now moves with the patient's log frailty, the frailty
 of the survival sub-model. `frailty_score` is not a column of your data.
 `fitBJM()` adds it: each training patient's expected log frailty given all
-their episodes. It then corrects the random intercept's variance for the
-error of that estimate (`fit_shared$long_fit_all$frailty_link`).
+their episodes. For an episode still open, that depends on when it ends, and
+the EM averages over that too: a patient whose open episode ends soon is
+probably frail. `fitBJM()` then corrects the random intercept's variance for
+the error of the estimate (`fit_shared$long_fit_all$frailty_link`).
 
 The coefficient is per unit of the fitted log frailty, so it goes with the
 frailty's variance, and with 300 patients both are rough. Here they came
-out at 2.0 and 0.09; the simulation shifts the biomarker by 0.8 per unit of
+out at 2.1 and 0.09; the simulation shifts the biomarker by 0.8 per unit of
 log frailty, and fits to 2,000 such patients put the variance at 0.14-0.31.
 In 11 of 12 simulated data sets of 300 patients like these, the coefficient
 came out between 0.4 and 1.4, the higher the lower the variance. In the
@@ -472,9 +474,10 @@ continuous biomarkers.
 ### How well these work: a simulation
 
 The simulation was like the example, but with a stronger frailty (standard
-deviation 1 instead of 0.5). The sub-models were fit to 2,000 patients, and
-predictions made for 2,000 new patients at their 2nd and 3rd discharges. The
-table gives the mean over 12 repetitions, at the 2nd / 3rd discharge. The
+deviation 1 instead of 0.5). `fitBJM()` fit each version to 2,000 patients,
+and `predict()` predicted for 2,000 new patients at their 2nd and 3rd
+discharges. The table gives the mean over 12 repetitions, at the 2nd / 3rd
+discharge. The
 last column put each patient's true frailty in both sub-models, which no
 real analysis can do. It shows how well a model can do here.
 
@@ -483,11 +486,11 @@ real analysis can do. It shows how well a model can do here.
 | Coefficient of age (truth 0.03 per year) | 0.017 | 0.029 | 0.029 | 0.030 |
 | Coefficient of sex (truth 0.3) | 0.18 | 0.32 | 0.32 | 0.31 |
 | Coefficient of `episode` (truth 0.25) | 0.34 | 0.24 | 0.24 | 0.25 |
-| Readmissions in 6 months: calibration slope of the expected count | 0.85 / 0.95 | 0.94 / 1.08 | 0.96 / 1.02 | 0.98 / 0.98 |
-| ... AUC, 2 or more readmissions | 0.59 / 0.57 | 0.62 / 0.61 | 0.64 / 0.61 | 0.72 / 0.66 |
-| ... AUC, death | 0.70 / 0.69 | 0.73 / 0.77 | 0.76 / 0.79 | 0.84 / 0.87 |
-| Readmission within a month (`predictRisk()`): calibration slope | 0.84 / 0.90 | 1.15 / 1.37 | 0.96 / 1.02 | 0.99 / 1.00 |
-| ... AUC | 0.67 / 0.62 | 0.71 / 0.69 | 0.71 / 0.70 | 0.84 / 0.79 |
+| Readmissions in 6 months: calibration slope of the expected count | 0.82 / 0.91 | 0.92 / 1.07 | 0.94 / 0.99 | 0.98 / 0.98 |
+| ... AUC, 2 or more readmissions | 0.59 / 0.57 | 0.62 / 0.61 | 0.64 / 0.61 | 0.72 / 0.65 |
+| ... AUC, death | 0.69 / 0.68 | 0.73 / 0.77 | 0.76 / 0.78 | 0.84 / 0.87 |
+| Readmission within a month: calibration slope | 0.77 / 0.80 | 1.06 / 1.31 | 0.88 / 0.94 | 0.99 / 0.99 |
+| ... AUC | 0.66 / 0.62 | 0.71 / 0.69 | 0.71 / 0.69 | 0.84 / 0.79 |
 
 The slopes of the expected count are corrected for the Monte Carlo noise of
 the 200 paths simulated per patient. With about 800 patients at the 3rd
@@ -496,17 +499,19 @@ error of their mean 0.03-0.06, against 0.02-0.04 at the 2nd).
 
 * **Coefficients.** Without the frailty, the coefficients of age and sex
   were about 40% too small and the effect of `episode` a third too large.
-  With it they were within 6% of the truth, although the simulated frailty
+  With it they were within 7% of the truth, although the simulated frailty
   is log-normal rather than gamma.
 * **The frailty in the survival sub-model only.** The expected counts were
   better calibrated at the 2nd discharge (paired difference in the slope
-  0.09, standard error 0.01) and about as well at the 3rd. But the
-  next-event risks were spread too little (slope 1.15 / 1.37), for the
+  0.10, standard error 0.01) and about as well at the 3rd. But the
+  next-event risks were spread too little (slope 1.06 / 1.31), for the
   reason given above.
-* **The frailty in both sub-models.** Both kinds of prediction were about as
-  well calibrated as with the true frailty known: 0.96 / 1.02 for the next
-  event and for the expected count. The AUCs were at least as good as those
-  of the other versions.
+* **The frailty in both sub-models.** The expected counts were about as
+  well calibrated as with the true frailty known (0.94 / 0.99). The
+  next-event risks were much better calibrated than with `frailty(id)`
+  alone, but now spread a little too much (0.88 / 0.94, against 0.99 / 0.99
+  with the true frailty). The AUCs were at least as good as those of the
+  other versions.
 
 The four were also compared in other settings, 12 repetitions each, at the
 2nd / 3rd discharge:
@@ -539,7 +544,7 @@ The four were also compared in other settings, 12 repetitions each, at the
   both sub-models, against 0.88 for the others.
 
 No version comes close to the true frailty in discrimination: the AUC for
-death was 0.76-0.79 at best, against 0.84-0.87. A few earlier gaps and one
+death was 0.76-0.78 at best, against 0.84-0.87. A few earlier gaps and one
 episode's labs say only so much about a patient's frailty. Whatever you fit,
 check the calibration of what you predict on data the model was not fit to.
 
@@ -572,16 +577,16 @@ them at their observed values for the later episodes -- the default
 simulated on each path was tried, and was no better: the observed gaps are
 what carries the information about the patient.
 
-In the first 6 repetitions of the simulation above, the gap history in the
-survival sub-model predicted about as well as `frailty(id)` there. The
-calibration slopes of the expected count were 0.90 / 1.15 against 0.93 /
-1.09, and its next-event risks too were spread too little (1.15 / 1.45
-against 1.22 / 1.49). Put also among the longitudinal sub-model's
-covariates (`biomarker ~ time_in_episode + ... + first + mean_log_gap`), it
-brought the next-event slope to 0.97 / 1.26, but made the expected counts
-more extreme (0.83 / 1.06). The frailty in both sub-models gave 1.03 / 1.09
-and 0.94 / 0.99 in those repetitions. The gap history does not fix the
-coefficients either: those of age and sex were still about 45% too small.
+In the simulation above, the gap history in the survival sub-model
+predicted about as well as `frailty(id)` there. The calibration slopes of
+the expected count were 0.91 / 1.13 against 0.92 / 1.07, and its next-event
+risks too were spread too little (1.01 / 1.22 against 1.06 / 1.31). Put
+also among the longitudinal sub-model's covariates
+(`biomarker ~ time_in_episode + ... + first + mean_log_gap`), it brought
+the next-event slope to 0.88 / 1.11, but made the expected counts more
+extreme (0.84 / 1.02). The frailty in both sub-models gave 0.88 / 0.94 and
+0.94 / 0.99. The gap history does not fix the coefficients either: those
+of age and sex were still 45-48% too small.
 It stands in for the frailty in the prediction only. At the first discharge
 there is no history to use; only the frailty in both sub-models then learns
 anything about the patient's frailty, from the labs.
