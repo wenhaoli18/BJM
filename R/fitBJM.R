@@ -465,7 +465,10 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
     d[[event_time]][cens] <- cap_event_time(unname(T_values[bounds$id]), tau)
     d[[event_type]][cens] <- unname(D_values[bounds$id])
     out <- survival_fit_all
-    out$glm_fit <- stats::glm(form_conditional_cr, data = d, family = stats::binomial)
+    ### the drawn times lie beyond the censoring times, often beyond the
+    ### event-type model's cr_time_cap: capped as at prediction, they do not
+    ### tilt the time effect within the follow-up
+    out$glm_fit <- fit_event_type_glm(form_conditional_cr, d, event_time, survival_fit_all$cr_time_cap)
     set_event_time_cap_glm(out, tau)
   }
   # the survival model's tail warning would repeat for every censored subject

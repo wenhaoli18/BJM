@@ -198,7 +198,7 @@ fitIntervalBJM <- function(data_survival, data_fit_all, form_marginal_surv, even
     if (!has_cr) return(survival_fit_all)
     out <- survival_fit_all
     out$glm_fit <- fit_event_type_interval(with_event_time(T_values), form_marginal_surv,
-                                           form_conditional_cr, event_time)
+                                           form_conditional_cr, event_time, survival_fit_all$cr_time_cap)
     out
   }
   use <- is.finite(bounds$R) | include_right_censored

@@ -373,6 +373,26 @@ test_that("fitBJM refits the event-type model on the draws and accepts a surviva
   expect_true(any(grepl("^cr\\.", colnames(fit$trace))))
   # the marginal model is the one passed in
   expect_identical(fit$survival_fit_all$coxph_fit, sf$coxph_fit)
+  # the drawn event times beyond the last observed event enter the refit capped
+  expect_equal(fit$survival_fit_all$cr_time_cap, sf$cr_time_cap)
+  expect_lte(max(fit$survival_fit_all_list[[1]]$glm_fit$data$years), sf$cr_time_cap)
+
+  # the exact EM caps its states' event times in the event-type model too:
+  # the same fit as when the cap is written into the formula
+  em <- suppressWarnings(fitBJM(ds, pbc3, Surv(years, status3) ~ age + sex,
+                                serBilir ~ year + age + I(exp(-years / 5)) + status4, ~ year | id, "year",
+                                survival_fit_all = sf))
+  expect_lte(max(em$survival_fit_all$glm_fit$data$years), sf$cr_time_cap)
+  tau <- sf$cr_time_cap
+  sf_manual <- survivalSub(ds, Surv(years, status3) ~ age + sex,
+                           stats::as.formula(sprintf("status4 ~ pmin(years, %.10g) + age + sex", tau)),
+                           cr_time_cap = Inf)
+  em_manual <- suppressWarnings(fitBJM(ds, pbc3, Surv(years, status3) ~ age + sex,
+                                       serBilir ~ year + age + I(exp(-years / 5)) + status4, ~ year | id,
+                                       "year", survival_fit_all = sf_manual))
+  expect_equal(unname(stats::coef(em$survival_fit_all$glm_fit)),
+               unname(stats::coef(em_manual$survival_fit_all$glm_fit)), tolerance = 1e-6)
+  expect_equal(em$loglik, em_manual$loglik, tolerance = 1e-8)
 })
 
 test_that("fitBJM handles an ordinal biomarker", {

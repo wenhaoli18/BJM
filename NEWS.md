@@ -173,6 +173,39 @@
   of the event-type model helps when the follow-up holds too few events of
   one type (8 transplants with a 3-year cut).
 
+* `survivalSub()` now holds the event-type model's time effect constant
+  beyond the largest event time it was fit on (new argument
+  `cr_time_cap = "auto"`), so `pmin(years, tau)` no longer has to be
+  written into `form_conditional_cr` by hand, and splines and interactions
+  of the survival time are covered too. The fit is unchanged; only
+  predictions beyond that time are. A number sets the time (the model is
+  then fit on the capped survival time), and `cr_time_cap = Inf`
+  extrapolates as before; fits saved by earlier versions are not capped.
+  In a temporal hold-out on `pbc3` (follow-up cut at 3 years,
+  `status4 ~ years + age + sex`, survival sub-model alone from time 0),
+  the predicted 8-10-year cumulative incidence of transplantation went
+  from 1.9-2.4 times the observed to 0.91-1.01 times, and that of death
+  from 0.57-0.70 to 0.86-0.93 times (all-cause 0.88-0.93); with the full
+  follow-up these predictions did not change. `fitBJM()` (both methods)
+  and `fitIntervalBJM()` cap the censored subjects' event times when they
+  refit the event-type model,
+  `transportBJM(update_event_type = TRUE)` recomputes the cap on the
+  target, `survivalSubExternal()` passes `cr_time_cap` on, and `print()`
+  reports the cap.
+
+* `survivalSub()` warns when the event-type model has fewer than 10 events
+  of one type. Holding the time effect constant then removes the bias of
+  the extrapolation but not the noise: in the hold-out above (8
+  transplants), bootstrap refits put the 10-year cumulative incidence of
+  transplantation at 1.01 times the observed in the median, but 95% of
+  them between 0.41 and 1.66 times (0.62-1.30 with the 29 transplants of
+  the full follow-up); leaving the time effect out narrowed the range at
+  the cost of bias (median 0.69). Only more information helps: with half of
+  `pbc3` as the study (cut at 3 years, about 4 transplants) and the other
+  half as the external cohort of `survivalSubExternal()`, which fits the
+  event-type model to both, the range narrowed from 0.36-2.06 to
+  0.56-1.22.
+
 * New `observedLongLogLik()` gives the observed-data log-likelihood of the
   longitudinal sub-model, with the censored subjects contributing through
   `T > C`, to compare longitudinal fits -- for instance the scale of a

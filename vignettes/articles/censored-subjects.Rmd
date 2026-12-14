@@ -95,9 +95,9 @@ sapply(fits, observedLongLogLik, data_survival = pbc3_surv, data_fit_all = pbc3,
 ```
 
 The four fits have the same number of parameters (58). $\exp(-T/5)$ has
-the highest log-likelihood (-1724.2), $\exp(-T/10)$ is close (-1725.8),
-the linear form is 22 units lower (-1745.9) and $\exp(-T/2)$ lower still
-(-1768.4). A natural spline, `splines::ns(years, knots = c(2, 5))`, gains 23
+the highest log-likelihood (-1724.3), $\exp(-T/10)$ is close (-1725.9),
+the linear form is 22 units lower (-1746.0) and $\exp(-T/2)$ lower still
+(-1768.5). A natural spline, `splines::ns(years, knots = c(2, 5))`, gains 23
 units with 24 more parameters, which AIC does not consider worth it.
 
 ## How well it works: a simulation

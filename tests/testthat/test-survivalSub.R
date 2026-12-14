@@ -5,10 +5,11 @@ test_that("survivalSub fits a marginal Cox model without competing risks", {
   fit <- survivalSub(data_survival_fitting, Surv(years, status3) ~ age + sex, NULL)
 
   expect_s3_class(fit, "survivalSub.BJM")
-  expect_length(fit, 4)
+  expect_length(fit, 6)
   expect_s3_class(fit[[1]], "coxph")
   expect_null(fit[[3]])
   expect_null(fit[[4]])
+  expect_null(fit$cr_time_cap)
   expect_equal(names(coef(fit[[1]])), c("age", "sex"))
 })
 
@@ -61,7 +62,8 @@ test_that("the survival time may enter the event-type model through a transforma
   long <- list(long_sub_random = list(~ year | id))
   for (form in list(status4 ~ pmin(years, 5) + age, status4 ~ log(years) * age,
                     status4 ~ splines::ns(years, df = 2) + sex)) {
-    fit <- survivalSub(d, Surv(years, status3) ~ age + sex, form)
+    # uncapped, so that l_i = 30 (beyond the last event) is the formula's own value
+    fit <- survivalSub(d, Surv(years, status3) ~ age + sex, form, cr_time_cap = Inf)
     p <- conditionalDT(list(new), long, fit, l_i = l_i)
     expected <- sapply(seq_len(nrow(first)), function(j) {
       nd <- first[rep(j, length(l_i)), ]
@@ -80,6 +82,78 @@ test_that("the survival time may enter the event-type model through a transforma
   gen <- survivalSub(d, Surv(years, status3) ~ age + sex, status4 ~ I(years + 0) + age)
   expect_equal(unname(conditionalDT(list(new), long, lin, l_i = l_i)[[2]]),
                unname(conditionalDT(list(new), long, gen, l_i = l_i)[[2]]))
+})
+
+test_that("the event-type model's time effect is held constant beyond the last event time", {
+  data(pbc3, envir = environment())
+  d <- pbc3[!duplicated(pbc3$id), ]
+  # follow-up cut at 3 years: 8 transplants, 59 deaths
+  cut <- d
+  cut$status3[cut$years > 3] <- 0
+  cut$status4[cut$years > 3] <- NA
+  cut$years <- pmin(cut$years, 3)
+  tau <- max(cut$years[cut$status3 == 1])
+  new <- pbc3[pbc3$id %in% c(2, 4, 7) & pbc3$year <= 3, ]
+  new$years <- NA
+  long <- list(long_sub_random = list(~ year | id))
+  l_i <- c(1, 2.5, tau, 6, 12)
+
+  expect_warning(auto <- survivalSub(cut, Surv(years, status3) ~ age + sex, status4 ~ years + age + sex),
+                 "only 8 events of type status4 = 1")
+  lin <- suppressWarnings(survivalSub(cut, Surv(years, status3) ~ age + sex, status4 ~ years + age + sex,
+                                      cr_time_cap = Inf))
+  expect_equal(auto$cr_time_cap, tau)
+  expect_true(auto$cr_time_cap_auto)
+  expect_equal(lin$cr_time_cap, Inf)
+  # the fit is unchanged ...
+  expect_equal(coef(auto$glm_fit), coef(lin$glm_fit))
+  # ... and so is the prediction up to tau; beyond it, it is held at its value at tau
+  p_auto <- conditionalDT(list(new), long, auto, l_i = l_i)
+  p_lin <- conditionalDT(list(new), long, lin, l_i = l_i)
+  expect_equal(p_auto[[2]][1:3, ], p_lin[[2]][1:3, ])
+  expect_equal(p_auto[[2]][4, ], p_auto[[2]][3, ])
+  expect_equal(p_auto[[2]][5, ], p_auto[[2]][3, ])
+  expect_true(all(p_lin[[2]][5, ] > 2 * p_auto[[2]][5, ]))
+  # the same as writing pmin(years, tau) by hand
+  by_hand <- suppressWarnings(survivalSub(
+    cut, Surv(years, status3) ~ age + sex,
+    stats::as.formula(sprintf("status4 ~ pmin(years, %.17g) + age + sex", tau)), cr_time_cap = Inf))
+  expect_equal(p_auto, conditionalDT(list(new), long, by_hand, l_i = l_i))
+  expect_output(print(auto), "held constant beyond years = 2.968")
+
+  # a spline, which ns() would extrapolate linearly, is held constant too
+  spline <- suppressWarnings(survivalSub(cut, Surv(years, status3) ~ age + sex,
+                                         status4 ~ splines::ns(years, df = 2) + age))
+  p <- conditionalDT(list(new), long, spline, l_i = l_i)
+  expect_equal(p[[2]][5, ], p[[2]][3, ])
+
+  # a number sets the cap, and the model is fit on the capped time
+  five <- survivalSub(d, Surv(years, status3) ~ age + sex, status4 ~ years + age + sex, cr_time_cap = 5)
+  five_by_hand <- survivalSub(d, Surv(years, status3) ~ age + sex, status4 ~ pmin(years, 5) + age + sex,
+                              cr_time_cap = Inf)
+  expect_false(five$cr_time_cap_auto)
+  expect_equal(unname(coef(five$glm_fit)), unname(coef(five_by_hand$glm_fit)))
+  expect_equal(conditionalDT(list(new), long, five, l_i = l_i),
+               conditionalDT(list(new), long, five_by_hand, l_i = l_i))
+
+  # no cap when the model does not use the survival time
+  expect_equal(survivalSub(d, Surv(years, status3) ~ age + sex, status4 ~ age + sex)$cr_time_cap, Inf)
+  # a fit from an earlier version (no cr_time_cap) is not capped
+  old <- auto
+  old$cr_time_cap <- NULL
+  old$cr_time_cap_auto <- NULL
+  expect_equal(conditionalDT(list(new), long, old, l_i = l_i), p_lin)
+  expect_error(survivalSub(d, Surv(years, status3) ~ age + sex, status4 ~ years, cr_time_cap = 0),
+               "cr_time_cap")
+  expect_error(survivalSub(d, Surv(years, status3) ~ age + sex, status4 ~ years, cr_time_cap = "none"),
+               "cr_time_cap")
+})
+
+test_that("the full pbc3 data have enough events of each type not to warn", {
+  data(pbc3, envir = environment())
+  d <- pbc3[!duplicated(pbc3$id), ]
+  expect_no_warning(fit <- survivalSub(d, Surv(years, status3) ~ age + sex, status4 ~ years + age + sex))
+  expect_equal(fit$cr_time_cap, max(d$years[d$status3 == 1]))
 })
 
 test_that("the event rows come from the Surv() status, whatever its form", {

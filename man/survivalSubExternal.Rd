@@ -11,7 +11,8 @@ survivalSubExternal(
   form_conditional_cr = NULL,
   generation = "generation",
   tail_hr = NULL,
-  splice = TRUE
+  splice = TRUE,
+  cr_time_cap = "auto"
 )
 }
 \arguments{
@@ -31,6 +32,13 @@ study against the external cohort, or a positive number to fix it.}
 \item{splice}{If \code{TRUE} (default), use the study's own baseline up to
 its last follow-up and the external shape only beyond it (see Details).
 Not available for a stratified Cox model.}
+
+\item{cr_time_cap}{As in \code{\link{survivalSub}}. The event-type model
+is fit to both cohorts (without the generation term), so with
+\code{"auto"} its time effect is estimated up to, and held constant
+beyond, the last event of either cohort. This is how a study with few
+events of one type, or short follow-up, borrows the event-type
+probabilities, and their change over time, from the external cohort.}
 }
 \value{
 A \code{survivalSub.BJM} fit, usable wherever \code{survivalSub()}'s

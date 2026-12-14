@@ -91,7 +91,10 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
   if (has_cr) {
     glm_fit <- survival_fit_all$glm_fit
     sd <- data_survival[st$subj, , drop = FALSE]
-    sd[[event_time]] <- st$t
+    ### the event-type model sees the time capped at its cr_time_cap, as at
+    ### prediction: the censored subjects' states beyond it do not tilt the
+    ### time effect within the follow-up
+    sd[[event_time]] <- cap_event_type_time(st$t, survival_fit_all)
     sd[[event_type]] <- st$d
     rhs_cr <- stats::delete.response(stats::terms(glm_fit))
     Xg <- model.matrix(rhs_cr, model.frame(rhs_cr, sd, na.action = stats::na.pass, xlev = glm_fit$xlevels))
