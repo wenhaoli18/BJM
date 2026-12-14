@@ -28,21 +28,16 @@ observed outcome: the survival time and status variables of
 type variable of its \code{form_conditional_cr}. The outcome is taken
 from the first data frame and is hidden from \code{predictRisk()}.}
 
-\item{long_fit_all}{A \code{longitudinalSub.BJM} object from
-\code{\link{longitudinalSub}}.}
-
-\item{survival_fit_all}{A \code{survivalSub.BJM} object from
-\code{\link{survivalSub}}.}
+\item{long_fit_all, survival_fit_all}{The two sub-models (a
+\code{fitBJM} fit has been taken apart by the caller).}
 
 \item{prediction_time}{A vector of landmark times.}
 
 \item{horizon}{The prediction horizon (a single positive number): the
 window after each landmark in which events are counted.}
 
-\item{time_variable}{The name of the time variable in the linear mixed models.}
-
-\item{survival_variable_all, survival_trans_function}{As for
-\code{\link{predictRisk}}.}
+\item{time_variable, survival_variable_all, survival_trans_function}{As
+for \code{\link{predictRisk}}.}
 
 \item{bandcount1, bandcount2}{As for \code{\link{predictRisk}}; passed to
 it at each landmark. \code{"auto"} (the default) re-tunes them in every

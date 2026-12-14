@@ -51,24 +51,28 @@
 #' @examples
 #' \donttest{
 #' data(pbc3)
-#' survival_fit_all <- survivalSub(pbc3[!duplicated(pbc3$id), ],
-#'                                 Surv(years, status3) ~ age + sex, NULL)
-#' long_sub_fixed <- list("long1" = serBilir ~ year + age + sex + years)
-#' long_sub_random <- list("long1" = ~ year | id)
-#' long_fit_all <- longitudinalSub(list(pbc3[pbc3$status3 == 1, ]),
-#'                                 long_sub_fixed, long_sub_random)
-#' trans <- survivalTrans(c(1, 3, 5, 7))
+#' fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + sex,
+#'               long_sub_fixed = serBilir ~ year + age + sex + I(exp(-years / 5)) +
+#'                 I(year * exp(-years / 5)),
+#'               long_sub_random = ~ year | id, time_variable = "year")
 #'
 #' # apparent calibration on the fitting data: 3-year landmark, 2-year window
-#' calibrationPlot(pbc3, long_fit_all, survival_fit_all,
-#'   prediction_time = 3, horizon = 2, time_variable = "year",
-#'   trans$survival_variable_all, trans$survival_trans_function, n_groups = 5)
+#' calibrationPlot(pbc3, fit, prediction_time = 3, horizon = 2, n_groups = 5)
 #' }
 #'
 #' @export
 calibrationPlot <- function(data_predict_all, long_fit_all, survival_fit_all, prediction_time,
                             horizon, time_variable, survival_variable_all, survival_trans_function,
                             n_groups = 10, bandcount1 = "auto", bandcount2 = "auto") {
+  if (inherits(long_fit_all, "fitBJM")) {
+    parts <- fitBJM_parts(long_fit_all, survival_fit_all, time_variable, survival_variable_all,
+                          survival_trans_function, "calibrationPlot")
+    long_fit_all <- parts$long_fit_all
+    survival_fit_all <- parts$survival_fit_all
+    time_variable <- parts$time_variable
+    survival_variable_all <- parts$survival_variable_all
+    survival_trans_function <- parts$survival_trans_function
+  }
 
   assert_positive_integer(n_groups, "n_groups")
   preds <- landmark_predictions(data_predict_all, long_fit_all, survival_fit_all, prediction_time,

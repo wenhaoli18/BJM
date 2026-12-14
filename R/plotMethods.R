@@ -19,6 +19,19 @@
 #' biomarker (fit by \code{ordinal::clmm()}) has no residuals on the
 #' response scale and is left out of them with a message.
 #'
+#' For the longitudinal sub-model of a \code{\link{fitBJM}} fit by exact EM
+#' (the default \code{method = "em"}), the residuals and random effects are
+#' the EM fit's, at its estimates (the mixed models stored in the fit keep
+#' those of the starting fit on the subjects with an event). For a subject
+#' with an event they are the usual subject-level residuals and predicted
+#' random effects given its event time; for a censored subject they are
+#' averaged over the posterior of its event time given its data (the
+#' weights in the fit's \code{posterior}). Censored subjects are drawn in a
+#' second color, with their own smoother and Q-Q line, to be judged
+#' separately: their values are averages over the event time, and their
+#' follow-up, hence the shrinkage of their random effects, differs from that
+#' of subjects with an event.
+#'
 #' @param x A \code{longitudinalSub.BJM} object returned by
 #' \code{\link{longitudinalSub}}.
 #' @param which Which plot to draw: \code{"residuals"} (default),
@@ -42,6 +55,7 @@
 #' plot(long_fit_all, which = "corr")
 #' }
 #'
+#' @keywords internal
 #' @export
 plot.longitudinalSub.BJM <- function(x, which = c("residuals", "qq", "ranef", "corr"), ...) {
   which <- match.arg(which)
@@ -51,6 +65,16 @@ plot.longitudinalSub.BJM <- function(x, which = c("residuals", "qq", "ranef", "c
   ### biomarker_type is only present on fits with an ordinal biomarker
   biomarker_type <- x$biomarker_type
   if (is.null(biomarker_type)) biomarker_type <- rep("continuous", M)
+  ### a fit by fitBJM()'s exact EM carries its own residuals and random
+  ### effects (the lme objects keep the starting fit's)
+  em <- x$em_diagnostics
+  subject_group <- function(event) {
+    factor(ifelse(event, "with an event", "censored"), levels = c("with an event", "censored"))
+  }
+  by_group <- !is.null(em) && any(!unlist(lapply(em$ranef, `[[`, "event")))
+  group_scale <- list(scale_color_manual(values = c("with an event" = "black", "censored" = "#D55E00"),
+                                         name = "Subjects", drop = TRUE),
+                      guides(color = guide_legend(override.aes = list(alpha = 1, size = 2))))
 
   if (which %in% c("residuals", "qq")) {
     continuous <- which(biomarker_type == "continuous")
@@ -63,23 +87,42 @@ plot.longitudinalSub.BJM <- function(x, which = c("residuals", "qq", "ranef", "c
               paste(bio_names[-continuous], collapse = ", "), ".")
     }
     res <- do.call(rbind, lapply(continuous, function(m) {
+      if (!is.null(em)) {
+        r <- em$residuals[[m]]
+        return(data.frame(biomarker = bio_names[m], fitted = r$fitted, resid = r$resid,
+                          group = subject_group(r$event)))
+      }
       data.frame(biomarker = bio_names[m],
                  fitted = unname(stats::fitted(lfit[[m]])),
-                 resid = unname(stats::residuals(lfit[[m]], type = "pearson")))
+                 resid = unname(stats::residuals(lfit[[m]], type = "pearson")),
+                 group = subject_group(TRUE))
     }))
     res$biomarker <- factor(res$biomarker, levels = bio_names[continuous])
 
     if (which == "residuals") {
-      p <- ggplot(res, aes(x = fitted, y = resid)) +
-        geom_point(alpha = 0.3, size = 0.8) +
-        geom_hline(yintercept = 0, linetype = "dashed") +
-        geom_smooth(method = "loess", formula = y ~ x, se = FALSE, color = "red") +
-        facet_wrap(~ biomarker, scales = "free") +
+      p <- if (by_group) {
+        ggplot(res, aes(x = fitted, y = resid, color = group)) +
+          geom_point(alpha = 0.3, size = 0.8) +
+          geom_hline(yintercept = 0, linetype = "dashed") +
+          geom_smooth(method = "loess", formula = y ~ x, se = FALSE) +
+          group_scale
+      } else {
+        ggplot(res, aes(x = fitted, y = resid)) +
+          geom_point(alpha = 0.3, size = 0.8) +
+          geom_hline(yintercept = 0, linetype = "dashed") +
+          geom_smooth(method = "loess", formula = y ~ x, se = FALSE, color = "red")
+      }
+      p <- p + facet_wrap(~ biomarker, scales = "free") +
         xlab("Fitted value") + ylab("Standardized residual")
     } else {
-      p <- ggplot(res, aes(sample = resid)) +
-        geom_qq(alpha = 0.3, size = 0.8) + geom_qq_line(color = "red") +
-        facet_wrap(~ biomarker, scales = "free") +
+      p <- if (by_group) {
+        ggplot(res, aes(sample = resid, color = group)) +
+          geom_qq(alpha = 0.3, size = 0.8) + geom_qq_line() + group_scale
+      } else {
+        ggplot(res, aes(sample = resid)) +
+          geom_qq(alpha = 0.3, size = 0.8) + geom_qq_line(color = "red")
+      }
+      p <- p + facet_wrap(~ biomarker, scales = "free") +
         xlab("Theoretical normal quantile") + ylab("Standardized residual")
     }
     return(p + theme_bw())
@@ -87,17 +130,30 @@ plot.longitudinalSub.BJM <- function(x, which = c("residuals", "qq", "ranef", "c
 
   if (which == "ranef") {
     re <- do.call(rbind, lapply(seq_len(M), function(m) {
-      b <- nlme::ranef(lfit[[m]])
-      ### lme gives a data.frame; clmm a list with one data.frame per grouping factor
-      if (!is.data.frame(b)) b <- b[[1]]
-      do.call(rbind, lapply(names(b), function(eff) {
-        data.frame(panel = paste0(bio_names[m], ": ", eff), value = b[[eff]])
+      if (!is.null(em)) {
+        b <- em$ranef[[m]]
+        effects <- setdiff(names(b), c("id", "event"))
+        group <- subject_group(b$event)
+      } else {
+        b <- nlme::ranef(lfit[[m]])
+        ### lme gives a data.frame; clmm a list with one data.frame per grouping factor
+        if (!is.data.frame(b)) b <- b[[1]]
+        effects <- names(b)
+        group <- subject_group(rep(TRUE, nrow(b)))
+      }
+      do.call(rbind, lapply(effects, function(eff) {
+        data.frame(panel = paste0(bio_names[m], ": ", eff), value = b[[eff]], group = group)
       }))
     }))
     re$panel <- factor(re$panel, levels = unique(re$panel))
-    p <- ggplot(re, aes(sample = value)) +
-      geom_qq(alpha = 0.5, size = 0.8) + geom_qq_line(color = "red") +
-      facet_wrap(~ panel, scales = "free") +
+    p <- if (by_group) {
+      ggplot(re, aes(sample = value, color = group)) +
+        geom_qq(alpha = 0.5, size = 0.8) + geom_qq_line() + group_scale
+    } else {
+      ggplot(re, aes(sample = value)) +
+        geom_qq(alpha = 0.5, size = 0.8) + geom_qq_line(color = "red")
+    }
+    p <- p + facet_wrap(~ panel, scales = "free") +
       xlab("Theoretical normal quantile") + ylab("Predicted random effect")
     return(p + theme_bw())
   }
@@ -152,6 +208,7 @@ plot.longitudinalSub.BJM <- function(x, which = c("residuals", "qq", "ranef", "c
 #' plot(survival_fit_all)
 #' plot(survival_fit_all, which = "basehaz")
 #'
+#' @keywords internal
 #' @export
 plot.survivalSub.BJM <- function(x, which = c("forest", "basehaz"), ...) {
   which <- match.arg(which)
@@ -246,6 +303,7 @@ plot.survivalSub.BJM <- function(x, which = c("forest", "basehaz"), ...) {
 #' plot(pred)
 #' }
 #'
+#' @keywords internal
 #' @export
 plot.predictLongitudinal.BJM <- function(x, subject = NULL, ...) {
   ids <- names(x$Y_predict)
@@ -354,6 +412,7 @@ plot.predictLongitudinal.BJM <- function(x, subject = NULL, ...) {
 #' plot(sims, which = "event")
 #' }
 #'
+#' @keywords internal
 #' @export
 plot.simulateTrajectory.BJM <- function(x, which = c("trajectory", "event"), id = NULL,
                                         n_paths = 30, level = 0.9, ...) {

@@ -69,3 +69,4 @@ plot(sims, which = "event")
 }
 
 }
+\keyword{internal}

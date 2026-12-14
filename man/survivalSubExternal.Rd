@@ -42,7 +42,7 @@ probabilities, and their change over time, from the external cohort.}
 }
 \value{
 A \code{survivalSub.BJM} fit, usable wherever \code{survivalSub()}'s
-is (e.g. \code{predictRisk()}, \code{fitImputedBJM(survival_fit_all = )}),
+is (e.g. \code{predictRisk()}, \code{fitBJM(survival_fit_all = )}),
 with an \code{external} element: the generation variable, the cohort
 sizes and follow-up, the hazard ratio of the study against the external
 cohort (\code{hazard_ratio}, the one used; \code{hazard_ratio_estimated},

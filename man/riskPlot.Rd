@@ -29,14 +29,22 @@ protocols. In instances where all longitudinal outcomes are recorded at identica
 points across patients, a singular \code{data.frame} object may be used in a \code{list}.
 Alternatively, a single bare \code{data.frame} (not wrapped in a list) may be supplied
 directly; it is then reused for every longitudinal outcome. It is presumed that each
-data frame is structured in a long format.}
+data frame is structured in a long format. With a \code{\link{fitBJM}}
+fit, the patient's event time (and event type) can be left out, as for
+\code{\link[=predict.fitBJM]{predict()}}; no end of follow-up is then
+drawn.}
 
-\item{long_fit_all}{Outputs from the model fitting process using the \code{nlme} package,
-encompassing the results and parameters obtained from the analysis.}
+\item{long_fit_all}{A \code{longitudinalSub.BJM} object from
+\code{\link{longitudinalSub}}, or a \code{\link{fitBJM}} fit. A fit
+also supplies \code{survival_fit_all}, \code{time_variable},
+\code{survival_variable_all} and \code{survival_trans_function}: leave
+them out and name the arguments that follow, e.g.
+\code{riskPlot(patient, fit, prediction_time = c(2, 3, 4), horizon = 2)}.
+(\code{time_variable} and the event-time transformations may still be
+given, if they agree with the fit's.)}
 
-\item{survival_fit_all}{Results and parameters generated from the model fitting
-procedure, utilizing the \code{coxph} function. These outputs include the comprehensive
-findings and variables derived from the analysis.}
+\item{survival_fit_all}{A \code{survivalSub.BJM} object from
+\code{\link{survivalSub}}; left out with a \code{fitBJM} fit.}
 
 \item{prediction_time}{The landmark time(s) at which risks are predicted
 and plotted: \code{NULL} (the default) uses every visit time
@@ -45,17 +53,20 @@ landmarks \code{s}, \code{1.5 * s} and \code{2 * s}; a vector uses those
 times. At each landmark only the history up to it is used.}
 
 \item{bio_i}{Biomarker whose observed history is drawn alongside the
-predicted risks (by position in \code{long_fit_all}); \code{NULL} draws
-the first one.}
+predicted risks (by position in \code{long_fit_all}); \code{NULL} (the
+default) draws the predicted risks only.}
 
 \item{horizon}{Prediction horizon.}
 
-\item{time_variable}{The name of time variable in linear mixed model.}
+\item{time_variable}{The name of time variable in linear mixed model;
+taken from a \code{fitBJM} fit.}
 
-\item{survival_variable_all}{The name of the transformed time-to-event outcomes variable.}
+\item{survival_variable_all}{The name of the transformed time-to-event
+outcomes variable; taken from a \code{fitBJM} fit.}
 
 \item{survival_trans_function}{The transformation function used for time-to-event outcomes,
-in the order of \code{survival_variable_all}.}
+in the order of \code{survival_variable_all}; taken from a \code{fitBJM}
+fit.}
 
 \item{bandcount1}{The number of grid points spanning the prediction window,
 from \code{prediction_time} to \code{prediction_time + horizon}. Larger
@@ -121,18 +132,21 @@ event type with competing risks), dashed grey for a censoring.
 \examples{
 \donttest{
 data(pbc3)
-survival_fit_all <- survivalSub(pbc3[!duplicated(pbc3$id), ],
-                                Surv(years, status3) ~ age + sex, NULL)
-long_fit_all <- longitudinalSub(pbc3[pbc3$status3 == 1, ],
-                                list(serBilir ~ year + age + sex + years,
-                                     albumin ~ year + age + sex + years),
-                                list(~ year | id, ~ year | id))
+fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + sex,
+              long_sub_fixed = list(serBilir ~ year + age + sex + I(exp(-years / 5)) +
+                                      I(year * exp(-years / 5)),
+                                    albumin ~ year + age + sex + I(exp(-years / 5))),
+              long_sub_random = list(~ year | id, ~ year | id), time_variable = "year")
 
 # one patient's whole history; risks within 2 years of landmarks 2, 3, 4
 patient <- pbc3[pbc3$id == 2, ]
-riskPlot(patient, long_fit_all, survival_fit_all, prediction_time = c(2, 3, 4),
+riskPlot(patient, fit, prediction_time = c(2, 3, 4), bio_i = 1, horizon = 2,
+         bandcount1 = 10, bandcount2 = 20)
+
+# the same from the two sub-models, with the settings spelled out
+riskPlot(patient, fit$long_fit_all, fit$survival_fit_all, prediction_time = c(2, 3, 4),
          bio_i = 1, horizon = 2, time_variable = "year",
-         survival_variable_all = list(), survival_trans_function = list(),
+         survival_variable_all = NULL, survival_trans_function = NULL,
          bandcount1 = 10, bandcount2 = 20)
 }
 }

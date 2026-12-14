@@ -74,7 +74,9 @@ all.}
 \item{seed}{Optional integer seed (the global RNG state is restored).}
 }
 \value{
-An object of class \code{"fitIntervalBJM"}, a list with
+An object of class \code{c("fitIntervalBJM", "fitBJM")}, so that
+\code{\link[=predict.fitBJM]{predict()}} makes dynamic predictions with
+it: a list with
 \code{survival_fit_all} (with competing risks, its event-type model has
 the coefficients averaged over the imputations, while the rest of that
 \code{glm} object, e.g. its standard errors, is the first imputation's
@@ -85,11 +87,19 @@ Description, for use with \code{predictRisk()} and friends);
 \code{pooled} (\code{\link{poolLongitudinalSub}} of the fits, when
 \code{n_imputations > 1}); \code{imputed_T} (a subjects x imputations
 matrix); \code{trace} (each iteration's fixed effects, to check
-the chain has settled); and \code{settings} (the iteration settings).
-\code{print()} shows a short summary.
+the chain has settled); \code{settings} (the iteration settings); and
+\code{time_variable}, \code{survival_variable_all} and
+\code{survival_trans_function}, for \code{predict()}.
+\code{print()} shows a short summary. \code{\link{fitBJM}} calls
+\code{fitIntervalBJM()} for an interval-censored \code{form_marginal_surv}.
 }
 \description{
-\strong{Experimental.} With interval censoring nobody's
+\strong{Experimental.} \code{\link{fitBJM}} calls this
+function when \code{form_marginal_surv} is interval-censored; call
+\code{fitBJM()}, with the same arguments. This page describes the method
+and its fit.
+
+With interval censoring nobody's
 event time \eqn{T} is known exactly -- only \eqn{L < T \le R} -- so the
 longitudinal sub-model \eqn{f(Y \mid T)}, which has \eqn{T} as a
 covariate, cannot be fit on the subjects with an observed event the way
@@ -178,12 +188,17 @@ fit <- fitIntervalBJM(surv, long, Surv(L, R, type = "interval2") ~ x,
                       seed = 1)
 fit$pooled
 
-# the fit plugs into the prediction functions; Tev is unknown for a new patient
+# dynamic prediction from patient 1's visits up to year 2
 history <- long[long$id == 1 & long$year <= 2, ]
-history$Tev <- NA_real_
-predictRisk(history, fit$long_fit_all, fit$survival_fit_all,
-            prediction_time = 2, horizon = 2, time_variable = "year",
-            survival_variable_all = NULL, survival_trans_function = NULL,
-            bandcount1 = 10, bandcount2 = 20)
+predict(fit, newdata = history, prediction_time = 2, horizon = 2,
+        bandcount1 = 10, bandcount2 = 20)
+
+# the same fit through the package's main entry point
+fit2 <- fitBJM(surv, long, Surv(L, R, type = "interval2") ~ x,
+               long_sub_fixed = y ~ year + Tev + x, long_sub_random = ~ year | id,
+               time_variable = "year", event_time = "Tev",
+               n_burnin = 2, n_imputations = 2, n_thin = 1, n_grid = 15, seed = 1)
+all.equal(fit$long_fit_all$lfit[[1]]$coefficients, fit2$long_fit_all$lfit[[1]]$coefficients)
 }
 }
+\keyword{internal}

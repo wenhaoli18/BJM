@@ -56,6 +56,7 @@
 #' )
 #' sapply(survival_trans_function, function(f) f(2))
 #'
+#' @keywords internal
 #' @export
 survivalTrans <- function(cut_points, prefix = "Tyears") {
   assert_string(prefix, "prefix")

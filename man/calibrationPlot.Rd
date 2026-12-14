@@ -29,20 +29,27 @@ type variable of its \code{form_conditional_cr}. The outcome is taken
 from the first data frame and is hidden from \code{predictRisk()}.}
 
 \item{long_fit_all}{A \code{longitudinalSub.BJM} object from
-\code{\link{longitudinalSub}}.}
+\code{\link{longitudinalSub}}, or a \code{\link{fitBJM}} fit. A fit
+also supplies \code{survival_fit_all}, \code{time_variable},
+\code{survival_variable_all} and \code{survival_trans_function}: leave
+them out and name the arguments that follow, e.g.
+\code{prediction_time = c(1, 3, 5), horizon = 2}. (\code{time_variable}
+and the event-time transformations may still be given, if they agree
+with the fit's.)}
 
 \item{survival_fit_all}{A \code{survivalSub.BJM} object from
-\code{\link{survivalSub}}.}
+\code{\link{survivalSub}}; left out with a \code{fitBJM} fit.}
 
 \item{prediction_time}{A vector of landmark times.}
 
 \item{horizon}{The prediction horizon (a single positive number): the
 window after each landmark in which events are counted.}
 
-\item{time_variable}{The name of the time variable in the linear mixed models.}
+\item{time_variable}{The name of the time variable in the linear mixed
+models; taken from a \code{fitBJM} fit.}
 
 \item{survival_variable_all, survival_trans_function}{As for
-\code{\link{predictRisk}}.}
+\code{\link{predictRisk}}; taken from a \code{fitBJM} fit.}
 
 \item{n_groups}{Number of risk groups per landmark. Default \code{10}
 (deciles); fewer groups give more stable observed risks in small data.}
@@ -102,18 +109,13 @@ offered.
 \examples{
 \donttest{
 data(pbc3)
-survival_fit_all <- survivalSub(pbc3[!duplicated(pbc3$id), ],
-                                Surv(years, status3) ~ age + sex, NULL)
-long_sub_fixed <- list("long1" = serBilir ~ year + age + sex + years)
-long_sub_random <- list("long1" = ~ year | id)
-long_fit_all <- longitudinalSub(list(pbc3[pbc3$status3 == 1, ]),
-                                long_sub_fixed, long_sub_random)
-trans <- survivalTrans(c(1, 3, 5, 7))
+fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + sex,
+              long_sub_fixed = serBilir ~ year + age + sex + I(exp(-years / 5)) +
+                I(year * exp(-years / 5)),
+              long_sub_random = ~ year | id, time_variable = "year")
 
 # apparent calibration on the fitting data: 3-year landmark, 2-year window
-calibrationPlot(pbc3, long_fit_all, survival_fit_all,
-  prediction_time = 3, horizon = 2, time_variable = "year",
-  trans$survival_variable_all, trans$survival_trans_function, n_groups = 5)
+calibrationPlot(pbc3, fit, prediction_time = 3, horizon = 2, n_groups = 5)
 }
 
 }

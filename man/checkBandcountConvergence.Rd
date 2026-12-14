@@ -13,11 +13,15 @@ checkBandcountConvergence(
 )
 }
 \arguments{
-\item{predict_fun}{The prediction function to check: \code{predictRisk}
-or \code{predictLongitudinal} themselves (not a string, and not
-\code{predictPlot()}/\code{riskPlot()}, which return a plot rather than
-the underlying numeric predictions this function compares). When passing
-\code{predictLongitudinal}, forward a \code{bio_i} (via \code{...}) that
+\item{predict_fun}{The prediction function to check: \code{predict},
+with a \code{\link{fitBJM}} fit as the first argument in \code{...},
+or \code{predictRisk} or \code{predictLongitudinal} themselves (not a
+string, and not \code{predictPlot()}/\code{riskPlot()}, which return a
+plot rather than the underlying numeric predictions this function
+compares). With \code{predict}, \code{type = "risk"} (the default)
+checks the bandcounts of \code{predictRisk()} and
+\code{type = "longitudinal"} those of \code{predictLongitudinal()}. For
+a longitudinal prediction, forward a \code{bio_i} (via \code{...}) that
 names exactly \strong{one} biomarker -- this function only supports
 comparing a single biomarker's prediction at a time (see \code{...}).}
 
@@ -87,26 +91,34 @@ regardless of how many times you invoke it.
 
 \donttest{
 data(pbc3)
-
-data_survival_fitting = pbc3[!duplicated(pbc3$id), ]
-survival_fit_all = survivalSub(data_survival_fitting, Surv(years, status3) ~ age + sex, NULL)
-
-long_sub_fixed = serBilir ~ year + age + sex + (years) + (years) * year
-long_sub_random = ~ year | id
-long_fit_all = longitudinalSub(pbc3[pbc3$status3 == 1, ], long_sub_fixed, long_sub_random)
-
-trans = survivalTrans(c(1, 3, 5, 7))
-
-data_predict_all = pbc3[pbc3$id == 2 & pbc3$year <= 3, ]
+fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + sex,
+              long_sub_fixed = serBilir ~ year + age + sex + I(exp(-years / 5)) +
+                I(year * exp(-years / 5)),
+              long_sub_random = ~ year | id, time_variable = "year")
+history <- pbc3[pbc3$id == 2 & pbc3$year <= 3, ]
 
 # Check bandcount1/bandcount2 together: are they both already large enough?
-check = checkBandcountConvergence(
-  predictRisk, data_predict_all, long_fit_all, survival_fit_all,
-  prediction_time = 3, horizon = 3, time_variable = "year",
-  trans$survival_variable_all, trans$survival_trans_function,
+check <- checkBandcountConvergence(
+  predict, fit, newdata = history, prediction_time = 3, horizon = 3,
   bandcount_args = list(bandcount1 = 10, bandcount2 = 10)
 )
 print(check)
+
+# bandcount3 of the predicted biomarker density, bandcount2 held fixed
+checkBandcountConvergence(
+  predict, fit, newdata = history, prediction_time = 3, horizon = 2,
+  type = "longitudinal", bio_i = 1, bandcount2 = 40,
+  bandcount_args = list(bandcount3 = 50)
+)
+
+# the same check as the first, on the sub-models
+checkBandcountConvergence(
+  predictRisk, history, fit$long_fit_all, fit$survival_fit_all,
+  prediction_time = 3, horizon = 3, time_variable = "year",
+  survival_variable_all = NULL, survival_trans_function = NULL,
+  bandcount_args = list(bandcount1 = 10, bandcount2 = 10)
+)
 }
 
 }
+\keyword{internal}

@@ -1,6 +1,11 @@
 #' Fit the backward joint model to interval-censored event times
 #'
-#' @description \strong{Experimental.} With interval censoring nobody's
+#' @description \strong{Experimental.} \code{\link{fitBJM}} calls this
+#' function when \code{form_marginal_surv} is interval-censored; call
+#' \code{fitBJM()}, with the same arguments. This page describes the method
+#' and its fit.
+#'
+#' With interval censoring nobody's
 #' event time \eqn{T} is known exactly -- only \eqn{L < T \le R} -- so the
 #' longitudinal sub-model \eqn{f(Y \mid T)}, which has \eqn{T} as a
 #' covariate, cannot be fit on the subjects with an observed event the way
@@ -87,7 +92,9 @@
 #' @param include_right_censored See Description.
 #' @param seed Optional integer seed (the global RNG state is restored).
 #'
-#' @return An object of class \code{"fitIntervalBJM"}, a list with
+#' @return An object of class \code{c("fitIntervalBJM", "fitBJM")}, so that
+#'   \code{\link[=predict.fitBJM]{predict()}} makes dynamic predictions with
+#'   it: a list with
 #'   \code{survival_fit_all} (with competing risks, its event-type model has
 #'   the coefficients averaged over the imputations, while the rest of that
 #'   \code{glm} object, e.g. its standard errors, is the first imputation's
@@ -98,8 +105,11 @@
 #'   \code{pooled} (\code{\link{poolLongitudinalSub}} of the fits, when
 #'   \code{n_imputations > 1}); \code{imputed_T} (a subjects x imputations
 #'   matrix); \code{trace} (each iteration's fixed effects, to check
-#'   the chain has settled); and \code{settings} (the iteration settings).
-#'   \code{print()} shows a short summary.
+#'   the chain has settled); \code{settings} (the iteration settings); and
+#'   \code{time_variable}, \code{survival_variable_all} and
+#'   \code{survival_trans_function}, for \code{predict()}.
+#'   \code{print()} shows a short summary. \code{\link{fitBJM}} calls
+#'   \code{fitIntervalBJM()} for an interval-censored \code{form_marginal_surv}.
 #' @examples
 #' \donttest{
 #' # simulated study: visits every 1-3 years, an event known only to lie
@@ -135,14 +145,19 @@
 #'                       seed = 1)
 #' fit$pooled
 #'
-#' # the fit plugs into the prediction functions; Tev is unknown for a new patient
+#' # dynamic prediction from patient 1's visits up to year 2
 #' history <- long[long$id == 1 & long$year <= 2, ]
-#' history$Tev <- NA_real_
-#' predictRisk(history, fit$long_fit_all, fit$survival_fit_all,
-#'             prediction_time = 2, horizon = 2, time_variable = "year",
-#'             survival_variable_all = NULL, survival_trans_function = NULL,
-#'             bandcount1 = 10, bandcount2 = 20)
+#' predict(fit, newdata = history, prediction_time = 2, horizon = 2,
+#'         bandcount1 = 10, bandcount2 = 20)
+#'
+#' # the same fit through the package's main entry point
+#' fit2 <- fitBJM(surv, long, Surv(L, R, type = "interval2") ~ x,
+#'                long_sub_fixed = y ~ year + Tev + x, long_sub_random = ~ year | id,
+#'                time_variable = "year", event_time = "Tev",
+#'                n_burnin = 2, n_imputations = 2, n_thin = 1, n_grid = 15, seed = 1)
+#' all.equal(fit$long_fit_all$lfit[[1]]$coefficients, fit2$long_fit_all$lfit[[1]]$coefficients)
 #' }
+#' @keywords internal
 #' @export
 fitIntervalBJM <- function(data_survival, data_fit_all, form_marginal_surv, event_time,
                            long_sub_fixed, long_sub_random, time_variable,
@@ -291,8 +306,11 @@ fitIntervalBJM <- function(data_survival, data_fit_all, form_marginal_surv, even
               pooled = pooled,
               imputed_T = imputed_T, trace = do.call(rbind, trace),
               settings = list(n_burnin = n_burnin, n_imputations = n_imputations, n_thin = n_thin,
-                              include_right_censored = include_right_censored))
-  class(out) <- "fitIntervalBJM"
+                              include_right_censored = include_right_censored),
+              # what predict() needs besides the two sub-models
+              time_variable = time_variable, survival_variable_all = survival_variable_all,
+              survival_trans_function = survival_trans_function)
+  class(out) <- c("fitIntervalBJM", "fitBJM")
   out
 }
 
@@ -331,7 +349,7 @@ pool_event_type_fit <- function(survival_fit_all_list) {
 #' \eqn{T = L}. With competing risks, a subject whose event type \code{D}
 #' is \code{NA} (right-censored) has \eqn{(T, D)} drawn jointly from
 #' \eqn{f(Y \mid T, D) P(D \mid T) f(T)}. Used by
-#' \code{\link{fitIntervalBJM}} and \code{\link{fitImputedBJM}}.
+#' \code{\link{fitIntervalBJM}} and \code{\link{fitBJM}}.
 #'
 #' @param data_fit_all Longitudinal data, one data frame per biomarker.
 #' @param long_fit_all Output of \code{longitudinalSub()}.
@@ -529,7 +547,7 @@ print.fitIntervalBJM <- function(x, digits = 4, ...) {
     cat("\nLongitudinal sub-model (one imputation), fixed effects:\n")
     for (k in seq_along(x$long_fit_all$lfit)) print(signif(nlme::fixef(x$long_fit_all$lfit[[k]]), digits))
   }
-  cat("\nUse x$long_fit_all and x$survival_fit_all for prediction; x$trace to check the chain has settled.\n")
+  cat("\npredict(x, newdata, prediction_time, horizon) makes dynamic predictions; x$trace shows whether the chain has settled.\n")
   invisible(x)
 }
 

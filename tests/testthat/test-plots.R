@@ -29,6 +29,19 @@ test_that("riskPlot() skips landmark times after the patient's event", {
   render_ok(p)
 })
 
+test_that("riskPlot() draws the risks alone by default, with competing risks too", {
+  skip_on_cran()
+  f <- setup_dp_fixture()
+  # bio_i = NULL: with competing risks the plot referred to the biomarker's
+  # axis scale, which only exists when a biomarker is drawn, and failed when drawn
+  p <- riskPlot(f$data_predict_all, f$long_fit_all, f$survival_fit_all, prediction_time = c(3, 4, 5),
+                horizon = 1, time_variable = "year", survival_variable_all = f$survival_variable_all,
+                survival_trans_function = f$survival_trans_function, bandcount1 = 10, bandcount2 = 20)
+  render_ok(p)
+  expect_null(p$scales$get_scales("y"))
+  expect_equal(p$labels$y, "Predicted risk probability")
+})
+
 test_that("plots keep a positive risk axis when every biomarker value is <= 0", {
   skip_on_cran()
   f <- setup_dp_fixture()

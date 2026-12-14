@@ -62,8 +62,6 @@ long_sub_fixed <- list(
 )
 long_sub_random <- list("serBilir" = ~ year | id, "albumin" = ~ year | id)
 long_fit_all <- longitudinalSub(pbc3[pbc3$status3 == 1, ], long_sub_fixed, long_sub_random)
-
-trans <- survivalTrans(c(1, 3, 5, 7))
 ```
 
 ## A twin that is updated at each visit
@@ -84,7 +82,7 @@ twin_at <- function(landmark) {
                              prediction_time = landmark,
                              times = seq(landmark, landmark + 5, by = 0.25),
                              time_variable = "year",
-                             trans$survival_variable_all, trans$survival_trans_function,
+                             NULL, NULL,
                              n_sim = 500, seed = 1)
   sims$landmark <- landmark
   as.data.frame(sims)
@@ -188,7 +186,7 @@ history5$status4 <- NA
 draw_twin <- function(future_covariates = NULL) {
   simulateTrajectory(history5, long_fit_all, survival_fit_all,
                      prediction_time = 5, times = 5:10, time_variable = "year",
-                     trans$survival_variable_all, trans$survival_trans_function,
+                     NULL, NULL,
                      n_sim = 500, future_covariates = future_covariates, seed = 1)
 }
 as_measured <- draw_twin()
@@ -217,7 +215,7 @@ virtual <- data.frame(id = c("age 40", "age 70"), year = 0, age = c(40, 70), sex
                       serBilir = NA, albumin = NA)
 virtual_sims <- simulateTrajectory(virtual, long_fit_all, survival_fit_all,
                                    prediction_time = 0, times = 0:10, time_variable = "year",
-                                   trans$survival_variable_all, trans$survival_trans_function,
+                                   NULL, NULL,
                                    n_sim = 1000, seed = 1)
 virtual_futures <- virtual_sims[!duplicated(virtual_sims[c("id", "sim")]), ]
 aggregate(cbind(death_5_years = event == 1 & status4 == 0 & event_time <= 5,
@@ -281,7 +279,7 @@ baseline$status4 <- NA
 
 trial_twins <- simulateTrajectory(baseline, long_fit_all, survival_fit_all,
                                   prediction_time = 0, times = 2, time_variable = "year",
-                                  trans$survival_variable_all, trans$survival_trans_function,
+                                  NULL, NULL,
                                   n_sim = 200, truncate = FALSE, seed = 1)
 prognosis <- aggregate(cbind(twin_serBilir = serBilir) ~ id, data = trial_twins, FUN = mean)
 trial <- merge(visit_2y, prognosis, by = "id")

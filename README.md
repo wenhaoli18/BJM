@@ -29,74 +29,73 @@ devtools::install_local("path/to/BJM")
 
 ## Quick start
 
-Fitting and prediction is a four-step pipeline: fit a survival
-sub-model, fit a longitudinal sub-model per biomarker, then combine
-them to predict event risk and/or future biomarker values.
+`fitBJM()` fits the model and `predict()` makes dynamic predictions
+with it.
 
 ```r
 library(BJM)
 data(pbc3)
 
-## 1. Fit the survival sub-model (one row per patient)
-data_survival_fitting <- pbc3[!duplicated(pbc3$id), ]
+## 1. Fit the model: the survival sub-model (death, with transplantation
+##    competing) and a mixed model per biomarker, fit to every patient,
+##    the censored included
+pbc3_surv <- pbc3[!duplicated(pbc3$id), ]   # one row per patient
 
-survival_fit_all <- survivalSub(
-  data_survival_fitting,
+fit <- fitBJM(
+  data_survival = pbc3_surv,
+  data_fit_all = pbc3,                       # long format, every patient
   form_marginal_surv = Surv(years, status3) ~ age + sex,
-  form_conditional_cr = status4 ~ years + age + sex
+  form_conditional_cr = status4 ~ years + age + sex,
+  long_sub_fixed = list(                     # event time through exp(-years / 5)
+    serBilir = serBilir ~ age + sex + year * I(exp(-years / 5)),
+    albumin  = albumin  ~ age + sex + year * I(exp(-years / 5))
+  ),
+  long_sub_random = list(serBilir = ~ year | id, albumin = ~ year | id),
+  time_variable = "year"
 )
+fit
 
-## 2. Fit the longitudinal sub-model(s), one per biomarker
-long_sub_fixed <- list(
-  "serBilir" = serBilir ~ year + age + sex + (years) + (years) * year,
-  "albumin"  = albumin  ~ year + age + sex + (years) + (years) * year
-)
-long_sub_random <- list(
-  "serBilir" = ~ year | id,
-  "albumin"  = ~ year | id
-)
-data_fit_all <- list(pbc3[pbc3$status3 == 1, ], pbc3[pbc3$status3 == 1, ])
+## 2. Predict for a patient from their visits up to prediction_time
+history <- pbc3[pbc3$id == 2 & pbc3$year <= 5, ]
 
-long_fit_all <- longitudinalSub(data_fit_all, long_sub_fixed, long_sub_random)
+# risk of each event type within 1 year of year 5
+predict(fit, newdata = history, prediction_time = 5, horizon = 1)
 
-## 3. Predict event risk for a patient, using only their history up to
-##    prediction_time
-survival_variable_all <- list("Tyears1", "Tyears2", "Tyears3", "Tyears4")
-survival_trans_function <- list(
-  fun1 = function(x) abs(x - 1),
-  fun2 = function(x) abs(x - 3),
-  fun3 = function(x) abs(x - 5),
-  fun4 = function(x) abs(x - 7)
-)
+# serum bilirubin 1 year later, given survival to then
+bio <- predict(fit, newdata = history, prediction_time = 5, horizon = 1,
+               type = "longitudinal", bio_i = 1)
+bio$Y_predict
 
-data_raw_predict <- pbc3[pbc3$id == 2 & pbc3$year <= 5, ]
-data_predict_all <- list(data_raw_predict, data_raw_predict)
-
-risk <- predictRisk(
-  data_predict_all, long_fit_all, survival_fit_all,
-  prediction_time = 5, horizon = 1, time_variable = "year",
-  survival_variable_all, survival_trans_function,
-  bandcount1 = 10, bandcount2 = 20
-)
-risk
-
-## 4. Predict a future biomarker value conditional on survival
-bio_pred <- predictLongitudinal(
-  bio_i = 1, data_predict_all, long_fit_all, survival_fit_all,
-  prediction_time = 5, horizon = 1, time_variable = "year",
-  survival_variable_all, survival_trans_function,
-  bandcount2 = 20, bandcount3 = 50
-)
-bio_pred$Y_predict
+## 3. Plot their serum bilirubin and risks within 2 years of landmarks 2, 3, 4
+riskPlot(pbc3[pbc3$id == 2, ], fit, prediction_time = c(2, 3, 4), horizon = 2, bio_i = 1)
 ```
 
-`survival_variable_all`/`survival_trans_function` above follow a common
-convention (`"Tyears1"`, `"Tyears2"`, ..., each the absolute distance from a
-fixed cut point); `survivalTrans(c(1, 3, 5, 7))` builds that same pair for
-you instead of hand-writing two matching lists. And every `data_*_all`
-argument shown above (`data_fit_all`, `data_predict_all`, ...) also accepts
-a single bare `data.frame` — reused for every biomarker — instead of a
-repeated list, when all biomarkers share the same measurement data.
+The longitudinal sub-model `f(Y | T)` has the event time `T` as a
+covariate, and the usual fit (`longitudinalSub()` on the patients with an
+event) leaves the censored patients out. With many censored patients the
+events are mostly early ones, so the event-time effect is extrapolated to
+the long event times of the patients doing well, and risks are
+overestimated, increasingly so at later landmarks. `fitBJM()` also uses
+the censored patients, who carry the information on long event times: it
+maximizes the observed-data likelihood exactly (EM), which needs no
+simulation and, without censoring, is the usual maximum-likelihood fit. An
+interval-censored outcome, `Surv(L, R, type = "interval2")`, is passed to
+`fitIntervalBJM()`.
+
+How the event time enters matters. `exp(-years / 5)` changes most when the
+event is near and levels off when it is far; a term linear in `years` would
+have the biomarkers keep changing at the same rate however far away the
+event is, and on `pbc3` it fits worse and underestimates the risk. Compare
+forms on `fit$loglik`, the observed-data log-likelihood (higher is better;
+penalize by `fit$n_parameters`, as in AIC).
+
+`fit$survival_fit_all` and `fit$long_fit_all` are the two sub-models,
+which `survivalSub()` and `longitudinalSub()` also fit one at a time; the
+lower-level `predictRisk()` and `predictLongitudinal()` take them, and the
+plotting and performance functions take either them or the fit. The
+event time enters `long_sub_fixed` like any covariate, transformed in the
+formula itself (`I(exp(-years / 5))`, `ns(years, knots = c(2, 5))`, or
+`backwardTimeBasis()` for terms in the time left to the event).
 
 `predictPlot()` and `riskPlot()` visualize these predictions for a
 single patient; `cmtPlot()` plots observed longitudinal trajectories
@@ -112,7 +111,9 @@ observed risks.
 For the full walkthrough — including how to choose the `bandcount1`/
 `bandcount2`/`bandcount3` numerical-integration tuning parameters via a
 convergence check, and what the input-validation error messages look
-like — see `vignette("BJM-intro", package = "BJM")`.
+like — see `vignette("BJM-intro", package = "BJM")`; the "Many censored
+subjects" article on the [package website](https://wenhaoli18.github.io/BJM/)
+shows what using the censored patients changes.
 
 ## References
 

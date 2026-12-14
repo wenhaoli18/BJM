@@ -53,6 +53,6 @@ model's tail as \code{predictRisk()}. A subject with \eqn{L = R} keeps
 \eqn{T = L}. With competing risks, a subject whose event type \code{D}
 is \code{NA} (right-censored) has \eqn{(T, D)} drawn jointly from
 \eqn{f(Y \mid T, D) P(D \mid T) f(T)}. Used by
-\code{\link{fitIntervalBJM}} and \code{\link{fitImputedBJM}}.
+\code{\link{fitIntervalBJM}} and \code{\link{fitBJM}}.
 }
 \keyword{internal}

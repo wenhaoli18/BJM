@@ -166,3 +166,7 @@ long_fit_nonlinear = list(
 }
 
 }
+\seealso{
+\code{\link{plot.longitudinalSub.BJM}}: \code{plot()} of the fit draws
+residual and random-effect diagnostics.
+}

@@ -152,6 +152,8 @@
 #' EM algorithm -- see \code{longitudinalSubCopula()} for implementation
 #' details.
 #'
+#' @seealso \code{\link{plot.longitudinalSub.BJM}}: \code{plot()} of the fit draws
+#'   residual and random-effect diagnostics.
 #' @export
 longitudinalSub <- function(data_fit_all, long_sub_fixed, long_sub_random, biomarker_type = NULL) {
   long_sub_fixed_check <- if (is.list(long_sub_fixed)) long_sub_fixed else list(long_sub_fixed)

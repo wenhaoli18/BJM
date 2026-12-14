@@ -129,6 +129,8 @@
 #' survival_fit_all = survivalSub(data_survival_fitting, form_marginal_surv, 
 #'                                form_conditional_cr)
 #' 
+#' @seealso \code{\link{plot.survivalSub.BJM}}: \code{plot()} of the fit draws a
+#'   forest plot or the baseline cumulative hazard.
 #' @export
 survivalSub = function(data_survival_fitting, form_marginal_surv, form_conditional_cr,
                        event_time = NULL, baseline = c("spline", "piecewise"), df = NULL,
