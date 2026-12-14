@@ -174,6 +174,12 @@ test_that("fitBJM() with a frailty refuses what it does not support", {
   expect_error(updateFrailty(fit0, fd$history), "has no frailty term")
   fit <- fit_frailty()
   expect_error(observedLongLogLik(fit, fd$episodes, fd$long_data, "time_in_episode"), "frailty")
+  ### a censored episode of a patient the survival sub-model was not fit on
+  few <- fd$episodes[fd$episodes$id != fd$episodes$id[fd$episodes$event_any == 0][1], ]
+  surv_few <- survivalSub(few, Surv(gap, event_any) ~ age + episode + frailty(id), event_type ~ gap + age + episode)
+  expect_error(fitBJM(fd$episodes, fd$long_data, Surv(gap, event_any) ~ age + episode + frailty(id), LONG_FORM,
+                      LONG_RANDOM, "time_in_episode", survival_fit_all = surv_few),
+               "1 censored subject\\(s\\) .* belong to patients missing from the data the survival sub-model")
   ### the subjects are the episodes, not the patients
   expect_error(fitBJM(fd$episodes, fd$long_data, Surv(gap, event_any) ~ age + episode + frailty(id), LONG_FORM,
                       ~ 1 | id, "time_in_episode"),

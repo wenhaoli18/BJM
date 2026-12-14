@@ -7,6 +7,10 @@ frailty in the survival sub-model (`Surv(gap, event_any) ~ ... + frailty(id)`),
 with `updateFrailty()` and the frailty-aware `predictRisk()` /
 `predictRecurrentCount()`. The second shares that frailty with the
 longitudinal sub-model (`longitudinalSub(..., + frailty_score, frailty = )`).
+`fitBJM()` fits both to every episode, the ones still open at the end of
+follow-up included (`... + frailty(id)` in `form_marginal_surv`,
+`+ frailty_score` in `long_sub_fixed`); the `_em` arms of `eval4.R` and
+`em_bias.R` check it.
 
 1. The Cox coefficients of a survival sub-model without the frailty are
    attenuated, and the effect of the episode number is inflated by the
