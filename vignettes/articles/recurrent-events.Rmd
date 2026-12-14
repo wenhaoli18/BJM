@@ -510,10 +510,12 @@ error of their mean 0.03-0.06, against 0.02-0.04 at the 2nd).
   well calibrated as with the true frailty known (0.94 / 0.99). The
   next-event risks were much better calibrated than with `frailty(id)`
   alone, but now spread a little too much (0.88 / 0.94, against 0.99 / 0.99
-  with the true frailty): the frailty here is log-normal, and with the gamma
-  frailty that `frailty(id)` fits, they were about as well calibrated as
-  with the true frailty (see below). The AUCs were at least as good as those
-  of the other versions.
+  with the true frailty). That came from fitting the open episodes too,
+  with this log-normal frailty: fit to the episodes that ended only (with
+  `longitudinalSub(frailty = )`), the same model gave 0.96 / 1.02. With a
+  gamma frailty, the one `frailty(id)` fits, both ways were about as well
+  calibrated as with the true frailty (see below). The AUCs were at least
+  as good as those of the other versions.
 
 The four were also compared in other settings, 12 repetitions each, at the
 2nd / 3rd discharge:

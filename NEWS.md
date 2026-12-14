@@ -215,7 +215,10 @@
   calibration slopes at the 2nd / 3rd discharge were 0.94 / 0.95, against
   1.07 / 1.15 with `frailty(id)` alone and 0.96 / 0.97 with the true
   frailty; with a strong log-normal frailty, which the gamma frailty only
-  approximates, 0.88 / 0.94, against 1.06 / 1.31 and 0.99 / 0.99.
+  approximates, 0.88 / 0.94, against 1.06 / 1.31 and 0.99 / 0.99. Fit to
+  the episodes that ended only, as `longitudinalSub(frailty = )` does, the
+  same model predicted as `fitBJM()`'s did with the gamma frailty, and
+  calibrated the next event better with the log-normal one (0.96 / 1.02).
   `fitBJM()` now also stops
   when `data_survival` has more than one row per subject of
   `long_sub_random`, as for episodes with the random effects grouped by
