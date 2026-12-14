@@ -445,8 +445,8 @@ out at 2.1 and 0.09; the simulation shifts the biomarker by 0.8 per unit of
 log frailty, and fits to 2,000 such patients put the variance at 0.14-0.31.
 In 11 of 12 simulated data sets of 300 patients like these, the coefficient
 came out between 0.4 and 1.4, the higher the lower the variance. In the
-12th it came out at 25, with a variance near 0, and `longitudinalSub()`
-left `frailty_score` out, with a warning: the data could not determine its
+12th it came out at 26, with a variance near 0, and `fitBJM()` left
+`frailty_score` out, with a warning: the data could not determine its
 coefficient. Even so, the frailty in both sub-models compared with the
 other versions much as with 2,000 patients (see the simulation below).
 
@@ -537,11 +537,11 @@ The four were also compared in other settings, 12 repetitions each, at the
 * **Fewer patients to fit** (300, as in the example). Every version's
   slopes were a little lower, from the noise in its estimates, but the
   versions compared as with 2,000 patients. With the stronger frailty, the
-  next-event slope was 1.09 / 1.31 with `frailty(id)` and 0.91 / 1.00 with
-  the frailty in both sub-models, and the expected count's 0.87 / 1.00 and
-  0.91 / 0.93 (0.78 / 0.79 without a frailty term). With the example's
-  frailty, the expected count's slope at the 2nd discharge was 0.93 with
-  both sub-models, against 0.88 for the others.
+  next-event slope was 0.99 / 1.24 with `frailty(id)` and 0.83 / 0.92 with
+  the frailty in both sub-models, and the expected count's 0.85 / 0.97 and
+  0.89 / 0.93 (0.76 / 0.77 without a frailty term). With the example's
+  frailty, the expected count's slope at the 2nd discharge was 0.92 with
+  both sub-models, against 0.87-0.88 for the others.
 
 No version comes close to the true frailty in discrimination: the AUC for
 death was 0.76-0.78 at best, against 0.84-0.87. A few earlier gaps and one
