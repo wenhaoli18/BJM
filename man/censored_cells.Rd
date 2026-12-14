@@ -4,7 +4,7 @@
 \alias{censored_cells}
 \title{Cells of a censored subject's event time}
 \usage{
-censored_cells(cbh, C, r, tau, n_grid)
+censored_cells(cbh, C, r, tau, n_grid, shape = NULL, rate = NULL)
 }
 \arguments{
 \item{cbh}{Baseline cumulative hazard (columns \code{hazard}, \code{time}),
@@ -17,6 +17,9 @@ ordered by time.}
 \item{tau}{The event-time cap.}
 
 \item{n_grid}{Largest number of cells in \eqn{(C, \tau]}.}
+
+\item{shape, rate}{The frailty's distribution (\code{NULL} or \code{NA}:
+no frailty).}
 }
 \value{
 A list with \code{t} and \code{p} (summing to 1).
@@ -26,6 +29,10 @@ The survival sub-model's distribution of \eqn{T} given
 \eqn{T > C}: its Breslow jumps in \eqn{(C, \tau]}, merged into at most
 \code{n_grid} cells of about equal probability (each at its
 probability-weighted mean time), and the probability beyond \eqn{\tau}
-at \eqn{\tau}.
+at \eqn{\tau}. Given \eqn{T > C}, \eqn{T} survives to \eqn{t} with
+probability \eqn{\exp(-r (\Lambda_0(t) - \Lambda_0(C)))}, or, averaged
+over a gamma frailty with \code{shape} \eqn{a} and \code{rate} \eqn{b}
+(the patient's frailty given all of their episodes, this one censored at
+\eqn{C}), \eqn{(1 + r (\Lambda_0(t) - \Lambda_0(C)) / b)^{-a}}.
 }
 \keyword{internal}

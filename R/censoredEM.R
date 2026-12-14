@@ -11,7 +11,10 @@
 #' support -- the Breslow jump times in \eqn{(C, \tau]}, merged into at most
 #' \code{n_grid} cells of about equal mass -- plus one cell for
 #' \eqn{T > \tau}, in which the event time enters the sub-models at
-#' \eqn{\tau} (see \code{event_time_cap} in \code{\link{fitBJM}}).
+#' \eqn{\tau} (see \code{event_time_cap} in \code{\link{fitBJM}}). With a
+#' gamma frailty in the survival sub-model, \eqn{p_k} averages over the
+#' patient's frailty given all of their episodes (see
+#' \code{censored_frailty_params()}).
 #'
 #' With the biomarkers Gaussian given \eqn{T}, the random effects integrate
 #' out in closed form and the E-step is exact: each state's posterior
@@ -64,6 +67,18 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
   lp <- survival_lp(survival_fit_all, data_survival)
   strata <- survival_patient_strata(survival_fit_all, data_survival)
   cbh_all <- survival_cum_basehaz(survival_fit_all)
+  ### with a gamma frailty: each censored episode's patient's frailty given
+  ### all of their episodes
+  frail_rows <- censored_frailty_params(survival_fit_all, data_survival)
+  if (!is.null(frail_rows)) {
+    unknown <- which(status == 0 & is.finite(lp) & is.na(frail_rows$shape))
+    if (length(unknown) > 0) {
+      stop(sprintf(paste0(
+        "%d censored subject(s) (e.g. %s) belong to patients missing from the data the survival ",
+        "sub-model was fit on, so their frailty is unknown. Fit both sub-models on the same patients."),
+        length(unknown), paste(first_n(ids[unknown], 3), collapse = ", ")), call. = FALSE)
+    }
+  }
   states <- vector("list", n)
   for (i in seq_len(n)) {
     if (status[i] == 1) {
@@ -72,7 +87,8 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
     }
     cbh <- if (is.null(strata)) cbh_all else cbh_all[cbh_all$strata == strata[i], , drop = FALSE]
     cbh <- cbh[order(cbh$time), c("hazard", "time")]
-    cells <- censored_cells(cbh, time[i], exp(lp[i]), tau, n_grid)
+    cells <- censored_cells(cbh, time[i], exp(lp[i]), tau, n_grid,
+                            shape = frail_rows$shape[i], rate = frail_rows$rate[i])
     states[[i]] <- if (has_cr) {
       data.frame(subj = i, t = rep(cells$t, 2), logp = rep(log(cells$p), 2), d = rep(c(0, 1), each = length(cells$t)))
     } else {
@@ -436,25 +452,33 @@ censored_em_diagnostics <- function(blk, E, w, st_subj, n, ids, status) {
 #' \eqn{T > C}: its Breslow jumps in \eqn{(C, \tau]}, merged into at most
 #' \code{n_grid} cells of about equal probability (each at its
 #' probability-weighted mean time), and the probability beyond \eqn{\tau}
-#' at \eqn{\tau}.
+#' at \eqn{\tau}. Given \eqn{T > C}, \eqn{T} survives to \eqn{t} with
+#' probability \eqn{\exp(-r (\Lambda_0(t) - \Lambda_0(C)))}, or, averaged
+#' over a gamma frailty with \code{shape} \eqn{a} and \code{rate} \eqn{b}
+#' (the patient's frailty given all of their episodes, this one censored at
+#' \eqn{C}), \eqn{(1 + r (\Lambda_0(t) - \Lambda_0(C)) / b)^{-a}}.
 #' @param cbh Baseline cumulative hazard (columns \code{hazard}, \code{time}),
 #'   ordered by time.
 #' @param C Censoring time.
 #' @param r Relative hazard, \eqn{\exp(\eta)}.
 #' @param tau The event-time cap.
 #' @param n_grid Largest number of cells in \eqn{(C, \tau]}.
+#' @param shape,rate The frailty's distribution (\code{NULL} or \code{NA}:
+#'   no frailty).
 #' @return A list with \code{t} and \code{p} (summing to 1).
 #' @keywords internal
-censored_cells <- function(cbh, C, r, tau, n_grid) {
+censored_cells <- function(cbh, C, r, tau, n_grid, shape = NULL, rate = NULL) {
   if (!is.finite(r)) return(list(t = max(C, tau), p = 1))
   if (C >= tau) return(list(t = tau, p = 1))
   jumps <- cbh$time[c(cbh$hazard[1] > 0, diff(cbh$hazard) > 0)]
   tk <- jumps[jumps > C & jumps <= tau]
   H_C <- cumulative_baseline_at(cbh, C)
   if (length(tk) == 0) return(list(t = tau, p = 1))
-  Sk <- exp(-(cumulative_baseline_at(cbh, tk) - H_C) * r)
+  frail <- length(shape) == 1 && !is.na(shape)
+  surv_beyond_C <- function(h) if (frail) frailty_survival(h * r, shape, rate) else exp(-h * r)
+  Sk <- surv_beyond_C(cumulative_baseline_at(cbh, tk) - H_C)
   pk <- c(1, Sk[-length(Sk)]) - Sk
-  p_tail <- exp(-(cumulative_baseline_at(cbh, tau) - H_C) * r)
+  p_tail <- surv_beyond_C(cumulative_baseline_at(cbh, tau) - H_C)
   if (length(tk) > n_grid) {
     cell <- pmin(n_grid, 1 + floor(cumsum(pk) / sum(pk) * n_grid - 1e-9))
     tk <- as.numeric(tapply(tk * pk, cell, sum) / tapply(pk, cell, sum))
@@ -465,6 +489,39 @@ censored_cells <- function(cbh, C, r, tau, n_grid) {
   keep <- p > 0
   if (!any(keep)) return(list(t = tau, p = 1))
   list(t = t[keep], p = p[keep] / sum(p[keep]))
+}
+
+#' A censored subject's frailty distribution in the EM
+#'
+#' @description With a gamma frailty in the survival sub-model, the length
+#' of a censored episode beyond its censoring time \eqn{C} has the hazard of
+#' its patient's frailty \eqn{Z_i} given all of the patient's episodes, this
+#' one censored at \eqn{C}: gamma with shape \eqn{1/\theta + D_i} and rate
+#' \eqn{1/\theta + H_i} (\eqn{D_i} events, cumulative hazard \eqn{H_i}),
+#' as \code{survivalSub()} stores it for its training patients
+#' (\code{$frailty$training}). The censored episode's own exposure up to
+#' \eqn{C} is already in \eqn{H_i}, so \eqn{P(T > t \mid T > C) = (1 + r
+#' (\Lambda_0(t) - \Lambda_0(C)) / \mathrm{rate})^{-\mathrm{shape}}}.
+#' @param survival_fit_all The survival sub-model.
+#' @param data_survival One row per subject (episode).
+#' @return \code{NULL} without a frailty term; otherwise a list with
+#'   \code{shape} and \code{rate}, one per row of \code{data_survival}
+#'   (\code{NA} for a patient the survival sub-model was not fit on).
+#' @keywords internal
+censored_frailty_params <- function(survival_fit_all, data_survival) {
+  frail <- survival_fit_all$frailty
+  if (is.null(frail)) return(NULL)
+  post <- frail$training
+  if (is.null(post)) {
+    stop(paste0("The survival sub-model does not hold its training patients' frailty distributions (it was ",
+                "fit by an older version of BJM): refit it with survivalSub()."), call. = FALSE)
+  }
+  if (!frail$variable %in% names(data_survival)) {
+    stop(sprintf("`data_survival` has no `%s` column, the frailty's grouping variable.", frail$variable),
+         call. = FALSE)
+  }
+  m <- match(id_label(data_survival[[frail$variable]]), post$group)
+  list(shape = post$shape[m], rate = post$rate[m])
 }
 
 #' Observed information of the fixed effects after the EM

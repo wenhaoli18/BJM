@@ -79,7 +79,10 @@ and a censored subject
 support -- the Breslow jump times in \eqn{(C, \tau]}, merged into at most
 \code{n_grid} cells of about equal mass -- plus one cell for
 \eqn{T > \tau}, in which the event time enters the sub-models at
-\eqn{\tau} (see \code{event_time_cap} in \code{\link{fitBJM}}).
+\eqn{\tau} (see \code{event_time_cap} in \code{\link{fitBJM}}). With a
+gamma frailty in the survival sub-model, \eqn{p_k} averages over the
+patient's frailty given all of their episodes (see
+\code{censored_frailty_params()}).
 
 With the biomarkers Gaussian given \eqn{T}, the random effects integrate
 out in closed form and the E-step is exact: each state's posterior
