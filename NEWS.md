@@ -368,6 +368,12 @@
 
 ## Documentation
 
+* The recurrent-events article fits its main example with `fitBJM()`, so
+  the biomarker model also uses the episodes still open at the end of
+  follow-up, and predicts with `predict()` and `predictRecurrentCount(open,
+  fit, ...)`. The sections on a frailty still fit the sub-models one at a
+  time, as `fitBJM()` does not take a frailty yet.
+
 * The reference index on the package website starts with `fitBJM()` and
   `predict()`, then the sub-models and the lower-level prediction
   functions.
