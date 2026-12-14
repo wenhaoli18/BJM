@@ -575,13 +575,22 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
 #'   distribution rests on its extrapolated baseline hazard, so upper
 #'   quantiles that fall there are only as good as that tail (see
 #'   \code{\link{survivalSubExternal}}).}
+#'   \item{\code{type = "recurrent_count"}}{(experimental) for recurrent
+#'   events, with the model fit to episodes as
+#'   \code{\link{buildRecurrentEpisodes}} lays them out (event type 0 a
+#'   recurrence, 1 a terminal event): the distribution of the \emph{number}
+#'   of recurrences in the window, and the probability of a terminal event
+#'   in it, by simulating each patient forward, episode by episode.
+#'   \code{newdata} then holds each patient's open episode, and
+#'   \code{prediction_time} is on the episode clock (\code{0} at the
+#'   episode's start).}
 #' }
 #' The fit supplies the two sub-models, the visit-time variable and the
 #' event-time transformations, so they need not be passed again. The
 #' predictions are made by \code{\link{predictRisk}},
-#' \code{\link{predictLongitudinal}} and \code{\link{predictEventTime}},
-#' which take the sub-models directly and whose pages give every option
-#' and the details of the numerical integration.
+#' \code{\link{predictLongitudinal}}, \code{\link{predictEventTime}} and
+#' \code{\link{predictRecurrentCount}}, which take the sub-models directly
+#' and whose pages give every option and the details of the computation.
 #'
 #' @param object A \code{\link{fitBJM}} fit.
 #' @param newdata The patients' longitudinal history, long format: one data
@@ -590,7 +599,11 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
 #'   \code{prediction_time} are left out, with a warning. The event-time
 #'   column, unknown for a patient being predicted, can be left out (or
 #'   \code{NA}); a patient whose recorded event time is before
-#'   \code{prediction_time} is not predicted.
+#'   \code{prediction_time} is not predicted. With
+#'   \code{type = "recurrent_count"}, the rows of each patient's open episode
+#'   only (for example the \code{long_data} rows of
+#'   \code{buildRecurrentEpisodes()} for the patient's last episode); the
+#'   patient's last row supplies the covariates of the later episodes.
 #' @param prediction_time The time at which the prediction is made.
 #' @param horizon Length of the window after \code{prediction_time}; with
 #'   \code{type = "event_time_distribution"}, one or more such lengths.
@@ -602,7 +615,9 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
 #'   numerical integration over the event time, within and beyond the
 #'   window. The default, \code{"auto"}, doubles them until the result is
 #'   stable, with a warning if it is not; fixed numbers are faster
-#'   (\code{\link{checkBandcountConvergence}} helps choose them).}
+#'   (\code{\link{checkBandcountConvergence}} helps choose them). With
+#'   \code{"recurrent_count"}, \code{bandcount2} is the event-time grid of
+#'   each simulated episode, 100 points by default.}
 #'   \item{\code{bio_i}}{(\code{"longitudinal"}) which biomarkers, by
 #'   position; \code{NULL}, the default, for all.}
 #'   \item{\code{bandcount3}}{(\code{"longitudinal"}) points of the grid of
@@ -612,6 +627,18 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
 #'   \item{\code{n_grid}, \code{n_tail}}{(\code{"event_time_distribution"})
 #'   grid cells of the event time up to the last horizon or the last
 #'   follow-up (200), and beyond it (100).}
+#'   \item{\code{stay_lengths}}{(\code{"recurrent_count"}) the times from a
+#'   recurrence to the start of the next episode (a discharge, say),
+#'   resampled with replacement; \code{0}, the default, for none.}
+#'   \item{\code{n_sim}, \code{max_stages}}{(\code{"recurrent_count"}) paths
+#'   simulated per patient (200), and most episodes per path (10; a warning
+#'   tells when paths are still running at it).}
+#'   \item{\code{next_covariates}, \code{episode_variable}}{(\code{"recurrent_count"})
+#'   the covariates of the later episodes: by default the episode counter,
+#'   \code{"episode"}, goes up by one per episode, up to its largest value
+#'   in the data the model was fit on.}
+#'   \item{\code{seed}}{(\code{"recurrent_count"}) an optional seed, leaving
+#'   the caller's random number stream unchanged.}
 #'   \item{\code{n_cores}}{CPU cores, used with an ordinal biomarker.}
 #'   }
 #' @return For \code{"risk"}, a \code{"predictRisk.BJM"} object:
@@ -623,7 +650,13 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
 #'   \code{"event_time_distribution"}, a \code{"predictEventTime.BJM"}
 #'   object: \code{cdf} (patients x horizons), with competing risks
 #'   \code{cif} (one such matrix per event type, summing to \code{cdf}),
-#'   and \code{quantile} (patients x \code{probs}, in absolute time).
+#'   and \code{quantile} (patients x \code{probs}, in absolute time). For
+#'   \code{"recurrent_count"}, a \code{"predictRecurrentCount.BJM"} object:
+#'   \code{summary}, one row per patient with the expected number of
+#'   recurrences in the window (\code{mean_count}), the probabilities of 0,
+#'   1, 2 and 3 or more, and that of a terminal event (\code{p_death}); and
+#'   the simulated paths (\code{counts}, \code{died}); see
+#'   \code{\link{predictRecurrentCount}}.
 #' @examples
 #' \donttest{
 #' data(pbc3)
@@ -646,7 +679,8 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
 #' }
 #' @export
 predict.fitBJM <- function(object, newdata, prediction_time, horizon,
-                           type = c("risk", "longitudinal", "event_time_distribution"), ...) {
+                           type = c("risk", "longitudinal", "event_time_distribution", "recurrent_count"),
+                           ...) {
   type <- match.arg(type)
   if (missing(newdata) || is.null(newdata)) {
     stop("`newdata` must hold the longitudinal history of the patients to predict.", call. = FALSE)
@@ -675,7 +709,13 @@ predict.fitBJM <- function(object, newdata, prediction_time, horizon,
                                        prediction_time = prediction_time, horizons = horizon,
                                        time_variable = object$time_variable,
                                        survival_variable_all = object$survival_variable_all,
-                                       survival_trans_function = object$survival_trans_function, ...))
+                                       survival_trans_function = object$survival_trans_function, ...),
+         recurrent_count = predictRecurrentCount(newdata, long_fit_all, survival_fit_all,
+                                                 prediction_time = prediction_time, horizon = horizon,
+                                                 time_variable = object$time_variable,
+                                                 survival_variable_all = object$survival_variable_all,
+                                                 survival_trans_function = object$survival_trans_function,
+                                                 ...))
 }
 
 #' Add the outcome columns a patient being predicted does not have yet

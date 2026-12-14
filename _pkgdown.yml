@@ -34,11 +34,10 @@ reference:
   - survivalSubExternal
 
 - title: Recurrent events (experimental)
-  desc: Reshape recurrent-event data for the gap-time extension of the backward joint model, model a patient-level frailty, and predict the number of recurrences.
+  desc: Reshape recurrent-event data for the gap-time extension of the backward joint model, and model a patient-level frailty. predict(type = "recurrent_count") predicts the number of recurrences.
   contents:
   - buildRecurrentEpisodes
   - updateFrailty
-  - predictRecurrentCount
 
 - title: Transport to a new population (experimental)
   desc: Adapt the survival sub-model to a population with different event rates, keeping the longitudinal sub-model, with or without target outcomes.

@@ -22,8 +22,8 @@ next event will be, and how many recurrences there will be.
 
 | Question | Function |
 |---|---|
-| Is the **next** event a readmission or a death, and by when? | `predictRisk()` |
-| **How many** readmissions will there be in the next 6 months? | `predictRecurrentCount()` |
+| Is the **next** event a readmission or a death, and by when? | `predict()` on a `fitBJM()` fit |
+| **How many** readmissions will there be in the next 6 months? | `predict(type = "recurrent_count")` on the same fit |
 
 ## The idea: restart the clock at every discharge
 
@@ -193,10 +193,13 @@ still at risk.
 
 ## Step 2: fit
 
-This is the usual two sub-models, fit on episodes instead of patients. The
-survival sub-model uses `gap` as the time and `event_any` as the event, with
-the episode number as a covariate; the biomarker model is fit on the episodes
-that ended in an event, as with `pbc3`.
+`fitBJM()` fits the usual two sub-models, on episodes instead of patients.
+The survival sub-model uses `gap` as the time and `event_any` as the event,
+with the episode number as a covariate, and the event-type model which kind
+of event ended the episode. The biomarker model is fit on every episode: one
+that was still open at the end of follow-up enters with its unknown `gap`
+averaged over the survival sub-model's distribution of it, as for a censored
+patient with `pbc3`.
 
 One choice matters: **group the biomarker model's random effects by episode
 (`episode_id`), not by patient (`id`)**. A patient's biomarker level is
@@ -209,12 +212,12 @@ on the last lab value (AUC for a readmission within a month 0.65 against
 0.75); grouping by episode closed the gap (0.75 against 0.75).
 
 ```{r fit}
-surv_fit <- survivalSub(built$episode_data, Surv(gap, event_any) ~ age + sex + episode,
-                        event_type ~ gap + age + sex + episode)
-
-long_fit <- longitudinalSub(built$long_data[built$long_data$event_any == 1, ],
-                            biomarker ~ time_in_episode + age + sex + gap + gap:time_in_episode,
-                            ~ time_in_episode | episode_id)
+fit <- fitBJM(built$episode_data, built$long_data,
+              form_marginal_surv = Surv(gap, event_any) ~ age + sex + episode,
+              form_conditional_cr = event_type ~ gap + age + sex + episode,
+              long_sub_fixed = biomarker ~ time_in_episode + age + sex + gap + gap:time_in_episode,
+              long_sub_random = ~ time_in_episode | episode_id,
+              time_variable = "time_in_episode")
 ```
 
 ## Step 3: describe the patients to predict for
@@ -260,14 +263,12 @@ here already differ in `episode`, but the ids you pass in should not repeat).
 
 ## Step 4: the next event
 
-`predictRisk()` is used exactly as before. `prediction_time = 0` is the
+`predict()` is used exactly as before. `prediction_time = 0` is the
 discharge; if you predict some time after it, give the time elapsed since the
 discharge, and include the labs up to then.
 
 ```{r predict-risk}
-risk <- predictRisk(open, long_fit, surv_fit, prediction_time = 0, horizon = 1,
-                    time_variable = "time_in_episode",
-                    survival_variable_all = list(), survival_trans_function = list())
+risk <- predict(fit, newdata = open, prediction_time = 0, horizon = 1)
 round(data.frame(readmission = risk$risk_prob_1, death = risk$risk_prob_2), 3)
 ```
 
@@ -277,19 +278,20 @@ probability of at least one readmission in 3 months.
 
 ## Step 5: the number of readmissions
 
-`predictRecurrentCount()` simulates each patient forward, episode by episode,
-and counts. The first episode is drawn given the patient's labs (the same
-distribution `predictRisk()` uses); later ones are drawn from the model given
-the patient's covariates, with the episode number advanced (and, with a
-frailty term, given the patient's frailty: see [below](#a-frailty-in-the-survival-sub-model)). BJM has no model
-of how long a stay lasts, so you supply observed stay lengths, which are
-resampled.
+With `type = "recurrent_count"`, `predict()` simulates each patient forward,
+episode by episode, and counts. The first episode is drawn given the
+patient's labs (the same distribution as for the risk above); later ones are
+drawn from the model given the patient's covariates, with the episode number
+advanced (and, with a frailty term, given the patient's frailty: see
+[below](#a-frailty-in-the-survival-sub-model)). BJM has no model of how long
+a stay lasts, so you supply observed stay lengths, which are resampled.
+`predict()` does this with `predictRecurrentCount()`, which also takes the
+two sub-models, as in the sections on a frailty below.
 
 ```{r predict-count}
 stay_lengths <- with(events, discharge[status == 1] - time[status == 1])
-count <- predictRecurrentCount(open, long_fit, surv_fit, prediction_time = 0, horizon = 6,
-                               time_variable = "time_in_episode", stay_lengths = stay_lengths,
-                               n_sim = 400, max_stages = 30, seed = 1)
+count <- predict(fit, newdata = open, prediction_time = 0, horizon = 6, type = "recurrent_count",
+                 stay_lengths = stay_lengths, n_sim = 400, max_stages = 30, seed = 1)
 count
 ```
 
@@ -338,8 +340,8 @@ ggplot(dist, aes(n, p)) +
   back at risk, so `buildRecurrentEpisodes()` ends their episodes at that
   readmission (with a message): record the stay's `discharge` as the time of
   death or of the end of follow-up when they were never discharged. A death
-  in hospital is therefore not an out-of-hospital death, and
-  `predictRecurrentCount()`'s probability of death is that of dying after
+  in hospital is therefore not an out-of-hospital death, and the count
+  prediction's probability of death (`p_death`) is that of dying after
   discharge.
 * **The outcome columns must exist** in the prediction data. When it comes
   from `buildRecurrentEpisodes()` they do (as `NA`); if you build it by hand,
@@ -352,21 +354,29 @@ the covariates do not capture: a *frailty*. A survival sub-model that leaves
 it out goes wrong in two ways. Its coefficients describe the population
 rather than the patient and are attenuated towards zero. And the patients
 who reach a 3rd or 4th discharge are mostly the frail ones, so the fitted
-effect of `episode` absorbs that selection and comes out too large: when
-`predictRecurrentCount()` rolls a patient forward, it raises the risk of each
+effect of `episode` absorbs that selection and comes out too large: when the count
+prediction rolls a patient forward, it raises the risk of each
 later episode too steeply, and the expected counts come out too extreme --
 too high for the patients predicted to recur most, too low for those
 predicted to recur least.
 
 ### A frailty in the survival sub-model
 
-Give the episodes of each patient a shared gamma frailty, `frailty(id)`:
+`fitBJM()` does not take a frailty yet, so this section and the next fit the
+two sub-models one at a time, with `survivalSub()` and `longitudinalSub()`,
+and pass them to the prediction functions. The biomarker model is then fit
+on the episodes that ended in an event, as in the simulations below. Give
+the episodes of each patient a shared gamma frailty, `frailty(id)`:
 
 ```{r frailty-fit, warning = FALSE}
 surv_frail <- survivalSub(built$episode_data,
                           Surv(gap, event_any) ~ age + sex + episode + frailty(id),
                           event_type ~ gap + age + sex + episode)
 surv_frail$frailty$theta   # the variance of the frailty
+
+long_fit <- longitudinalSub(built$long_data[built$long_data$event_any == 1, ],
+                            biomarker ~ time_in_episode + age + sex + gap + gap:time_in_episode,
+                            ~ time_in_episode | episode_id)
 ```
 
 The coefficients are now those of a patient with a given frailty. To
@@ -550,7 +560,7 @@ events <- do.call(rbind, lapply(split(events, events$id), add_gap_history))
 
 then add `first + mean_log_gap` to both formulas of `survivalSub()`, and
 build the prediction data the same way (the last, open row gets the mean
-over all the patient's earlier gaps). In `predictRecurrentCount()` leave
+over all the patient's earlier gaps). In the count prediction leave
 them at their observed values for the later episodes -- the default
 `next_covariates` changes only `episode`. Replacing them with the gaps
 simulated on each path was tried, and was no better: the observed gaps are
@@ -593,7 +603,7 @@ anything about the patient's frailty, from the labs.
   else.
 * Without a frailty term, the survival sub-model treats a patient's episodes
   as independent given the covariates, and the standard errors in
-  `summary(surv_fit)` ignore the correlation between a patient's episodes and
+  `summary(fit$survival_fit_all)` ignore the correlation between a patient's episodes and
   are too small.
 * Checks so far are simulations (kept outside the package): ordinary BJM with one discharge per patient; several
   hospitalizations per patient, with and without a patient-level frailty; and

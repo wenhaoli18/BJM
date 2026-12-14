@@ -7,11 +7,14 @@
   new `predict()` method makes dynamic predictions with the fit:
   `predict(fit, newdata = history, prediction_time = 3, horizon = 3)` for
   the risk of each event type, `type = "longitudinal"` for a biomarker's
-  future value and `type = "event_time_distribution"` for the distribution of the event
-  time. `predict()` passes the sub-models, the time variable and the
-  event-time transformations of the fit to `predictRisk()`,
-  `predictLongitudinal()` and `predictEventTime()`, and a patient's history
-  needs no event-time or event-type column. The usual fit estimates
+  future value, `type = "event_time_distribution"` for the distribution of
+  the event time and, for recurrent events fit to the episodes of
+  `buildRecurrentEpisodes()`, `type = "recurrent_count"` for the number of
+  recurrences in the window. `predict()` passes the sub-models, the time
+  variable and the event-time transformations of the fit to
+  `predictRisk()`, `predictLongitudinal()`, `predictEventTime()` and
+  `predictRecurrentCount()`, and a patient's history needs no event-time or
+  event-type column. The usual fit estimates
   `f(Y | T)` on the subjects with an event, which with many censored
   subjects are the early events, so prediction extrapolates the event-time
   effect to long event times and tends to overestimate risk, more so at
@@ -368,6 +371,13 @@
 
 ## Documentation
 
+* The recurrent-events article fits its main example with `fitBJM()`, so
+  the biomarker model also uses the episodes still open at the end of
+  follow-up, and predicts both the next event and the number of
+  readmissions with `predict()` (`type = "recurrent_count"`). The sections
+  on a frailty still fit the sub-models one at a time and call
+  `predictRecurrentCount()`, as `fitBJM()` does not take a frailty yet.
+
 * The reference index on the package website starts with `fitBJM()` and
   `predict()`, then the sub-models and the lower-level prediction
   functions.
@@ -379,9 +389,9 @@
   `checkBandcountConvergence()`, as the bandcounts are tuned automatically;
   `observedLongLogLik()`, as a `fitBJM()` fit has `$loglik`;
   `survivalTrans()`, as the event time is best transformed in the formula;
-  and `predictRisk()`, `predictLongitudinal()` and `predictEventTime()`,
-  which `predict()` calls, and whose options `predict()`'s help page now
-  lists.
+  and `predictRisk()`, `predictLongitudinal()`, `predictEventTime()` and
+  `predictRecurrentCount()`, which `predict()` calls, and whose options
+  `predict()`'s help page now lists.
   All remain exported with their help pages (e.g.
   `?plot.longitudinalSub.BJM`, `?fitIntervalBJM`), linked from the pages
   of the functions they go with. The interval-censoring article now calls
