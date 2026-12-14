@@ -195,17 +195,27 @@
   coefficient. For an episode still open, the score is the patient's
   expected log frailty given each length the EM averages over -- a patient
   whose open episode ends soon is probably frail -- and the correction
-  averages its error variance the same way (`$posterior` has both). `updateFrailty()` takes the
-  fit and attaches the patients' earlier episodes, and `predict()` then
-  makes the predictions (`type = "risk"` and `"recurrent_count"` for a fit
-  with `frailty_score`). A frailty needs `method = "em"` and continuous
-  biomarkers. In a simulation of the backward model with a gamma frailty
-  (variance 1) and a third of the episodes open at the end of follow-up,
-  the EM's fixed effects were unbiased with `frailty(id)` (every bias
-  within 1.5 standard errors); without it the effect of the gap was biased
-  (-0.006, 4.7 standard errors), and the biomarker model fit to the
-  episodes that ended was unbiased but its standard errors 1.3-2.2 times
-  as large (`simulations/frailty/em_bias.R`). `fitBJM()` now also stops
+  averages its error variance the same way (`$posterior` has both).
+  `updateFrailty()` takes the fit and attaches the patients' earlier
+  episodes, and `predict()` then makes the predictions (`type = "risk"` and
+  `"recurrent_count"` for a fit with `frailty_score`). A frailty needs
+  `method = "em"` and continuous biomarkers. In a simulation of the
+  backward model with a gamma frailty (variance 1) and a third of the
+  episodes open at the end of follow-up, the EM's fixed effects were
+  unbiased with `frailty(id)` (every bias within 1.5 standard errors);
+  without it the effect of the gap was biased (-0.006, 4.7 standard
+  errors), and the biomarker model fit to the episodes that ended was
+  unbiased but its standard errors 1.3-2.2 times as large
+  (`simulations/frailty/em_bias.R`). In the simulations of the
+  recurrent-events article (12 repetitions of 2,000 patients), the frailty
+  in both sub-models calibrated the expected count about as well as a
+  model that knows each patient's true frailty, and the next event much
+  better than `frailty(id)` alone. With a gamma frailty, the next-event
+  calibration slopes at the 2nd / 3rd discharge were 0.94 / 0.95, against
+  1.07 / 1.15 with `frailty(id)` alone and 0.96 / 0.97 with the true
+  frailty; with a strong log-normal frailty, which the gamma frailty only
+  approximates, 0.88 / 0.94, against 1.06 / 1.31 and 0.99 / 0.99.
+  `fitBJM()` now also stops
   when `data_survival` has more than one row per subject of
   `long_sub_random`, as for episodes with the random effects grouped by
   patient (`~ 1 | id`) instead of by episode, which gave a meaningless fit.
