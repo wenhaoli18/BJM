@@ -40,10 +40,13 @@ marginalT = function(data_predict_all, long_fit_all, survival_fit_all, l_i){
   ### patient NA instead of dropping the row and misaligning later patients.
   covariate_para_matrix = survival_lp(survival_fit_all, data.surv)
   patient_strata <- survival_patient_strata(survival_fit_all, data.surv)
+  ### with a gamma frailty, each patient's survival is averaged over their
+  ### frailty distribution (see updateFrailty()); NULL without one
+  frail <- frailty_params(survival_fit_all, data.surv)
 
   if (is.null(patient_strata)) {
     cum_hazard = cumulative_baseline_at(cum_basehaz_all, l_i)
-    surv_med = exp(-cum_hazard %*% t(exp(covariate_para_matrix)))
+    surv_med = frailty_survival(cum_hazard %*% t(exp(covariate_para_matrix)), frail$shape, frail$rate)
   } else {
     ### each patient uses the baseline hazard of their own stratum
     unknown <- setdiff(stats::na.omit(patient_strata), as.character(cum_basehaz_all$strata))
@@ -56,7 +59,9 @@ marginalT = function(data_predict_all, long_fit_all, survival_fit_all, l_i){
       cum_hazard = cumulative_baseline_at(cum_basehaz_all[cum_basehaz_all$strata == s, c("hazard", "time")],
                                           l_i)
       cols = which(patient_strata == s)
-      surv_med[, cols] = exp(-cum_hazard %*% t(exp(covariate_para_matrix[cols])))
+      frail_s <- frailty_params_subset(frail, cols)
+      surv_med[, cols] = frailty_survival(cum_hazard %*% t(exp(covariate_para_matrix[cols])),
+                                          frail_s$shape, frail_s$rate)
     }
   }
   ### density

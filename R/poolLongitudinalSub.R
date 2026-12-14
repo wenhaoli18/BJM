@@ -99,6 +99,12 @@
 #' @export
 poolLongitudinalSub <- function(long_fit_all_list) {
   assert_poolable_longitudinal_fits(long_fit_all_list)
+  for (f in long_fit_all_list) {
+    if (!is.null(f$frailty_link)) {
+      stop("Fits that share the survival sub-model's frailty (longitudinalSub(frailty = )) cannot be pooled yet.",
+           call. = FALSE)
+    }
+  }
 
   m <- length(long_fit_all_list)
   M <- length(long_fit_all_list[[1]]$lfit)

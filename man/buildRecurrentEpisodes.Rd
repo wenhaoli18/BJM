@@ -156,9 +156,15 @@ risk respectively). Administratively-censored episodes get
 \code{event_any = 0} and \code{event_type = NA}, exactly like
 \code{status3 = 0}/\code{status4 = NA} for a censored subject in
 \code{\link{pbc3}}. The episodes of one subject are then treated as
-independent: the coefficients are still consistent for the gap-time
-model, but the standard errors that \code{summary()} reports ignore the
-correlation between a subject's episodes and are too small.
+independent, given the covariates: the standard errors that
+\code{summary()} reports ignore the correlation between a subject's
+episodes and are too small, and when subjects differ in how often they
+recur for reasons the covariates do not capture (a frailty), the
+coefficients are attenuated towards 0 and the episode counter's effect
+absorbs the selection of frail subjects into later episodes. A gamma
+frailty term, \code{Surv(gap, event_any) ~ covariates + frailty(id)},
+models that correlation: see \code{\link{updateFrailty}} for how
+predictions then use each subject's earlier episodes.
 
 \strong{Feeding the result into \code{longitudinalSub()}/\code{predictRisk()}.}
 \code{gap} plays the same dual role \code{years} plays for \link{pbc3}: it

@@ -36,6 +36,8 @@
 #' @keywords internal
 conditionalYT = function(data_predict_all, long_fit_all, l_i, survival_variable, 
                          time_variable, survival_variable_all, survival_trans_function){
+  ### a sub-model sharing the frailty needs the frailty integrated over
+  assert_not_frailty_linked(long_fit_all)
   #LME model fitting
   lfit = long_fit_all$lfit
   #variance-covariance matrix

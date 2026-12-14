@@ -52,6 +52,8 @@ survival_cum_basehaz <- function(survival_fit_all) {
   if (!is.null(survival_fit_all$transport)) return(survival_fit_all$transport$cum_basehaz)
   ### the study's own baseline within its follow-up, for survivalSubExternal(splice = TRUE)
   if (!is.null(survival_fit_all$external$cum_basehaz)) return(survival_fit_all$external$cum_basehaz)
+  ### with a frailty term: the Breslow estimate with the fitted frailties as offsets
+  if (!is.null(survival_fit_all$frailty)) return(survival_fit_all$frailty$cum_basehaz)
   basehaz(survival_fit_all$coxph_fit, centered = FALSE)
 }
 

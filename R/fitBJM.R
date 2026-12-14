@@ -291,6 +291,10 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
     stop(paste0("`form_marginal_surv` must be Surv(time, status) ~ ... (right-censored) or ",
                 "Surv(L, R, type = \"interval2\") ~ ... (interval-censored)."), call. = FALSE)
   }
+  if (!is.null(frailty_term_label(form_marginal_surv)) ||
+      (!is.null(survival_fit_all) && !is.null(survival_fit_all$frailty))) {
+    stop("fitBJM() does not support a survival sub-model with a frailty term.", call. = FALSE)
+  }
 
   if (!is.null(seed)) local_r_seed(seed)
   assert_survival_trans(survival_variable_all, survival_trans_function,

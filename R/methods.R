@@ -52,9 +52,19 @@
   print(cox_formula)
   cat("\n")
 
-  coef_cox <- s_cox$coefficients
-  tab_cox  <- coef_cox[, c("coef", "exp(coef)", "se(coef)", "z", "Pr(>|z|)"),
-                        drop = FALSE]
+  frail <- x$frailty
+  if (is.null(frail)) {
+    coef_cox <- s_cox$coefficients
+    tab_cox  <- coef_cox[, c("coef", "exp(coef)", "se(coef)", "z", "Pr(>|z|)"),
+                          drop = FALSE]
+  } else {
+    ### a penalized (frailty) fit: summary() has no z column, and a row for
+    ### the frailty term
+    b  <- stats::coef(coxph_fit)
+    se <- sqrt(diag(as.matrix(coxph_fit$var)))[seq_along(b)]
+    tab_cox <- cbind(b, exp(b), se, b / se, 2 * stats::pnorm(-abs(b / se)))
+    rownames(tab_cox) <- names(b)
+  }
   colnames(tab_cox) <- c("Coef", "exp(Coef)", "SE", "z", "p-value")
   stats::printCoefmat(tab_cox,
                digits       = digits,
@@ -66,25 +76,40 @@
 
   cat("\n")
   cat(sprintf("  n = %d,  events = %d\n", coxph_fit$n, coxph_fit$nevent))
-  cat(sprintf("  Concordance       = %.3f  (se = %.4f)\n",
-              s_cox$concordance["C"], s_cox$concordance["se(C)"]))
-  cat(sprintf("  Likelihood ratio  = %.2f  on %d df,  p = %.4g\n",
-              s_cox$logtest["test"], s_cox$logtest["df"],
-              s_cox$logtest["pvalue"]))
-  cat(sprintf("  Wald test         = %.2f  on %d df,  p = %.4g\n",
-              s_cox$waldtest["test"], s_cox$waldtest["df"],
-              s_cox$waldtest["pvalue"]))
-  cat(sprintf("  Score (logrank)   = %.2f  on %d df,  p = %.4g\n",
-              s_cox$sctest["test"], s_cox$sctest["df"],
-              s_cox$sctest["pvalue"]))
+  if (!is.null(frail)) {
+    cat(sprintf("  Gamma frailty by %s (%d groups): variance theta = %.4g\n",
+                frail$variable, frail$n_groups, frail$theta))
+    if (!is.null(frail$posterior)) {
+      cat(sprintf("  Earlier episodes attached for %d patient(s) (see updateFrailty())\n",
+                  nrow(frail$posterior)))
+    }
+    if (extended) {
+      bh <- frail$cum_basehaz
+      cat(sprintf("\n  Baseline cumulative hazard range (with frailty offsets): [%.4f, %.4f]\n",
+                  min(bh$hazard), max(bh$hazard)))
+      cat(sprintf("  Time range: [%.4f, %.4f]\n", min(bh$time), max(bh$time)))
+    }
+  } else {
+    cat(sprintf("  Concordance       = %.3f  (se = %.4f)\n",
+                s_cox$concordance["C"], s_cox$concordance["se(C)"]))
+    cat(sprintf("  Likelihood ratio  = %.2f  on %d df,  p = %.4g\n",
+                s_cox$logtest["test"], s_cox$logtest["df"],
+                s_cox$logtest["pvalue"]))
+    cat(sprintf("  Wald test         = %.2f  on %d df,  p = %.4g\n",
+                s_cox$waldtest["test"], s_cox$waldtest["df"],
+                s_cox$waldtest["pvalue"]))
+    cat(sprintf("  Score (logrank)   = %.2f  on %d df,  p = %.4g\n",
+                s_cox$sctest["test"], s_cox$sctest["df"],
+                s_cox$sctest["pvalue"]))
 
-  # -- Extended: baseline hazard summary ---------------------------------
-  if (extended) {
-    bh <- survival::basehaz(coxph_fit, centered = FALSE)
-    cat(sprintf("\n  Baseline cumulative hazard range: [%.4f, %.4f]\n",
-                min(bh$hazard), max(bh$hazard)))
-    cat(sprintf("  Time range: [%.4f, %.4f]\n",
-                min(bh$time), max(bh$time)))
+    # -- Extended: baseline hazard summary ---------------------------------
+    if (extended) {
+      bh <- survival::basehaz(coxph_fit, centered = FALSE)
+      cat(sprintf("\n  Baseline cumulative hazard range: [%.4f, %.4f]\n",
+                  min(bh$hazard), max(bh$hazard)))
+      cat(sprintf("  Time range: [%.4f, %.4f]\n",
+                  min(bh$time), max(bh$time)))
+    }
   }
 
   # -- Conditional Competing-Risks Sub-model -----------------------------
@@ -410,6 +435,22 @@ summary.survivalSub.BJM <- function(object, digits = 4, ...) {
     corr_mat <- stats::cov2cor(D)
     dimnames(corr_mat) <- dimnames(D)
     print(round(corr_mat, digits))
+  }
+
+  ### a sub-model sharing the survival sub-model's frailty (longitudinalSub(frailty = ))
+  link <- x$frailty_link
+  if (!is.null(link)) {
+    cat(dash_line, "\n", sep = "")
+    cat(sprintf(" Shares the survival sub-model's gamma frailty, frailty(%s) with variance %.4g,\n",
+                link$group, link$theta))
+    cat(sprintf(" through `%s` (expected log frailty given all of the patient's episodes):\n", link$variable))
+    used <- link$coefficients != 0
+    cat(sprintf("  coefficient: %s\n", paste(sprintf("%s %.4g", names(link$coefficients)[used],
+                                                       link$coefficients[used]), collapse = ", ")))
+    cat(sprintf("  random-intercept variance corrected for the score's error (mean variance %.4g)%s\n",
+                link$mean_variance,
+                switch(link$correction, exact = "",
+                       "correlations kept" = ";\n  its correlations with the other random effects kept", "")))
   }
 
   cat(sep_line, "\n\n", sep = "")

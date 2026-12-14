@@ -101,6 +101,9 @@ survivalSubExternal <- function(data_internal, data_external, form_marginal_surv
   vars <- unique(c(all.vars(form_marginal_surv), all.vars(form_conditional_cr)))
   assert_vars_in_data(vars, data_internal, "the survival formulas", "data_internal")
   assert_vars_in_data(vars, data_external, "the survival formulas", "data_external")
+  if (!is.null(frailty_term_label(form_marginal_surv))) {
+    stop("survivalSubExternal() does not support a frailty term.", call. = FALSE)
+  }
   if (is_interval_surv(form_marginal_surv, data_internal)) {
     stop("survivalSubExternal() supports right-censored outcomes only.", call. = FALSE)
   }

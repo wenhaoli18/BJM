@@ -406,7 +406,8 @@ integration_upper_bound <- function(data_predict_all, long_fit_all, survival_fit
                                     tail_prob = 1e-4, max_multiple = 20, warn_prob = 0.01) {
   setup <- conditional_survival_setup(data_predict_all, long_fit_all, survival_fit_all)
   needed <- unlist(lapply(setup$groups, function(g)
-    tail_time(g$cum_basehaz, setup$lp[g$patients], prediction_time, tail_prob)))
+    tail_time(g$cum_basehaz, setup$lp[g$patients], prediction_time, tail_prob,
+              frailty_params_subset(setup$frailty, g$patients))))
   needed <- needed[!is.na(needed)]
 
   cap <- max(max_multiple * setup$last_time, min_upper)
@@ -416,8 +417,10 @@ integration_upper_bound <- function(data_predict_all, long_fit_all, survival_fit
     ### material; it used to fire whenever it exceeded tail_prob, e.g. for
     ### an ordinary Weibull-like fit with 0.1% of the mass left at the cap
     left <- unlist(lapply(setup$groups, function(g) {
-      dH <- diff(cumulative_baseline_at(g$cum_basehaz, c(prediction_time, cap)))
-      exp(-dH * exp(setup$lp[g$patients]))
+      H <- cumulative_baseline_at(g$cum_basehaz, c(prediction_time, cap))
+      r <- exp(setup$lp[g$patients])
+      frail <- frailty_params_subset(setup$frailty, g$patients)
+      frailty_survival(diff(H) * r, frail$shape, frail$rate + H[1] * r)
     }))
     left <- max(c(left[is.finite(left)], 0))
     if (left > warn_prob) {
@@ -441,8 +444,10 @@ integration_upper_bound <- function(data_predict_all, long_fit_all, survival_fit
 #' they use (one group, or one per stratum of a stratified model).
 #'
 #' @return A list with \code{lp}, \code{groups} (each a list with
-#' \code{cum_basehaz} and \code{patients}, indices into \code{lp}), and
-#' \code{last_time} (the last time in the data \code{survivalSub()} was fit on).
+#' \code{cum_basehaz} and \code{patients}, indices into \code{lp}),
+#' \code{last_time} (the last time in the data \code{survivalSub()} was fit on),
+#' and \code{frailty} (each patient's gamma frailty shape and rate, see
+#' \code{frailty_params()}; \code{NULL} without a frailty term).
 #' @keywords internal
 conditional_survival_setup <- function(data_predict_all, long_fit_all, survival_fit_all) {
   num <- as.character(nlme::splitFormula(long_fit_all$long_sub_random[[1]], "|")[[2]])[2]
@@ -461,7 +466,8 @@ conditional_survival_setup <- function(data_predict_all, long_fit_all, survival_
   }
   ### the last follow-up time (the baseline table of an interval-censored fit
   ### extends beyond it)
-  list(lp = lp, groups = groups, last_time = survival_max_followup(survival_fit_all))
+  list(lp = lp, groups = groups, last_time = survival_max_followup(survival_fit_all),
+       frailty = frailty_params(survival_fit_all, data.surv))
 }
 
 #' Time by which conditional survival falls below a threshold
@@ -477,14 +483,23 @@ conditional_survival_setup <- function(data_predict_all, long_fit_all, survival_
 #' @param lp Linear predictors (\code{reference = "zero"}).
 #' @param s The prediction time.
 #' @param tail_prob The survival threshold.
+#' @param frailty Optional gamma frailty shape and rate per element of
+#'   \code{lp} (see \code{frailty_params()}): the conditional survival is
+#'   then \eqn{((b + x(t)) / (b + x(s)))^{-a}}, \eqn{x = H_0 e^{lp}}, whose
+#'   tail is heavier.
 #' @return A numeric vector, one time per element of \code{lp}.
 #' @keywords internal
-tail_time <- function(cum_basehaz, lp, s, tail_prob) {
+tail_time <- function(cum_basehaz, lp, s, tail_prob, frailty = NULL) {
   cum_basehaz <- cum_basehaz[order(cum_basehaz$time), c("hazard", "time")]
   slope <- extrapolation_slope(cum_basehaz)
   last <- nrow(cum_basehaz)
   H_s <- cumulative_baseline_at(cum_basehaz, s)
-  target <- H_s - log(tail_prob) / exp(lp)
+  target <- if (is.null(frailty)) {
+    H_s - log(tail_prob) / exp(lp)
+  } else {
+    r <- exp(lp)
+    H_s + (frailty$rate + H_s * r) * expm1(-log(tail_prob) / frailty$shape) / r
+  }
   after <- cum_basehaz$time > s
   vapply(target, function(h) {
     if (is.na(h)) return(NA_real_)
@@ -553,11 +568,14 @@ equal_mass_edges <- function(data_predict_all, long_fit_all, survival_fit_all,
   n_used <- 0
   for (g in setup$groups) {
     lp <- setup$lp[g$patients]
-    lp <- lp[is.finite(lp)]
+    usable <- is.finite(lp)
+    lp <- lp[usable]
     if (length(lp) == 0) next
+    frail <- frailty_params_subset(setup$frailty, g$patients[usable])
     H <- cumulative_baseline_at(g$cum_basehaz, c(prediction_time, fine))
     dH <- pmax(H[-1] - H[1], 0)
-    surv_sum <- surv_sum + rowSums(exp(-outer(dH, exp(lp))))
+    r <- exp(lp)
+    surv_sum <- surv_sum + rowSums(frailty_survival(outer(dH, r), frail$shape, frail$rate + H[1] * r))
     n_used <- n_used + length(lp)
   }
   if (n_used == 0) return(uniform)
@@ -744,7 +762,8 @@ auto_tune_bandcount <- function(predict_fun, args, auto_names, tol = 0.01, max_r
   predict_fun_quiet <- function(...) {
     withCallingHandlers(predict_fun(...), warning = function(w) {
       if (grepl("have no non-missing measurement", conditionMessage(w), fixed = TRUE) ||
-          grepl("have no biomarker measurement up to", conditionMessage(w), fixed = TRUE)) {
+          grepl("have no biomarker measurement up to", conditionMessage(w), fixed = TRUE) ||
+          grepl("was fit with the frailty of a survival sub-model", conditionMessage(w), fixed = TRUE)) {
         invokeRestart("muffleWarning")
       }
     })

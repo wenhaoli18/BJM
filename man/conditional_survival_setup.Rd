@@ -8,8 +8,10 @@ conditional_survival_setup(data_predict_all, long_fit_all, survival_fit_all)
 }
 \value{
 A list with \code{lp}, \code{groups} (each a list with
-\code{cum_basehaz} and \code{patients}, indices into \code{lp}), and
-\code{last_time} (the last time in the data \code{survivalSub()} was fit on).
+\code{cum_basehaz} and \code{patients}, indices into \code{lp}),
+\code{last_time} (the last time in the data \code{survivalSub()} was fit on),
+and \code{frailty} (each patient's gamma frailty shape and rate, see
+\code{frailty_params()}; \code{NULL} without a frailty term).
 }
 \description{
 Shared by \code{integration_upper_bound()} and
