@@ -334,6 +334,13 @@ test_that("simulateTrajectory and predictRecurrentCount take a fitBJM fit", {
                               time_variable = "time_in_episode", n_sim = 30, bandcount2 = 20, seed = 1)
   expect_identical(r1$counts, r2$counts)
   expect_identical(r1$died, r2$died)
+  # predict(type = "recurrent_count") is predictRecurrentCount() on the fit
+  r3 <- predict(rfit, newdata = open, prediction_time = max(open$time_in_episode), horizon = 3,
+                type = "recurrent_count", n_sim = 30, bandcount2 = 20, seed = 1)
+  expect_s3_class(r3, "predictRecurrentCount.BJM")
+  expect_identical(r3, r1)
+  expect_error(predict(rfit, newdata = open, prediction_time = 0, horizon = c(1, 3), type = "recurrent_count"),
+               "horizon")
 })
 
 test_that("predictRisk warns once when the longitudinal fit ignores many censored subjects", {

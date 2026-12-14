@@ -129,7 +129,8 @@ checkBandcountConvergence <- function(predict_fun, ..., bandcount_args, multipli
     type <- if (is.null(dots$type)) "risk" else dots$type
     if (!identical(type, "risk") && !identical(type, "longitudinal")) {
       stop("With `predict_fun = predict`, `type` must be \"risk\" or \"longitudinal\": ",
-           "type = \"event_time_distribution\" has no bandcounts to check.", call. = FALSE)
+           "type = \"event_time_distribution\" has no bandcounts to check, and ",
+           "type = \"recurrent_count\" is a simulation.", call. = FALSE)
     }
     is_predict_longitudinal <- type == "longitudinal"
     bandcount_fun <- if (is_predict_longitudinal) predictLongitudinal else predictRisk

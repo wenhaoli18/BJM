@@ -23,7 +23,7 @@ next event will be, and how many recurrences there will be.
 | Question | Function |
 |---|---|
 | Is the **next** event a readmission or a death, and by when? | `predict()` on a `fitBJM()` fit |
-| **How many** readmissions will there be in the next 6 months? | `predictRecurrentCount()` |
+| **How many** readmissions will there be in the next 6 months? | `predict(type = "recurrent_count")` on the same fit |
 
 ## The idea: restart the clock at every discharge
 
@@ -278,18 +278,20 @@ probability of at least one readmission in 3 months.
 
 ## Step 5: the number of readmissions
 
-`predictRecurrentCount()` simulates each patient forward, episode by episode,
-and counts. The first episode is drawn given the patient's labs (the same
-distribution `predict()` uses); later ones are drawn from the model given
-the patient's covariates, with the episode number advanced (and, with a
-frailty term, given the patient's frailty: see [below](#a-frailty-in-the-survival-sub-model)). BJM has no model
-of how long a stay lasts, so you supply observed stay lengths, which are
-resampled.
+With `type = "recurrent_count"`, `predict()` simulates each patient forward,
+episode by episode, and counts. The first episode is drawn given the
+patient's labs (the same distribution as for the risk above); later ones are
+drawn from the model given the patient's covariates, with the episode number
+advanced (and, with a frailty term, given the patient's frailty: see
+[below](#a-frailty-in-the-survival-sub-model)). BJM has no model of how long
+a stay lasts, so you supply observed stay lengths, which are resampled.
+`predict()` does this with `predictRecurrentCount()`, which also takes the
+two sub-models, as in the sections on a frailty below.
 
 ```{r predict-count}
 stay_lengths <- with(events, discharge[status == 1] - time[status == 1])
-count <- predictRecurrentCount(open, fit, prediction_time = 0, horizon = 6,
-                               stay_lengths = stay_lengths, n_sim = 400, max_stages = 30, seed = 1)
+count <- predict(fit, newdata = open, prediction_time = 0, horizon = 6, type = "recurrent_count",
+                 stay_lengths = stay_lengths, n_sim = 400, max_stages = 30, seed = 1)
 count
 ```
 
@@ -338,8 +340,8 @@ ggplot(dist, aes(n, p)) +
   back at risk, so `buildRecurrentEpisodes()` ends their episodes at that
   readmission (with a message): record the stay's `discharge` as the time of
   death or of the end of follow-up when they were never discharged. A death
-  in hospital is therefore not an out-of-hospital death, and
-  `predictRecurrentCount()`'s probability of death is that of dying after
+  in hospital is therefore not an out-of-hospital death, and the count
+  prediction's probability of death (`p_death`) is that of dying after
   discharge.
 * **The outcome columns must exist** in the prediction data. When it comes
   from `buildRecurrentEpisodes()` they do (as `NA`); if you build it by hand,
@@ -352,8 +354,8 @@ the covariates do not capture: a *frailty*. A survival sub-model that leaves
 it out goes wrong in two ways. Its coefficients describe the population
 rather than the patient and are attenuated towards zero. And the patients
 who reach a 3rd or 4th discharge are mostly the frail ones, so the fitted
-effect of `episode` absorbs that selection and comes out too large: when
-`predictRecurrentCount()` rolls a patient forward, it raises the risk of each
+effect of `episode` absorbs that selection and comes out too large: when the count
+prediction rolls a patient forward, it raises the risk of each
 later episode too steeply, and the expected counts come out too extreme --
 too high for the patients predicted to recur most, too low for those
 predicted to recur least.
@@ -558,7 +560,7 @@ events <- do.call(rbind, lapply(split(events, events$id), add_gap_history))
 
 then add `first + mean_log_gap` to both formulas of `survivalSub()`, and
 build the prediction data the same way (the last, open row gets the mean
-over all the patient's earlier gaps). In `predictRecurrentCount()` leave
+over all the patient's earlier gaps). In the count prediction leave
 them at their observed values for the later episodes -- the default
 `next_covariates` changes only `episode`. Replacing them with the gaps
 simulated on each path was tried, and was no better: the observed gaps are
