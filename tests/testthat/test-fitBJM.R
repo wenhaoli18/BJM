@@ -525,19 +525,65 @@ test_that("an EM fit's longitudinal sub-model prints and plots what the EM fit",
   summarized <- capture.output(summary(lf))
   expect_true(any(grepl(sprintf("subjects = %d,  observations = %d", nrow(d$surv), nrow(d$long)), summarized)))
   expect_false(any(grepl("Log-likelihood|AIC", summarized)))
-  # residuals and random effects would be the starting fit's: only "corr", the default here
-  expect_error(plot(lf, which = "residuals"), "not available for a fit by fitBJM\\(\\)'s exact EM")
-  expect_error(plot(lf, which = "qq"), "not available")
-  expect_error(plot(lf, which = "ranef"), "not available")
-  expect_message(p <- plot(lf), "Only which = \"corr\"")
-  expect_s3_class(p, "ggplot")
-  expect_s3_class(plot(lf, which = "corr"), "ggplot")
+  # plot() draws the EM fit's residuals and random effects, every row and
+  # subject, the censored in a second color
+  em <- lf$em_diagnostics
+  expect_equal(nrow(em$residuals[[1]]), nrow(d$long))
+  expect_equal(nrow(em$ranef[[1]]), nrow(d$surv))
+  expect_equal(sum(!em$ranef[[1]]$event), sum(d$surv$status == 0))
+  for (which in c("residuals", "qq", "ranef", "corr")) {
+    p <- expect_silent(plot(lf, which = which))
+    expect_s3_class(p, "ggplot")
+  }
+  built <- ggplot2::ggplot_build(plot(lf))
+  expect_equal(nrow(built$data[[1]]), nrow(d$long))
+  expect_equal(length(unique(built$data[[1]]$colour)), 2)
+  expect_equal(nrow(ggplot2::ggplot_build(plot(lf, which = "ranef"))$data[[1]]), nrow(d$surv))
   # the stochastic EM refits the mixed models on everyone: every plot as usual
   sem <- suppressWarnings(fitBJM(d$surv, d$long, Surv(Tobs, status) ~ x,
                                  y ~ year + I(exp(-Tobs / 3)) + x, ~ 1 | id, "year",
                                  method = "sem", n_burnin = 2, n_imputations = 1, seed = 1))
   expect_null(sem$long_fit_all$em_counts)
   expect_s3_class(plot(sem$long_fit_all, which = "residuals"), "ggplot")
+})
+
+test_that("an EM fit's residuals and random effects are the mixed model's, averaged over a censored T", {
+  skip_on_cran()
+  d <- sim_right_censored(n = 80, seed = 5)
+  f <- y ~ year + I(exp(-Tobs / 3)) + x
+  # without censoring: the lme fit's own (Pearson) residuals and random effects
+  d0 <- d
+  d0$surv$status <- 1
+  fit0 <- suppressWarnings(fitBJM(d0$surv, d0$long, Surv(Tobs, status) ~ x, f, ~ 1 | id, "year"))
+  em0 <- fit0$long_fit_all$em_diagnostics
+  lm0 <- fit0$long_fit_all$lfit[[1]]
+  expect_equal(em0$residuals[[1]]$resid, as.vector(residuals(lm0, type = "pearson")), tolerance = 1e-4)
+  expect_equal(em0$residuals[[1]]$fitted, as.vector(fitted(lm0)), tolerance = 1e-6)
+  re0 <- nlme::ranef(lm0)
+  expect_equal(em0$ranef[[1]][["(Intercept)"]], re0[match(em0$ranef[[1]]$id, rownames(re0)), 1],
+               tolerance = 1e-4)
+
+  # with censoring: a censored subject's, by hand from the posterior weights
+  fit <- suppressWarnings(fitBJM(d$surv, d$long, Surv(Tobs, status) ~ x, f, ~ 1 | id, "year"))
+  em <- fit$long_fit_all$em_diagnostics
+  lf <- fit$long_fit_all$lfit[[1]]
+  beta <- lf$coefficients$fixed
+  s2 <- lf$sigma^2
+  D <- as.numeric(fit$long_fit_all$Sigma_fit)
+  i <- d$surv$id[d$surv$status == 0][1]
+  post <- fit$posterior[fit$posterior$id == i, ]
+  rows <- d$long[d$long$id == i, ]
+  draw <- lapply(post$t, function(t) {
+    rows$Tobs <- t
+    mu <- drop(model.matrix(f, rows) %*% beta)
+    b <- sum(rows$y - mu) / s2 / (1 / D + nrow(rows) / s2)
+    list(b = b, resid = (rows$y - mu - b) / sqrt(s2))
+  })
+  expect_equal(em$ranef[[1]][em$ranef[[1]]$id == i, "(Intercept)"],
+               sum(post$weight * vapply(draw, `[[`, numeric(1), "b")))
+  expect_equal(em$residuals[[1]]$resid[em$residuals[[1]]$id == i],
+               unname(drop(sapply(draw, `[[`, "resid") %*% post$weight)))
+  expect_true(all(!em$residuals[[1]]$event[em$residuals[[1]]$id == i]))
 })
 
 test_that("fitBJM(method = 'em') fits competing risks and several biomarkers", {

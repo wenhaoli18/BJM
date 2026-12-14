@@ -66,8 +66,13 @@
   starting fit's residuals, random effects and log-likelihood. With censored
   subjects, its printout therefore gives the numbers of subjects and
   observations the EM used, the censored included, in place of `lme()`'s
-  log-likelihood, AIC and BIC, and `plot()` draws only the random-effects
-  correlations (`which = "corr"`, then the default).
+  log-likelihood, AIC and BIC. The EM fit's own residuals and predicted
+  random effects are in `fit$long_fit_all$em_diagnostics`, and
+  `plot(fit$long_fit_all)` draws them (`which = "residuals"`, `"qq"`,
+  `"ranef"`): a censored subject's average the mixed model's over the
+  posterior of its event time, and are drawn in a second color with their
+  own smoother or Q-Q line. Without censoring they are the mixed model's
+  usual ones. The plotting article shows an example.
 
 * `fitBJM(method = "sem")` draws each censored subject's `T > C` from
   `f(Y | T) f(T)` (with competing risks, `T` and the event type jointly),

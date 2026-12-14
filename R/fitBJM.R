@@ -184,7 +184,9 @@
 #'   \code{method = "em"} it is a list with \code{survival_fit_all} (with
 #'   competing risks, the event-type model refit in the EM),
 #'   \code{long_fit_all} (the maximum-likelihood fit, whose \code{varFix} are
-#'   the observed-information covariances of the fixed effects),
+#'   the observed-information covariances of the fixed effects, and whose
+#'   \code{em_diagnostics} holds the fit's residuals and predicted random
+#'   effects, by biomarker, which \code{plot(fit$long_fit_all)} draws),
 #'   \code{long_fit_all_list} and \code{survival_fit_all_list} (the same, as
 #'   one-element lists), \code{loglik} (the observed-data log-likelihood: the
 #'   longitudinal sub-model and, with competing risks, the event-type model),

@@ -38,13 +38,17 @@ biomarker (fit by \code{ordinal::clmm()}) has no residuals on the
 response scale and is left out of them with a message.
 
 For the longitudinal sub-model of a \code{\link{fitBJM}} fit by exact EM
-(the default \code{method = "em"}) to data with censored subjects, only
-\code{"corr"} is available: the EM updates the mixed models'
-coefficients, residual variance and \code{Sigma_fit}, while the residuals
-and random effects stored in them are still those of the starting fit
-on the subjects with an event; \code{which} then defaults to
-\code{"corr"}. (Without censored subjects the EM fit is the mixed
-models' own maximum-likelihood fit, and every plot is available.)
+(the default \code{method = "em"}), the residuals and random effects are
+the EM fit's, at its estimates (the mixed models stored in the fit keep
+those of the starting fit on the subjects with an event). For a subject
+with an event they are the usual subject-level residuals and predicted
+random effects given its event time; for a censored subject they are
+averaged over the posterior of its event time given its data (the
+weights in the fit's \code{posterior}). Censored subjects are drawn in a
+second color, with their own smoother and Q-Q line, to be judged
+separately: their values are averages over the event time, and their
+follow-up, hence the shrinkage of their random effects, differs from that
+of subjects with an event.
 }
 \examples{
 \donttest{

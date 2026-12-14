@@ -16,7 +16,9 @@
 \value{
 Invisibly returns a list of per-outcome \code{summary.lme} objects.
 For a fit by exact EM their fixed effects are the EM's, but their
-log-likelihood, residuals and random effects are the starting fit's.
+log-likelihood, residuals and random effects are the starting fit's
+(the EM fit's residuals and random effects are in \code{em_diagnostics}
+and drawn by \code{plot()}).
 }
 \description{
 Like \code{print} but adds per-outcome random-effects variance components

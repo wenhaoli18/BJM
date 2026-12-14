@@ -139,7 +139,7 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
     if (ncol(X) != length(beta)) {
       stop(sprintf("Biomarker %d: the fixed-effects design does not match the starting fit.", m), call. = FALSE)
     }
-    blk[[m]] <- list(X = X, y = big[[resp]], Z = Z[row_of, , drop = FALSE], state = rep_idx,
+    blk[[m]] <- list(X = X, y = big[[resp]], Z = Z[row_of, , drop = FALSE], state = rep_idx, row = row_of,
                      subj = si, Zo = Z, q_idx = q_off + seq_len(ncol(Z)), beta = beta,
                      sigma2 = lf$sigma^2, N = nrow(d))
     q_off <- q_off + ncol(Z)
@@ -310,6 +310,11 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
   ## variance components (Louis, 1982), I = E[complete] - Var[complete score]
   var_fix <- censored_em_louis(blk, E, st_subj, S, q, M, has_y)
 
+  ## residuals and random effects of the EM fit, for plot(): given the event
+  ## time for a subject with an event, averaged over its posterior for a
+  ## censored subject
+  diagnostics <- censored_em_diagnostics(blk, E, w, st_subj, n, ids, status)
+
   ## ---- assemble the fits ----
   long_fit_all <- start_fit
   for (m in seq_len(M)) {
@@ -332,6 +337,7 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
   if (any(status == 0)) {
     long_fit_all$em_counts <- lapply(blk, function(b) c(subjects = length(unique(b$subj)), observations = b$N))
   }
+  long_fit_all$em_diagnostics <- diagnostics
   long_fit_all$event_time_cap <- tau
   if (has_cr) {
     if (refit_event_type) {
@@ -377,6 +383,48 @@ rowsum_states <- function(x, state, S) {
     out[as.integer(rownames(r)), ] <- r
   }
   out
+}
+
+#' Residuals and random effects of the exact-EM fit
+#'
+#' @description For each biomarker, every row's fitted value and
+#' standardized (Pearson) residual, and every subject's predicted random
+#' effects, at the EM estimates: the posterior means of
+#' \eqn{X(T) \beta + Z b}, of \eqn{(y - X(T) \beta - Z b) / \sigma} and of
+#' \eqn{b} given the subject's data, which for a subject with an event are
+#' the mixed model's usual subject-level fitted values, residuals and
+#' predicted random effects, and for a censored subject average these over
+#' the posterior of its event time (and event type).
+#'
+#' @param blk Per-biomarker designs and estimates (from \code{censored_em()}).
+#' @param E The E-step at the estimates.
+#' @param w Each state's posterior weight.
+#' @param st_subj Each state's subject.
+#' @param n Number of subjects.
+#' @param ids,status Each subject's id and event indicator.
+#' @return A list with \code{residuals} and \code{ranef}, one data frame per
+#'   biomarker: \code{id}, \code{fitted}, \code{resid} and \code{event} (the
+#'   subject had an event) by row of the biomarker's data, and \code{id},
+#'   \code{event} and one column per random effect by subject with data.
+#' @keywords internal
+censored_em_diagnostics <- function(blk, E, w, st_subj, n, ids, status) {
+  b_post <- rowsum_states(E$bhat * w, st_subj, n)
+  residuals <- ranef <- vector("list", length(blk))
+  for (m in seq_along(blk)) {
+    b <- blk[[m]]
+    mu <- drop(b$X %*% b$beta) + rowSums(b$Z * E$bhat[b$state, b$q_idx, drop = FALSE])
+    rows <- sort(unique(b$row))
+    fitted <- rowsum_states(w[b$state] * mu, b$row, b$N)[rows, 1]
+    y <- b$y[!duplicated(b$row)][order(b$row[!duplicated(b$row)])]
+    subj <- b$subj[rows]
+    residuals[[m]] <- data.frame(id = ids[subj], fitted = fitted, resid = (y - fitted) / sqrt(b$sigma2),
+                                 event = status[subj] == 1)
+    s <- sort(unique(b$subj))
+    re <- b_post[s, b$q_idx, drop = FALSE]
+    colnames(re) <- colnames(b$Zo)
+    ranef[[m]] <- data.frame(id = ids[s], event = status[s] == 1, re, check.names = FALSE)
+  }
+  list(residuals = residuals, ranef = ranef)
 }
 
 #' Cells of a censored subject's event time

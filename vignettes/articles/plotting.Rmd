@@ -164,6 +164,18 @@ bilirubin rises faster tend to have albumin that falls faster.
 plot(long_fit_all, which = "corr")
 ```
 
+The longitudinal sub-model of a `fitBJM()` fit, fit to every subject, is
+checked the same way. Its residuals and random effects are those of the
+EM fit. A censored subject's are averaged over its unknown event time,
+given its data, and drawn in a second color with their own smoother.
+
+```{r plot-residuals-em, fig.alt = "Standardized residuals against fitted values for bilirubin and albumin, subjects with an event in black and censored subjects in orange, each group with its own smoother; the smoothers stay near zero over most of the range, and the censored subjects' bends away from zero at the highest fitted values."}
+fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + sex,
+              long_sub_fixed, long_sub_random, time_variable = "year",
+              form_conditional_cr = status4 ~ years + age + sex)
+plot(fit$long_fit_all)
+```
+
 ## Predictions for one patient
 
 Patient 2's measurements up to year 5. In a real prediction, later
