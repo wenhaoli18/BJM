@@ -535,9 +535,9 @@ The four were also compared in other settings, 12 repetitions each, at the
   The coefficient of `frailty_score` came out near 0 (-0.03 to 0.10), and
   the predictions were those of `frailty(id)` alone (slopes within 0.01).
 * **No frailty.** The frailty's variance came out near 0 (at most 0.0024).
-  In half of the repetitions `longitudinalSub()` then left `frailty_score`
-  out, with a warning, as the data cannot determine its coefficient. In the
-  others the coefficient was meaningless (-4.5 to 3.4) but did no harm: all
+  In half of the repetitions `fitBJM()` then left `frailty_score` out, with
+  a warning, as the data cannot determine its coefficient. In the others
+  the coefficient was meaningless (-4.8 to 3.6) but did little harm: all
   versions predicted alike, and well (slopes 0.95-1.02).
 * **Fewer patients to fit** (300, as in the example). Every version's
   slopes were a little lower, from the noise in its estimates, but the
@@ -626,8 +626,9 @@ anything about the patient's frailty, from the labs.
   the count prediction. In them, the predicted probabilities of the next event
   and the expected counts were close to the truth, and ranked patients better
   than logistic and Poisson regressions on the last lab value. A frailty
-  that the survival sub-model leaves out weakened the next-event predictions
-  (calibration slopes fell from about 0.95 to 0.75-0.90) and biased its
+  that the survival sub-model leaves out made the next-event predictions
+  too extreme (in the simulation above, calibration slopes of 0.77 / 0.80
+  with the strong frailty, against 0.95 / 1.02 with none) and biased its
   coefficients; see the section above for what `frailty(id)`, `frailty_score`
   and the gap history recover. A joint frailty model from the `frailtypack` package, which
   uses event history but no biomarkers, ranked patients much worse; a
