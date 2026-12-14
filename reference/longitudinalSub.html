@@ -112,7 +112,8 @@ combine to produce dynamic risk/biomarker predictions.</p>
 <span>  <span class="va">data_fit_all</span>,</span>
 <span>  <span class="va">long_sub_fixed</span>,</span>
 <span>  <span class="va">long_sub_random</span>,</span>
-<span>  biomarker_type <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  biomarker_type <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  frailty <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -175,6 +176,14 @@ random-effects covariance matrix via a Gaussian-copula extension of the
 EM algorithm – see <code><a href="longitudinalSubCopula.html">longitudinalSubCopula()</a></code> for implementation
 details.</p></dd>
 
+
+<dt id="arg-frailty">frailty<a class="anchor" aria-label="anchor" href="#arg-frailty"></a></dt>
+<dd><p>Optional (<strong>experimental</strong>): a survival sub-model from
+<code><a href="survivalSub.html">survivalSub</a></code> with a gamma frailty term (e.g.
+<code>Surv(gap, event_any) ~ age + episode + frailty(id)</code>) whose frailty
+the biomarkers share, for recurrent episodes from
+<code><a href="buildRecurrentEpisodes.html">buildRecurrentEpisodes</a></code>. See the section below.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -201,8 +210,74 @@ Used internally at prediction time so that <code><a href="https://rdrr.io/r/stat
 instead of recomputing one from a small, patient-specific slice of
 data.</p></dd>
 
+<dt>frailty_link</dt>
+<dd><p>Only with <code>frailty</code>: see the section on a frailty
+shared with the survival sub-model.</p></dd>
+
 
 </dl></div>
+    <div class="section level2">
+    <h2 id="a-frailty-shared-with-the-survival-sub-model">A frailty shared with the survival sub-model<a class="anchor" aria-label="anchor" href="#a-frailty-shared-with-the-survival-sub-model"></a></h2>
+
+
+<p>With recurrent episodes, the patients who recur more often – the frailer
+ones, in the survival sub-model's frailty \(Z_i\) – often also have
+different biomarker levels. The biomarker then carries information about
+the frailty, and so about the patient's <em>later</em> episodes, which a
+longitudinal sub-model that describes the biomarker given the episode's
+length alone cannot pass on: in simulations, <code><a href="predictRisk.html">predictRisk()</a></code> and
+<code><a href="predictRecurrentCount.html">predictRecurrentCount</a></code> then gave predictions of the next
+event that were too moderate once the history was used (through
+<code><a href="updateFrailty.html">updateFrailty</a></code>), and expected counts that were too extreme
+without it.</p>
+<p>With <code>frailty = survival_fit_all</code>, the biomarker depends on the log
+frailty: \(Y = X\beta + \beta_f \log Z_i + Zb + \epsilon\), with
+\(\beta_f\) the coefficient of the covariate <code>frailty_score</code>,
+which each <code>long_sub_fixed</code> formula of a biomarker that depends on the
+frailty must include as a plain main effect
+(<code>biomarker ~ time_in_episode + age + gap + frailty_score</code>), with a
+random intercept in its <code>long_sub_random</code>. <code>longitudinalSub()</code>
+computes the column: for each patient, the expected log frailty given all of
+their episodes in the data <code>frailty</code> was fit on, \(\psi(a_i) -
+\log b_i\) (\(a_i\), \(b_i\) the shape and rate of the gamma
+distribution of \(Z_i\) given those episodes; see
+<code><a href="updateFrailty.html">updateFrailty</a></code>). Patients are matched by the frailty's grouping
+variable (<code>id</code> in <code>frailty(id)</code>), which <code>data_fit_all</code>
+must have. This is regression calibration: the score is the patient's log
+frailty up to an error of variance \(\psi'(a_i)\), which the random
+intercept absorbs, so its average times \(\beta_f^2\) is subtracted from
+the random intercept's variance in <code>Sigma_fit</code>. If that would leave
+<code>Sigma_fit</code> not positive definite (a random intercept and slope
+estimated almost perfectly correlated), the random intercept's correlations
+with the other random effects are kept instead, its covariances shrinking
+with its variance.</p>
+<p>When the frailty's variance \(\theta\) is estimated near 0, the score
+hardly varies and the data cannot determine its coefficient. Two checks
+catch this; a biomarker failing either is fit without
+<code>frailty_score</code>, with a warning (and the fit has no
+<code>frailty_link</code> if no biomarker keeps it). Before the fit, over the
+biomarker's \(N\) grouping units the score's variance \(s^2\) must have
+\(N s^2 \ge \theta\). Otherwise the coefficient's standard error, about
+\(\sqrt{G / (N s^2)}\) with \(G\) the random intercept's variance, is
+so large that a coefficient one standard error from 0 would put all of
+\(G\) on the frailty. After the fit, the correction must leave more than
+1\<!-- % of the random intercept's variance. In simulations with no frailty, -->
+the coefficient otherwise came out in the hundreds and ruined the
+biomarker's information about the event time, or the fit failed.</p>
+<p>At prediction, <code><a href="predictRisk.html">predictRisk()</a></code> and <code><a href="predictRecurrentCount.html">predictRecurrentCount()</a></code>
+integrate over the frailty instead: jointly over the open episode's event
+time and \(Z_i\), given the patient's earlier episodes (through
+<code><a href="updateFrailty.html">updateFrailty</a></code>) and the open episode's biomarkers, and
+<code><a href="predictRecurrentCount.html">predictRecurrentCount()</a></code> draws the later episodes from the frailty
+this gives. Pass them the same <code>survival_fit_all</code>. Other prediction
+functions do not support such a fit yet. Only continuous biomarkers are
+supported. The fit keeps the details in <code>frailty_link</code>: the
+coefficients \(\beta_f\) (one per biomarker, 0 for one without the
+score), the mean variance of the score's error (<code>mean_variance</code>),
+how the correction was made (<code>correction</code>: <code>"exact"</code> or
+<code>"correlations kept"</code>), and <code>Sigma_fit</code> before the correction
+(<code>Sigma_uncorrected</code>).</p>
+    </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="plot.longitudinalSub.BJM.html">plot.longitudinalSub.BJM</a></code>: <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> of the fit draws

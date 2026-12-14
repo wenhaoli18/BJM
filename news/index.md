@@ -181,6 +181,78 @@
   See the “Many censored subjects” article on the package website and
   `simulations/pbc3-cv` in the source repository.
 
+- Recurrent events: the survival sub-model of
+  [`buildRecurrentEpisodes()`](https://wenhaoli18.github.io/BJM/reference/buildRecurrentEpisodes.md)
+  episodes can now have a gamma frailty shared by each patient’s
+  episodes, `Surv(gap, event_any) ~ covariates + frailty(id)`, and the
+  new
+  [`updateFrailty()`](https://wenhaoli18.github.io/BJM/reference/updateFrailty.md)
+  – **experimental** – attaches each patient’s frailty distribution
+  given their earlier episodes (gamma, with shape `1/theta + D` and rate
+  `1/theta + H`: their number of events and the cumulative hazard they
+  were exposed to) for
+  [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md),
+  [`predictRecurrentCount()`](https://wenhaoli18.github.io/BJM/reference/predictRecurrentCount.md)
+  and the other prediction functions to average over.
+  [`predictRecurrentCount()`](https://wenhaoli18.github.io/BJM/reference/predictRecurrentCount.md)
+  draws the frailty on each simulated path, given the earlier episodes
+  and the length drawn for the open one, and carries it on to the later
+  episodes. In simulations with a strong frailty (2,000 patients to fit,
+  12 repetitions), the coefficients of age and sex went from about 40%
+  too small to within 6% of the truth, the inflated effect of the
+  episode number (+36%) to -3%, and the calibration slope of the
+  expected count at the 2nd discharge from 0.85 to 0.94 (0.97-0.98 with
+  no frailty to model); see the recurrent-events article. The next-event
+  predictions ranked patients better with the history but were too
+  moderate (calibration slope 1.15-1.37) when the biomarker also depends
+  on the frailty; the next item fixes that.
+  [`survivalSub()`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)
+  computes the baseline hazard of a frailty fit with the fitted
+  frailties as offsets: before, a `frailty(id)` term was accepted but
+  [`survival::basehaz()`](https://rdrr.io/pkg/survival/man/basehaz.html),
+  which leaves them out, gave a baseline hazard about a third of the
+  right one in the simulations, and predictions came out too low. Only a
+  gamma frailty is supported;
+  [`transportBJM()`](https://wenhaoli18.github.io/BJM/reference/transportBJM.md),
+  [`survivalSubExternal()`](https://wenhaoli18.github.io/BJM/reference/survivalSubExternal.md),
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) and
+  interval-censored outcomes refuse a frailty term.
+
+- Recurrent events: the longitudinal sub-model can now share the
+  survival sub-model’s frailty – **experimental**.
+  `longitudinalSub(..., biomarker ~ ... + frailty_score, frailty = surv_fit)`
+  shifts the biomarker’s mean with each patient’s log frailty.
+  [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
+  and
+  [`predictRecurrentCount()`](https://wenhaoli18.github.io/BJM/reference/predictRecurrentCount.md)
+  then average over the frailty given both the earlier episodes and the
+  open episode’s labs.
+  [`predictRecurrentCount()`](https://wenhaoli18.github.io/BJM/reference/predictRecurrentCount.md)
+  draws the frailty together with the open episode’s length and carries
+  it on to the later episodes. You do not supply `frailty_score`:
+  [`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
+  computes it as each training patient’s expected log frailty given all
+  their episodes (regression calibration), and corrects the random
+  intercept’s variance for its error (`$frailty_link`). In the same
+  simulations, where the biomarker also depends on the frailty, the
+  next-event predictions’ calibration slope at the 2nd / 3rd discharge
+  went from 1.15 / 1.37 to 0.96 / 1.02, about that of a model that knows
+  each patient’s true frailty (0.99 / 1.00), and the expected count’s
+  from 0.94 / 1.08 to 0.96 / 1.02 (0.98 / 0.98). With a biomarker that
+  does not depend on the frailty, the coefficient of `frailty_score`
+  came out near 0 and the predictions did not change. When the frailty’s
+  variance is estimated near 0, the data cannot determine the
+  coefficient, and
+  [`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
+  fits without `frailty_score`, with a warning. Only
+  [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
+  and
+  [`predictRecurrentCount()`](https://wenhaoli18.github.io/BJM/reference/predictRecurrentCount.md)
+  take such a fit, and only for continuous biomarkers. The other
+  functions that use the longitudinal sub-model refuse it, and
+  [`poolLongitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/poolLongitudinalSub.md)
+  cannot pool it yet.
+
 - `fitBJM(method = "sem")` now defaults to
   `n_imputations = 3, n_thin = 1` (was 5 and 2): 8 stochastic-EM
   iterations instead of 14, about 1.5 times faster. In temporal
@@ -454,13 +526,16 @@
   event time in the formula. Their results are unchanged.
 
 - [`predictRecurrentCount()`](https://wenhaoli18.github.io/BJM/reference/predictRecurrentCount.md)’s
-  limitation under a patient-level frailty is now described as
+  help now describes what a patient-level frailty does to it, as
   simulations showed it – the fitted episode effect absorbs the
   selection of frail patients into later episodes, and the expected
-  counts come out too extreme, rather than too narrow – and the
-  recurrent-events article has a new section on putting the observed gap
-  history (first-episode indicator, mean log gap) among the survival
-  sub-model’s covariates, with simulation results.
+  counts come out too extreme, rather than too narrow – and how to model
+  it
+  ([`updateFrailty()`](https://wenhaoli18.github.io/BJM/reference/updateFrailty.md),
+  above). The recurrent-events article has a new section comparing the
+  frailty with putting the observed gap history (first-episode
+  indicator, mean log gap) among the survival sub-model’s covariates,
+  with simulation results.
 
 - Help pages that give a percentage
   (e.g. [`cifPlot()`](https://wenhaoli18.github.io/BJM/reference/cifPlot.md)’s

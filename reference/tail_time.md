@@ -12,7 +12,7 @@ uses. `Inf` if the extrapolated hazard is 0.
 ## Usage
 
 ``` r
-tail_time(cum_basehaz, lp, s, tail_prob)
+tail_time(cum_basehaz, lp, s, tail_prob, frailty = NULL)
 ```
 
 ## Arguments
@@ -32,6 +32,13 @@ tail_time(cum_basehaz, lp, s, tail_prob)
 - tail_prob:
 
   The survival threshold.
+
+- frailty:
+
+  Optional gamma frailty shape and rate per element of `lp` (see
+  [`frailty_params()`](https://wenhaoli18.github.io/BJM/reference/frailty_survival.md)):
+  the conditional survival is then \\((b + x(t)) / (b + x(s)))^{-a}\\,
+  \\x = H_0 e^{lp}\\, whose tail is heavier.
 
 ## Value
 

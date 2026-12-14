@@ -198,6 +198,16 @@ does not use the survival time; <code>NULL</code> without competing risks).</p><
 that a refit of the event-type model on other data (e.g. by
 <code><a href="transportBJM.html">transportBJM</a></code>) recomputes it there.</p></dd>
 
+<dt>frailty</dt>
+<dd><p>Only with a frailty term: its grouping <code>variable</code>,
+<code>distribution</code> (<code>"gamma"</code>), variance <code>theta</code>,
+<code>n_groups</code>, the baseline cumulative hazard <code>cum_basehaz</code> with
+the fitted frailties as offsets, the <code>posterior</code> that
+<code><a href="updateFrailty.html">updateFrailty</a></code> attaches (<code>NULL</code> until then), and
+<code>training</code>, each training patient's frailty distribution given all
+of their episodes (as in <code>posterior</code>), which
+<code>longitudinalSub(frailty = )</code> uses.</p></dd>
+
 
 </dl></div>
     <div class="section level2">
@@ -216,6 +226,17 @@ among subjects with an observed event (finite <code>R</code>); if it uses the
 event time, that column must be filled for them, as
 <code><a href="fitIntervalBJM.html">fitIntervalBJM</a></code> does with imputed times. Ordinary right-censored <code>Surv(time,
   status)</code> outcomes are fit with <code>coxph</code> exactly as before.</p>
+<p><strong>Frailty (experimental).</strong> For recurrent episodes from
+<code><a href="buildRecurrentEpisodes.html">buildRecurrentEpisodes</a></code>, a gamma frailty shared by a
+patient's episodes, <code>Surv(gap, event_any) ~ covariates +
+  frailty(id)</code>, is fit by <code><a href="https://rdrr.io/pkg/survival/man/coxph.html" class="external-link">coxph()</a></code>'s penalized likelihood. Its
+coefficients are conditional on the frailty, and the baseline hazard is
+the Breslow estimate with each patient's fitted frailty as an offset
+(<code><a href="https://rdrr.io/pkg/survival/man/basehaz.html" class="external-link">survival::basehaz()</a></code> leaves it out). Prediction then averages
+over the frailty: over its population distribution for a patient with
+no earlier episodes, and over its distribution given the earlier
+episodes that <code><a href="updateFrailty.html">updateFrailty</a></code> attaches otherwise. Only a
+gamma frailty is supported.</p>
 <p>Events that happened before a subject's first visit (<code>L = 0</code>) only
 say that the event fell between time 0 and that visit. Before the
 earliest visit in the data there are no interval endpoints, so the

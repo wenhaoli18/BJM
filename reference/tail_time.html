@@ -75,7 +75,7 @@ time, the same linear extrapolation <code><a href="cumulative_baseline_at.html">
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">tail_time</span><span class="op">(</span><span class="va">cum_basehaz</span>, <span class="va">lp</span>, <span class="va">s</span>, <span class="va">tail_prob</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">tail_time</span><span class="op">(</span><span class="va">cum_basehaz</span>, <span class="va">lp</span>, <span class="va">s</span>, <span class="va">tail_prob</span>, frailty <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -96,6 +96,13 @@ time, the same linear extrapolation <code><a href="cumulative_baseline_at.html">
 
 <dt id="arg-tail-prob">tail_prob<a class="anchor" aria-label="anchor" href="#arg-tail-prob"></a></dt>
 <dd><p>The survival threshold.</p></dd>
+
+
+<dt id="arg-frailty">frailty<a class="anchor" aria-label="anchor" href="#arg-frailty"></a></dt>
+<dd><p>Optional gamma frailty shape and rate per element of
+<code>lp</code> (see <code><a href="frailty_survival.html">frailty_params()</a></code>): the conditional survival is
+then \(((b + x(t)) / (b + x(s)))^{-a}\), \(x = H_0 e^{lp}\), whose
+tail is heavier.</p></dd>
 
 </dl></div>
     <div class="section level2">

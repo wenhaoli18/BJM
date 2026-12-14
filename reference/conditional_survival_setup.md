@@ -18,7 +18,9 @@ conditional_survival_setup(data_predict_all, long_fit_all, survival_fit_all)
 ## Value
 
 A list with `lp`, `groups` (each a list with `cum_basehaz` and
-`patients`, indices into `lp`), and `last_time` (the last time in the
-data
+`patients`, indices into `lp`), `last_time` (the last time in the data
 [`survivalSub()`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)
-was fit on).
+was fit on), and `frailty` (each patient's gamma frailty shape and rate,
+see
+[`frailty_params()`](https://wenhaoli18.github.io/BJM/reference/frailty_survival.md);
+`NULL` without a frailty term).

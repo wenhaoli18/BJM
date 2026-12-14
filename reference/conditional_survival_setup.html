@@ -78,8 +78,10 @@ they use (one group, or one per stratum of a stratified model).</p>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A list with <code>lp</code>, <code>groups</code> (each a list with
-<code>cum_basehaz</code> and <code>patients</code>, indices into <code>lp</code>), and
-<code>last_time</code> (the last time in the data <code><a href="survivalSub.html">survivalSub()</a></code> was fit on).</p>
+<code>cum_basehaz</code> and <code>patients</code>, indices into <code>lp</code>),
+<code>last_time</code> (the last time in the data <code><a href="survivalSub.html">survivalSub()</a></code> was fit on),
+and <code>frailty</code> (each patient's gamma frailty shape and rate, see
+<code><a href="frailty_survival.html">frailty_params()</a></code>; <code>NULL</code> without a frailty term).</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

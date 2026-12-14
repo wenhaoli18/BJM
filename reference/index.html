@@ -140,7 +140,7 @@
       </dl></div><div class="section level2">
       <h2 id="recurrent-events-experimental-">Recurrent events (experimental)<a class="anchor" aria-label="anchor" href="#recurrent-events-experimental-"></a></h2>
 
-      <div class="section-desc"><p>Reshape recurrent-event data for the gap-time extension of the backward joint model, and predict the number of recurrences.</p></div>
+      <div class="section-desc"><p>Reshape recurrent-event data for the gap-time extension of the backward joint model, model a patient-level frailty, and predict the number of recurrences.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -153,6 +153,13 @@
 
         </dt>
         <dd>Reshape recurrent-event data into gap-time episodes for the backward joint model</dd>
+
+        <dt>
+
+          <code><a href="updateFrailty.html">updateFrailty()</a></code>
+
+        </dt>
+        <dd>Condition a frailty survival sub-model on each patient's earlier episodes</dd>
 
         <dt>
 

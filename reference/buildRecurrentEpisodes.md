@@ -178,11 +178,18 @@ respectively). Administratively-censored episodes get `event_any = 0`
 and `event_type = NA`, exactly like `status3 = 0`/`status4 = NA` for a
 censored subject in
 [`pbc3`](https://wenhaoli18.github.io/BJM/reference/pbc3.md). The
-episodes of one subject are then treated as independent: the
-coefficients are still consistent for the gap-time model, but the
-standard errors that [`summary()`](https://rdrr.io/r/base/summary.html)
-reports ignore the correlation between a subject's episodes and are too
-small.
+episodes of one subject are then treated as independent, given the
+covariates: the standard errors that
+[`summary()`](https://rdrr.io/r/base/summary.html) reports ignore the
+correlation between a subject's episodes and are too small, and when
+subjects differ in how often they recur for reasons the covariates do
+not capture (a frailty), the coefficients are attenuated towards 0 and
+the episode counter's effect absorbs the selection of frail subjects
+into later episodes. A gamma frailty term,
+`Surv(gap, event_any) ~ covariates + frailty(id)`, models that
+correlation: see
+[`updateFrailty`](https://wenhaoli18.github.io/BJM/reference/updateFrailty.md)
+for how predictions then use each subject's earlier episodes.
 
 **Feeding the result into
 [`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)/[`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md).**

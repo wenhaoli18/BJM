@@ -29,6 +29,7 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/assert_data_frame.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/assert_data_list.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/assert_index.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/assert_not_frailty_linked.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/assert_package_installed.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/assert_poolable_longitudinal_fits.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/assert_positive_integer.html</loc></url>
@@ -90,6 +91,7 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/copula_logdens_grid.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/copula_mean_grid.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/cov_factor.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/cov_inner.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/cov_logdens.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/cov_logdens_grid.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/cox_fixed_generation.html</loc></url>
@@ -99,6 +101,7 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/density_mode.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/diffusion_beta_schedule.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/diffusion_impute.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/draw_open_linked.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/drop_after_prediction_time.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/drop_missing_longitudinal.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/dynamicPredictionBio.html</loc></url>
@@ -115,6 +118,12 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/fit_event_type_interval.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/fit_marginal_ordinal.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/fixed_mean_grid.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/frailty_corrected_sigma.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/frailty_link_nodes.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/frailty_link_prepare.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/frailty_posterior_from.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/frailty_survival.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/frailty_term_label.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/gauss_hermite_normal.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/gaussian_logdens_chol.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/history_dropout_inputs.html</loc></url>
@@ -132,13 +141,18 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/interpolate_log_box.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/interval_bounds.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/interval_gap_grid.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/invert_cum_basehaz.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/is_interval_surv.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/landmark_predictions.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/latent_factor.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/linked_long_terms.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/linked_risk.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/linked_setup.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/lme_with_retry.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/local_r_seed.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/longitudinalSub.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/longitudinalSubCopula.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/longitudinalSubFrailty.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/longitudinalSubGaussian.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/longitudinalSubVar.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/longitudinalSubVarCopula.html</loc></url>
@@ -247,6 +261,7 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/transport_unlabeled.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/unlabeled_alpha.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/unsafe_formula_calls.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/updateFrailty.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/warn_few_event_type.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/warn_unsafe_formula_terms.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/window_status_probs.html</loc></url>

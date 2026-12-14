@@ -27,7 +27,8 @@ longitudinalSub(
   data_fit_all,
   long_sub_fixed,
   long_sub_random,
-  biomarker_type = NULL
+  biomarker_type = NULL,
+  frailty = NULL
 )
 ```
 
@@ -95,6 +96,16 @@ longitudinalSub(
   [`longitudinalSubCopula()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSubCopula.md)
   for implementation details.
 
+- frailty:
+
+  Optional (**experimental**): a survival sub-model from
+  [`survivalSub`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)
+  with a gamma frailty term (e.g.
+  `Surv(gap, event_any) ~ age + episode + frailty(id)`) whose frailty
+  the biomarkers share, for recurrent episodes from
+  [`buildRecurrentEpisodes`](https://wenhaoli18.github.io/BJM/reference/buildRecurrentEpisodes.md).
+  See the section below.
+
 ## Value
 
 An object of class `"longitudinalSub.BJM"`, a named list with elements:
@@ -128,6 +139,80 @@ An object of class `"longitudinalSub.BJM"`, a named list with elements:
   terms in `long_sub_fixed` reuse the basis/contrasts fit at training
   time instead of recomputing one from a small, patient-specific slice
   of data.
+
+- frailty_link:
+
+  Only with `frailty`: see the section on a frailty shared with the
+  survival sub-model.
+
+## A frailty shared with the survival sub-model
+
+With recurrent episodes, the patients who recur more often – the frailer
+ones, in the survival sub-model's frailty \\Z_i\\ – often also have
+different biomarker levels. The biomarker then carries information about
+the frailty, and so about the patient's *later* episodes, which a
+longitudinal sub-model that describes the biomarker given the episode's
+length alone cannot pass on: in simulations,
+[`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
+and
+[`predictRecurrentCount`](https://wenhaoli18.github.io/BJM/reference/predictRecurrentCount.md)
+then gave predictions of the next event that were too moderate once the
+history was used (through
+[`updateFrailty`](https://wenhaoli18.github.io/BJM/reference/updateFrailty.md)),
+and expected counts that were too extreme without it.
+
+With `frailty = survival_fit_all`, the biomarker depends on the log
+frailty: \\Y = X\beta + \beta_f \log Z_i + Zb + \epsilon\\, with
+\\\beta_f\\ the coefficient of the covariate `frailty_score`, which each
+`long_sub_fixed` formula of a biomarker that depends on the frailty must
+include as a plain main effect
+(`biomarker ~ time_in_episode + age + gap + frailty_score`), with a
+random intercept in its `long_sub_random`. `longitudinalSub()` computes
+the column: for each patient, the expected log frailty given all of
+their episodes in the data `frailty` was fit on, \\\psi(a_i) - \log
+b_i\\ (\\a_i\\, \\b_i\\ the shape and rate of the gamma distribution of
+\\Z_i\\ given those episodes; see
+[`updateFrailty`](https://wenhaoli18.github.io/BJM/reference/updateFrailty.md)).
+Patients are matched by the frailty's grouping variable (`id` in
+`frailty(id)`), which `data_fit_all` must have. This is regression
+calibration: the score is the patient's log frailty up to an error of
+variance \\\psi'(a_i)\\, which the random intercept absorbs, so its
+average times \\\beta_f^2\\ is subtracted from the random intercept's
+variance in `Sigma_fit`. If that would leave `Sigma_fit` not positive
+definite (a random intercept and slope estimated almost perfectly
+correlated), the random intercept's correlations with the other random
+effects are kept instead, its covariances shrinking with its variance.
+
+When the frailty's variance \\\theta\\ is estimated near 0, the score
+hardly varies and the data cannot determine its coefficient. Two checks
+catch this; a biomarker failing either is fit without `frailty_score`,
+with a warning (and the fit has no `frailty_link` if no biomarker keeps
+it). Before the fit, over the biomarker's \\N\\ grouping units the
+score's variance \\s^2\\ must have \\N s^2 \ge \theta\\. Otherwise the
+coefficient's standard error, about \\\sqrt{G / (N s^2)}\\ with \\G\\
+the random intercept's variance, is so large that a coefficient one
+standard error from 0 would put all of \\G\\ on the frailty. After the
+fit, the correction must leave more than 1\\ the coefficient otherwise
+came out in the hundreds and ruined the biomarker's information about
+the event time, or the fit failed.
+
+At prediction,
+[`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
+and
+[`predictRecurrentCount()`](https://wenhaoli18.github.io/BJM/reference/predictRecurrentCount.md)
+integrate over the frailty instead: jointly over the open episode's
+event time and \\Z_i\\, given the patient's earlier episodes (through
+[`updateFrailty`](https://wenhaoli18.github.io/BJM/reference/updateFrailty.md))
+and the open episode's biomarkers, and
+[`predictRecurrentCount()`](https://wenhaoli18.github.io/BJM/reference/predictRecurrentCount.md)
+draws the later episodes from the frailty this gives. Pass them the same
+`survival_fit_all`. Other prediction functions do not support such a fit
+yet. Only continuous biomarkers are supported. The fit keeps the details
+in `frailty_link`: the coefficients \\\beta_f\\ (one per biomarker, 0
+for one without the score), the mean variance of the score's error
+(`mean_variance`), how the correction was made (`correction`: `"exact"`
+or `"correlations kept"`), and `Sigma_fit` before the correction
+(`Sigma_uncorrected`).
 
 ## See also
 

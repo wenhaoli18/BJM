@@ -260,9 +260,15 @@ risk respectively). Administratively-censored episodes get
 <code>event_any = 0</code> and <code>event_type = NA</code>, exactly like
 <code>status3 = 0</code>/<code>status4 = NA</code> for a censored subject in
 <code><a href="pbc3.html">pbc3</a></code>. The episodes of one subject are then treated as
-independent: the coefficients are still consistent for the gap-time
-model, but the standard errors that <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> reports ignore the
-correlation between a subject's episodes and are too small.</p>
+independent, given the covariates: the standard errors that
+<code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> reports ignore the correlation between a subject's
+episodes and are too small, and when subjects differ in how often they
+recur for reasons the covariates do not capture (a frailty), the
+coefficients are attenuated towards 0 and the episode counter's effect
+absorbs the selection of frail subjects into later episodes. A gamma
+frailty term, <code>Surv(gap, event_any) ~ covariates + frailty(id)</code>,
+models that correlation: see <code><a href="updateFrailty.html">updateFrailty</a></code> for how
+predictions then use each subject's earlier episodes.</p>
 <p><strong>Feeding the result into <code><a href="longitudinalSub.html">longitudinalSub()</a></code>/<code><a href="predictRisk.html">predictRisk()</a></code>.</strong>
 <code>gap</code> plays the same dual role <code>years</code> plays for <a href="pbc3.html">pbc3</a>: it
 is both the <code><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv()</a></code> time in <code>episode_data</code> and the backward

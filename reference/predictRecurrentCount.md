@@ -65,7 +65,13 @@ predictRecurrentCount(
   (censored) episodes too. A fit also supplies `survival_fit_all`,
   `time_variable`, `survival_variable_all` and
   `survival_trans_function`: leave them out and name the arguments that
-  follow, as in the example.
+  follow, as in the example. A gamma frailty needs the sub-models
+  ([`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  does not fit one): pass the survival sub-model through
+  [`updateFrailty`](https://wenhaoli18.github.io/BJM/reference/updateFrailty.md)
+  with the patients' earlier episodes (a patient past their first
+  episode without them is given the population's frailty distribution,
+  with a warning).
 
 - prediction_time:
 
@@ -196,21 +202,38 @@ Each simulated path goes as follows.
     counter advanced by `next_covariates`. Repeat until no path is still
     running, or `max_stages` episodes have been drawn.
 
-**Limitation.** Only the first step uses the patient's biomarkers. Later
-episodes depend on the patient only through their covariates (and the
-episode counter), so any patient-level tendency to recur that is not in
-those covariates – a frailty – is not carried forward. The patients who
-reach later episodes are then mostly the frailer ones, the fitted effect
-of the episode counter absorbs that selection, and rolled forward it
-makes the expected counts too extreme: too high for the patients
-predicted to recur most, too low for those predicted to recur least (in
-simulations with a strong frailty the calibration slope of the expected
-count was 0.7-0.8). Putting the patient's observed gap history among the
-survival sub-model's covariates – an indicator of the first episode and
-the mean log length of the earlier gaps, say – recovers part of it
-(slope 0.83-0.9). Keep such covariates at their observed values for the
-later episodes: the default `next_covariates` changes only the episode
-counter. See the recurrent-events article.
+**A patient-level frailty.** Patients often differ in how often they
+recur for reasons their covariates do not capture: a frailty. Without a
+frailty term in the survival sub-model, only the first step uses
+anything patient-specific beyond the covariates (the biomarkers), so the
+frailty is not carried forward: the patients who reach later episodes
+are mostly the frailer ones, the fitted effect of the episode counter
+absorbs that selection, and rolled forward it makes the expected counts
+too extreme – too high for the patients predicted to recur most, too low
+for those predicted to recur least. Fit the survival sub-model with a
+gamma frailty, `Surv(gap, event_any) ~ covariates + frailty(id)`, and
+pass it through
+[`updateFrailty`](https://wenhaoli18.github.io/BJM/reference/updateFrailty.md)
+with each patient's earlier episodes. Each simulated path then draws the
+patient's frailty from its distribution given those episodes and the
+length drawn for the open one, and every later episode is drawn from the
+hazard given that frailty (by inverting the baseline cumulative hazard),
+with its type from the event-type model. See
+[`updateFrailty`](https://wenhaoli18.github.io/BJM/reference/updateFrailty.md)
+and the recurrent-events article, which also compares this with putting
+the observed gap history among the covariates.
+
+If the biomarker depends on the frailty too, fit the longitudinal
+sub-model with `longitudinalSub(..., frailty = survival_fit_all)` (see
+[`longitudinalSub`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)).
+The first step then draws the open episode's event time, its type and
+the patient's frailty jointly, from their distribution given the earlier
+episodes and the open episode's biomarkers, on the event-time grid
+[`simulateTrajectory()`](https://wenhaoli18.github.io/BJM/reference/simulateTrajectory.md)
+would use; the later episodes are drawn given that frailty. Without the
+link, the biomarker's information about the frailty is lost for the
+later episodes, and in simulations the expected counts came out too
+extreme.
 
 The stay length is not part of the backward joint model, so it has to be
 supplied. The default, `0`, means a recurrence takes no time (a tumour

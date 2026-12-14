@@ -132,6 +132,17 @@ An object of class `"survivalSub.BJM"`, a named list with elements:
   [`transportBJM`](https://wenhaoli18.github.io/BJM/reference/transportBJM.md))
   recomputes it there.
 
+- frailty:
+
+  Only with a frailty term: its grouping `variable`, `distribution`
+  (`"gamma"`), variance `theta`, `n_groups`, the baseline cumulative
+  hazard `cum_basehaz` with the fitted frailties as offsets, the
+  `posterior` that
+  [`updateFrailty`](https://wenhaoli18.github.io/BJM/reference/updateFrailty.md)
+  attaches (`NULL` until then), and `training`, each training patient's
+  frailty distribution given all of their episodes (as in `posterior`),
+  which `longitudinalSub(frailty = )` uses.
+
 ## Details
 
 **Interval censoring (experimental).** When `form_marginal_surv` is
@@ -150,6 +161,21 @@ them, as
 [`fitIntervalBJM`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)
 does with imputed times. Ordinary right-censored `Surv(time, status)`
 outcomes are fit with `coxph` exactly as before.
+
+**Frailty (experimental).** For recurrent episodes from
+[`buildRecurrentEpisodes`](https://wenhaoli18.github.io/BJM/reference/buildRecurrentEpisodes.md),
+a gamma frailty shared by a patient's episodes,
+`Surv(gap, event_any) ~ covariates + frailty(id)`, is fit by
+[`coxph()`](https://rdrr.io/pkg/survival/man/coxph.html)'s penalized
+likelihood. Its coefficients are conditional on the frailty, and the
+baseline hazard is the Breslow estimate with each patient's fitted
+frailty as an offset
+([`survival::basehaz()`](https://rdrr.io/pkg/survival/man/basehaz.html)
+leaves it out). Prediction then averages over the frailty: over its
+population distribution for a patient with no earlier episodes, and over
+its distribution given the earlier episodes that
+[`updateFrailty`](https://wenhaoli18.github.io/BJM/reference/updateFrailty.md)
+attaches otherwise. Only a gamma frailty is supported.
 
 Events that happened before a subject's first visit (`L = 0`) only say
 that the event fell between time 0 and that visit. Before the earliest
