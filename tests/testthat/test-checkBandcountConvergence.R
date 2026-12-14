@@ -152,7 +152,7 @@ test_that("checkBandcountConvergence checks predict() on a fitBJM fit", {
                                          bandcount_args = list(bandcount3 = 30)),
                "not bandcount argument\\(s\\) of predict\\(type = \"risk\"\\), i.e. predictRisk\\(\\)")
   expect_error(checkBandcountConvergence(predict, fit, newdata = history, prediction_time = 3, horizon = 3,
-                                         type = "event_time", bandcount_args = list(bandcount1 = 10)),
+                                         type = "event_time_distribution", bandcount_args = list(bandcount1 = 10)),
                "has no bandcounts")
   expect_error(checkBandcountConvergence(predict, fit$long_fit_all, newdata = history, prediction_time = 3,
                                          horizon = 3, bandcount_args = list(bandcount1 = 10)),

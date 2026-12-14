@@ -7,7 +7,7 @@
   new `predict()` method makes dynamic predictions with the fit:
   `predict(fit, newdata = history, prediction_time = 3, horizon = 3)` for
   the risk of each event type, `type = "longitudinal"` for a biomarker's
-  future value and `type = "event_time"` for the distribution of the event
+  future value and `type = "event_time_distribution"` for the distribution of the event
   time. `predict()` passes the sub-models, the time variable and the
   event-time transformations of the fit to `predictRisk()`,
   `predictLongitudinal()` and `predictEventTime()`, and a patient's history
@@ -292,8 +292,11 @@
   `predictLongitudinal()` and `simulateTrajectory()`; `fitIntervalBJM()`,
   which `fitBJM()` calls for an interval-censored outcome;
   `checkBandcountConvergence()`, as the bandcounts are tuned automatically;
-  `observedLongLogLik()`, as a `fitBJM()` fit has `$loglik`; and
-  `survivalTrans()`, as the event time is best transformed in the formula.
+  `observedLongLogLik()`, as a `fitBJM()` fit has `$loglik`;
+  `survivalTrans()`, as the event time is best transformed in the formula;
+  and `predictRisk()`, `predictLongitudinal()` and `predictEventTime()`,
+  which `predict()` calls, and whose options `predict()`'s help page now
+  lists.
   All remain exported with their help pages (e.g.
   `?plot.longitudinalSub.BJM`, `?fitIntervalBJM`), linked from the pages
   of the functions they go with. The interval-censoring article now calls

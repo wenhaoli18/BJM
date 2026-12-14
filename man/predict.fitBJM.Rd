@@ -9,7 +9,7 @@
   newdata,
   prediction_time,
   horizon,
-  type = c("risk", "longitudinal", "event_time"),
+  type = c("risk", "longitudinal", "event_time_distribution"),
   ...
 )
 }
@@ -27,20 +27,41 @@ column, unknown for a patient being predicted, can be left out (or
 \item{prediction_time}{The time at which the prediction is made.}
 
 \item{horizon}{Length of the window after \code{prediction_time}; with
-\code{type = "event_time"}, one or more such lengths.}
+\code{type = "event_time_distribution"}, one or more such lengths.}
 
 \item{type}{What to predict; see Description.}
 
-\item{...}{Passed to the prediction function: e.g. \code{bandcount1},
-\code{bandcount2} and \code{n_cores} (\code{"risk"}); \code{bio_i},
-\code{bandcount2} and \code{bandcount3} (\code{"longitudinal"});
-\code{probs}, \code{n_grid} and \code{n_tail} (\code{"event_time"}).}
+\item{...}{Options of the prediction:
+\describe{
+\item{\code{bandcount1}, \code{bandcount2}}{(\code{"risk"};
+\code{bandcount2} also \code{"longitudinal"}) grid points of the
+numerical integration over the event time, within and beyond the
+window. The default, \code{"auto"}, doubles them until the result is
+stable, with a warning if it is not; fixed numbers are faster
+(\code{\link{checkBandcountConvergence}} helps choose them).}
+\item{\code{bio_i}}{(\code{"longitudinal"}) which biomarkers, by
+position; \code{NULL}, the default, for all.}
+\item{\code{bandcount3}}{(\code{"longitudinal"}) points of the grid of
+biomarker values for the predicted density; \code{"auto"} by default.}
+\item{\code{probs}}{(\code{"event_time_distribution"}) probabilities
+of the quantiles; \code{c(0.1, 0.5, 0.9)} by default.}
+\item{\code{n_grid}, \code{n_tail}}{(\code{"event_time_distribution"})
+grid cells of the event time up to the last horizon or the last
+follow-up (200), and beyond it (100).}
+\item{\code{n_cores}}{CPU cores, used with an ordinal biomarker.}
+}}
 }
 \value{
-That of the prediction function: a \code{"predictRisk.BJM"} object
-(\code{risk_prob_1}, and with competing risks \code{risk_prob_2}, named
-by patient id), a \code{"predictLongitudinal.BJM"} object (a list of
-them for several biomarkers), or a \code{"predictEventTime.BJM"} object.
+For \code{"risk"}, a \code{"predictRisk.BJM"} object:
+\code{risk_prob_1}, and with competing risks \code{risk_prob_2} (the
+risks of event types 0 and 1), named by patient id. For
+\code{"longitudinal"}, a \code{"predictLongitudinal.BJM"} object (a list
+of them for several biomarkers), which \code{plot()} draws; see
+\code{\link{predictLongitudinal}} for its elements. For
+\code{"event_time_distribution"}, a \code{"predictEventTime.BJM"}
+object: \code{cdf} (patients x horizons), with competing risks
+\code{cif} (one such matrix per event type, summing to \code{cdf}),
+and \code{quantile} (patients x \code{probs}, in absolute time).
 }
 \description{
 The \code{predict()} method for \code{\link{fitBJM}} fits.
@@ -49,16 +70,25 @@ For each patient in \code{newdata} still event-free at
 \describe{
 \item{\code{type = "risk"}}{the risk of the event in
 \code{(prediction_time, prediction_time + horizon]}, of each event type
-with competing risks (\code{\link{predictRisk}});}
+with competing risks;}
 \item{\code{type = "longitudinal"}}{the predictive distribution of the
-biomarkers at \code{prediction_time + horizon}, given survival to then
-(\code{\link{predictLongitudinal}});}
-\item{\code{type = "event_time"}}{the event time's predictive
-distribution function at \code{prediction_time + horizon} (one or more
-horizons) and its quantiles (\code{\link{predictEventTime}}).}
+biomarkers at \code{prediction_time + horizon}, given survival to then;}
+\item{\code{type = "event_time_distribution"}}{the predictive
+distribution of the event time itself: its distribution function
+\eqn{P(T \le s + h \mid Y, T > s)} at one or more horizons \eqn{h}
+(with competing risks also the cumulative incidence of each type), and
+its quantiles, e.g. the median time to the event and a prediction
+interval for it. Beyond the survival sub-model's last follow-up the
+distribution rests on its extrapolated baseline hazard, so upper
+quantiles that fall there are only as good as that tail (see
+\code{\link{survivalSubExternal}}).}
 }
 The fit supplies the two sub-models, the visit-time variable and the
-event-time transformations, so they need not be passed again.
+event-time transformations, so they need not be passed again. The
+predictions are made by \code{\link{predictRisk}},
+\code{\link{predictLongitudinal}} and \code{\link{predictEventTime}},
+which take the sub-models directly and whose pages give every option
+and the details of the numerical integration.
 }
 \examples{
 \donttest{
@@ -78,6 +108,6 @@ predict(fit, newdata = history, prediction_time = 3, horizon = 3)
 predict(fit, newdata = history, prediction_time = 3, horizon = 3, type = "longitudinal",
         bio_i = 1)
 predict(fit, newdata = history, prediction_time = 3, horizon = c(1, 3, 5),
-        type = "event_time")
+        type = "event_time_distribution")
 }
 }

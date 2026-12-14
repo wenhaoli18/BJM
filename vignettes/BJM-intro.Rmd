@@ -212,13 +212,13 @@ bio_pred$Y_predict
 give the full predicted density over a grid of candidate values, which is
 what `predictPlot()` visualizes (see `?predictPlot`).
 
-`type = "event_time"` gives the predictive distribution of the event time
+`type = "event_time_distribution"` gives the predictive distribution of the event time
 itself: its distribution function at several horizons and its quantiles,
 e.g. the 10% quantile is a time the patient outlives with probability 0.9.
 
 ```{r dynamic-prediction-time}
 predict(fit, newdata = history, prediction_time = 5, horizon = c(1, 3, 5),
-        type = "event_time")
+        type = "event_time_distribution")
 ```
 
 ## The two sub-models

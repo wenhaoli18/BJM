@@ -75,3 +75,4 @@ out$cdf
 out$quantile
 }
 }
+\keyword{internal}

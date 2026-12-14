@@ -251,6 +251,7 @@
 #'
 #' }
 #'
+#' @keywords internal
 #' @export
 predictRisk = function(data_predict_all, long_fit_all, survival_fit_all,
                              prediction_time, horizon, time_variable,

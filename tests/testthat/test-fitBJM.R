@@ -200,7 +200,7 @@ test_that("predict() on a fitBJM fit is predictRisk() and friends with the fit's
   expect_s3_class(l, "predictLongitudinal.BJM")
   expect_equal(l$Y_predict, l_ref$Y_predict)
 
-  e <- predict(fit, newdata = history, prediction_time = 3, horizon = c(1, 3), type = "event_time")
+  e <- predict(fit, newdata = history, prediction_time = 3, horizon = c(1, 3), type = "event_time_distribution")
   e_ref <- predictEventTime(full, fit$long_fit_all, fit$survival_fit_all, 3, c(1, 3), "year",
                             trans$survival_variable_all, trans$survival_trans_function)
   expect_s3_class(e, "predictEventTime.BJM")

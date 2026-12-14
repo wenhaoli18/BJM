@@ -47,6 +47,7 @@
 #' out$cdf
 #' out$quantile
 #' }
+#' @keywords internal
 #' @export
 predictEventTime <- function(data_predict_all, long_fit_all, survival_fit_all, prediction_time,
                              horizons, time_variable, survival_variable_all = NULL,
