@@ -3,7 +3,7 @@
 ##
 ## Run with BJM installed:
 ##   Rscript mar.R > results/mar.txt
-## (a few minutes on three cores; set CORES to change)
+## (about a minute on three cores; set CORES to change)
 ##
 ## Two biomarkers whose random effects are correlated (the intercepts at
 ## -0.6); the second is missing at a visit with probability

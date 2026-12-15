@@ -110,8 +110,11 @@ without it, `fitBJM()` switches with a message). Each iteration draws an
 event time and type for every censored patient from their distribution given
 the current model and their measurements, then refits the model to all
 patients. After `n_burnin = 5` iterations, the next `n_imputations = 3` fits
-are pooled with Rubin's rules. `seed` makes the draws reproducible. The fit
-takes about a minute here.
+are pooled with Rubin's rules. `seed` makes the draws reproducible; another
+seed gives a slightly different fit (over six seeds, patient 2's 3-year
+risk of death below ranged from 0.46 to 0.47, and the much smaller risk of
+transplantation from 0.015 to 0.026), and more imputations make the
+difference smaller. The fit takes about a minute here.
 
 (`ordinal::clmm()` may warn about a non-finite log-likelihood at an
 intermediate iteration of its optimizer; it does here, and the warnings are
@@ -241,7 +244,7 @@ with its categories on the vertical axis, the risks of the two event types,
 and the predicted category probabilities as the horizon grows, as circles
 whose size is the probability:
 
-```{r predict-plot, message = FALSE, warning = FALSE, fig.width = 10, fig.height = 5.5, fig.alt = "Prediction plot for patient 2 at year 5 with edema on the vertical axis: no edema at the first four visits and controlled edema just before year 5; after year 5, circles show the predicted probabilities of each category up to year 8, with controlled and none most likely and persistent growing; the risk of death rises to about 0.45 by year 8 and that of transplantation stays near 0."}
+```{r predict-plot, message = FALSE, warning = FALSE, fig.width = 10, fig.height = 5.5, fig.alt = "Prediction plot for patient 2 at year 5 with edema on the vertical axis: no edema at the first four visits and controlled edema just before year 5; after year 5, circles show the predicted probabilities of each category up to year 8, with controlled and none most likely and persistent growing; the risk of death rises to about 0.47 by year 8 and that of transplantation stays near 0."}
 predictPlot(patient, fit, prediction_time = 5, horizon = seq(0, 3, 0.5),
             bio_his = 2, bio_pred = 2)
 ```
@@ -249,7 +252,7 @@ predictPlot(patient, fit, prediction_time = 5, horizon = seq(0, 3, 0.5),
 `riskPlot()` moves the landmark instead; the risk of death rises when the
 edema appears:
 
-```{r risk-plot, message = FALSE, warning = FALSE, fig.width = 10, fig.height = 5.5, fig.alt = "Patient 2's edema history, none until year 2 and controlled just before year 5, with the predicted one-year risks of death and transplantation at landmarks 1 to 5; the risk of death stays below 0.05 until year 4 and rises to about 0.13 at year 5, and transplantation stays near 0."}
+```{r risk-plot, message = FALSE, warning = FALSE, fig.width = 10, fig.height = 5.5, fig.alt = "Patient 2's edema history, none until year 2 and controlled just before year 5, with the predicted one-year risks of death and transplantation at landmarks 1 to 5; the risk of death stays below 0.05 until year 4 and rises to about 0.14 at year 5, and transplantation stays near 0."}
 riskPlot(patient, fit, prediction_time = c(1, 2, 3, 4, 5), bio_i = 2, horizon = 1)
 ```
 
@@ -267,7 +270,7 @@ head(as.data.frame(sims)[, c("sim", "year", "serBilir", "edema")])
 `plot()` shows, at each time, the share of the draws still event-free in
 each category:
 
-```{r simulate-plot, fig.alt = "Simulated futures of patient 2 from year 5 to 10 in two panels: for bilirubin, the observed values as points with simulated trajectories and a median rising from about 1 to about 1.7; for edema, stacked bars of the share of draws in each category, with no edema falling from about half to under a third and persistent edema rising from under 0.1 to about 0.2."}
+```{r simulate-plot, fig.alt = "Simulated futures of patient 2 from year 5 to 10 in two panels: for bilirubin, the observed values as points with simulated trajectories and a median rising from about 0.9 to about 1.8; for edema, stacked bars of the share of draws in each category, with no edema falling from about half to around 0.4 and persistent edema rising from about 0.1 to about 0.15 (0.24 at year 10)."}
 plot(sims)
 ```
 
