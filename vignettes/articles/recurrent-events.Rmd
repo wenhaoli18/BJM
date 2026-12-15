@@ -532,8 +532,8 @@ The four were also compared in other settings, 12 repetitions each, at the
   `frailty(id)` alone again spread the next-event risks too little (1.07 /
   1.15).
 * **A biomarker that does not depend on the frailty**, with either frailty.
-  The coefficient of `frailty_score` came out near 0 (-0.03 to 0.10), and
-  the predictions were those of `frailty(id)` alone (slopes within 0.01).
+  The coefficient of `frailty_score` came out near 0 (-0.02 to 0.10), and
+  the predictions were those of `frailty(id)` alone (slopes within 0.02).
 * **No frailty.** The frailty's variance came out near 0 (at most 0.0024).
   In half of the repetitions `fitBJM()` then left `frailty_score` out, with
   a warning, as the data cannot determine its coefficient. In the others
