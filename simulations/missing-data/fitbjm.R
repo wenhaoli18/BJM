@@ -15,8 +15,9 @@
 ## risks at year 3 of the 245 patients event-free then, each predicted from
 ## their complete history, are compared with those of the complete-data fit
 ## (mean absolute difference). Also reported: the albumin random-intercept
-## variance, the albumin event-time (`years`) coefficient and the
-## correlation of the bilirubin and albumin random intercepts.
+## variance, the albumin event-time coefficient (of exp(-years / 5), the form
+## of vignette("BJM-intro")) and the correlation of the bilirubin and albumin
+## random intercepts.
 suppressMessages(library(BJM))
 library(survival)
 library(parallel)
@@ -24,15 +25,15 @@ cores <- as.integer(Sys.getenv("CORES", "3"))
 
 data(pbc3)
 first <- pbc3[!duplicated(pbc3$id), ]
-fixed <- list(serBilir = serBilir ~ year + age + sex + years + years:year,
-              albumin  = albumin  ~ year + age + sex + years + years:year)
+fixed <- list(serBilir = serBilir ~ age + sex + year * I(exp(-years / 5)),
+              albumin  = albumin  ~ age + sex + year * I(exp(-years / 5)))
 random <- list(serBilir = ~ year | id, albumin = ~ year | id)
 surv <- Surv(years, status3) ~ age + sex
 history3 <- pbc3[pbc3$id %in% first$id[first$years > 3] & pbc3$year <= 3, ]
 history3$years <- NA
 
 summarise <- function(f) c(albumin_intercept_var = f$long_fit_all$Sigma_fit[3, 3],
-                           albumin_years = nlme::fixef(f$long_fit_all$lfit[[2]])[["years"]],
+                           albumin_event_time = nlme::fixef(f$long_fit_all$lfit[[2]])[["I(exp(-years/5))"]],
                            cor_intercepts = cov2cor(f$long_fit_all$Sigma_fit)[1, 3])
 risk_2y <- function(f) {
   predict(f, newdata = history3, prediction_time = 3, horizon = 2,
@@ -65,7 +66,7 @@ cat(sprintf("%d patients event-free at year 3; mean complete-data 2-year risk %.
 cat("Complete data:\n")
 print(round(summarise(fit_complete), 4))
 cat("\nMeans over 20 deletions:\n")
-out <- aggregate(cbind(prediction_error, albumin_intercept_var, albumin_years, cor_intercepts) ~ scenario,
+out <- aggregate(cbind(prediction_error, albumin_intercept_var, albumin_event_time, cor_intercepts) ~ scenario,
                  res, mean)
 print(out[match(scenarios, out$scenario), ], digits = 3, row.names = FALSE)
 cat("\nLargest prediction error per scenario:\n")

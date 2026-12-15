@@ -87,12 +87,14 @@ with the biomarker models:
   held constant (see "Things to watch for").
 
 The biomarker models are written as without competing risks, with the event
-time (`years`) as a covariate:
+time (`years`) as a covariate. As in `vignette("BJM-intro")`, it enters
+through $\exp(-T/5)$ and its interaction with the visit time: the
+biomarkers change most when the event is near and level off when it is far.
 
 ```{r fit}
 long_sub_fixed <- list(
-  "serBilir" = serBilir ~ year + age + sex + years + years:year,
-  "albumin"  = albumin  ~ year + age + sex + years + years:year
+  "serBilir" = serBilir ~ age + sex + year * I(exp(-years / 5)),
+  "albumin"  = albumin  ~ age + sex + year * I(exp(-years / 5))
 )
 long_sub_random <- list("serBilir" = ~ year | id, "albumin" = ~ year | id)
 fit <- fitBJM(first, pbc3,
@@ -108,9 +110,11 @@ of their measurements over the event times after their censoring time and
 over the two types, weighted by the survival sub-model and the event-type
 model, and refits the event-type model with them too (see the
 [Censored subjects](censored-subjects.html) article). Fit on the patients
-with an event only, the biomarker models would extrapolate the event-time
-effect to the long event times of the censored patients and overstate their
-risk.
+with an event only, the biomarker models would learn the event-time effect
+from the early events alone and extrapolate it to the long event times of
+the censored patients. With `years` entering linearly that overstates the
+risk on `pbc3`; a bounded form such as $\exp(-T/5)$ corrects the average
+risk there, but in simulations not the individual ones (see that article).
 
 The survival sub-model inside the fit:
 
@@ -137,8 +141,8 @@ formula:
 
 ```{r fit-by-type}
 fit_by_type <- fitBJM(first, pbc3, Surv(years, status3) ~ age + sex,
-                      list(serBilir ~ year + age + sex + years + years:year + status4,
-                           albumin  ~ year + age + sex + years + years:year + status4),
+                      list(serBilir ~ age + sex + year * I(exp(-years / 5)) + status4,
+                           albumin  ~ age + sex + year * I(exp(-years / 5)) + status4),
                       long_sub_random, time_variable = "year",
                       form_conditional_cr = status4 ~ years + age + sex)
 ```
@@ -238,7 +242,7 @@ biomarker history, the predicted future biomarker, and the risk of each event
 type as the horizon increases (event type 1 is death, event type 2
 transplantation).
 
-```{r predict-plot, message = FALSE, warning = FALSE, fig.width = 10, fig.height = 5.5, fig.alt = "Prediction plot for patient 2 at year 5: the observed bilirubin history up to year 5, the predicted future bilirubin with widening uncertainty bands from year 5 to 8, and the predicted risk of the two event types growing with the horizon, death to about 0.12 by year 8 and transplantation staying near 0."}
+```{r predict-plot, message = FALSE, warning = FALSE, fig.width = 10, fig.height = 5.5, fig.alt = "Prediction plot for patient 2 at year 5: the observed bilirubin history up to year 5, the predicted future bilirubin with widening uncertainty bands from year 5 to 8, and the predicted risk of the two event types growing with the horizon, death to about 0.19 by year 8 and transplantation staying near 0."}
 predictPlot(patient, fit, prediction_time = 5, horizon = seq(0, 3, 0.5))
 ```
 
@@ -265,7 +269,7 @@ table(type = draws$status4, event = draws$event, useNA = "ifany")
 The cumulative incidence of each event type computed from the draws is a
 patient-specific version of the `cifPlot()` above:
 
-```{r simulate-plot, fig.alt = "Cumulative incidence of death and transplantation for patient 2 after year 5, computed from 500 simulated event times: death rises to about 0.66 by year 14.3, mostly between years 8 and 11.5, and transplantation stays below 0.05."}
+```{r simulate-plot, fig.alt = "Cumulative incidence of death and transplantation for patient 2 after year 5, computed from 500 simulated event times: death rises to about 0.65 by year 14.3, mostly between years 6 and 11.5, and transplantation stays below 0.05."}
 plot(sims, which = "event")
 ```
 
@@ -282,6 +286,13 @@ the Brier score and the calibration of each event type separately; see the
   against the rest.
 * **The coding of the event type** decides which risk is `risk_prob_1`
   (value 0, or the first factor level) and which is `risk_prob_2`.
+* **How the event time enters the biomarker models.** With the censored
+  patients in the fit, the biomarker models also describe the long event
+  times. A term linear in `years` has the biomarkers keep changing at the
+  same rate however far away the event is: on `pbc3` it fits clearly worse
+  than $\exp(-T/5)$ and underestimated the risk of death in
+  cross-validation. Compare forms with `fit$loglik` (see
+  `vignette("BJM-intro")`).
 * **Censored patients** have an `NA` event type. `fitBJM()` uses them in
   the Cox model and, averaging over their unknown event time and type, in
   the biomarker models and (with the default `refit_event_type = TRUE`) in

@@ -58,7 +58,10 @@ included, whose event time `fitBJM()` integrates over (see `?fitBJM`):
 `first` has one row per patient for the survival sub-model, `surv` is its
 formula, and `pbc3` has the visits. Every `long_sub_fixed` formula also has
 the event time `years`, which the backward joint model needs as a
-covariate.
+covariate. It enters linearly here, to keep the formulas short; with the
+censored patients in the fit, a bounded form such as `I(exp(-years / 5))`
+fits `pbc3` better and predicts better calibrated risks (see
+`vignette("BJM-intro")`).
 
 ## Terms that are always safe
 

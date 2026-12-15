@@ -48,12 +48,13 @@ that values are **missing at random** (whether a value is missing depends
 only on what is observed), it is a valid analysis, and nothing is gained by
 filling in the missing values with draws from the same model.
 
-To illustrate, we delete albumin for 30% of the patients:
+To illustrate, we delete albumin for 30% of the patients. The event time
+enters the models through $\exp(-T/5)$, as in `vignette("BJM-intro")`:
 
 ```{r data}
 first <- pbc3[!duplicated(pbc3$id), ]
-fixed <- list(serBilir = serBilir ~ year + age + sex + years + years:year,
-              albumin  = albumin  ~ year + age + sex + years + years:year)
+fixed <- list(serBilir = serBilir ~ age + sex + year * I(exp(-years / 5)),
+              albumin  = albumin  ~ age + sex + year * I(exp(-years / 5)))
 random <- list(serBilir = ~ year | id, albumin = ~ year | id)
 
 set.seed(1)
@@ -70,36 +71,39 @@ fit_complete <- fitBJM(first, pbc3, Surv(years, status3) ~ age + sex, fixed, ran
 fit_missing <- fitBJM(first, whole, Surv(years, status3) ~ age + sex, fixed, random,
                       time_variable = "year")
 summarise <- function(f) c(albumin_intercept_var = f$Sigma_fit[3, 3],
-                           albumin_years = nlme::fixef(f$lfit[[2]])[["years"]],
+                           albumin_event_time = nlme::fixef(f$lfit[[2]])[["I(exp(-years/5))"]],
                            cor_intercepts = cov2cor(f$Sigma_fit)[1, 3])
 round(rbind(complete_data = summarise(fit_complete$long_fit_all),
             albumin_missing = summarise(fit_missing$long_fit_all)), 3)
 ```
 
-The albumin random-intercept variance, its event-time (`years`) coefficient
-and the correlation between the bilirubin and albumin random intercepts
-stay close to those of the complete data. One deletion is noisy, so we
-repeated it, 20 times for each of three patterns, and compared the
+The albumin random-intercept variance, its event-time coefficient (of
+$\exp(-T/5)$) and the correlation between the bilirubin and albumin random
+intercepts stay close to those of the complete data. One deletion is noisy,
+so we repeated it, 20 times for each of three patterns, and compared the
 predicted 2-year risks at year 3 of the 245 patients event-free then (each
 predicted from their complete history) with those of the complete-data fit.
 The prediction error is the mean absolute difference; the risks average
-0.12.
+0.14.
 
-| Missing | Prediction error | Albumin intercept variance | Albumin `years` coefficient |
+| Missing | Prediction error | Albumin intercept variance | Albumin event-time coefficient |
 |---|---|---|---|
-| nothing (complete data) | | 0.074 | 0.041 |
-| 15% of visits miss each biomarker | 0.0026 | 0.074 | 0.041 |
-| 30% of patients never had albumin | 0.0055 | 0.072 | 0.040 |
-| 50% of patients never had albumin | 0.0059 | 0.073 | 0.041 |
+| nothing (complete data) | | 0.071 | -0.792 |
+| 15% of visits miss each biomarker | 0.0039 | 0.072 | -0.791 |
+| 30% of patients never had albumin | 0.0066 | 0.070 | -0.770 |
+| 50% of patients never had albumin | 0.0085 | 0.070 | -0.795 |
 
-The estimates stay centred on the complete-data ones, and the error grows
-little from 30% to 50% of the patients missing albumin, because every
-patient contributes to `Sigma_fit`. The script is in
+The estimates stay centred on the complete-data ones, and the prediction
+error stays under 0.01 even with half of the patients missing albumin,
+because every patient contributes to `Sigma_fit`. The script is in
 `simulations/missing-data` of the
 [source repository](https://github.com/wenhaoli18/BJM).
 
 A patient's own history is used as observed, missing values and all:
-`predict()` drops a missing value and keeps the rest of the visit.
+`predict()` drops a missing value and keeps the rest of the visit. It does
+need at least one value of every biomarker up to `prediction_time`: a
+patient with none of some biomarker gets no prediction (`NA`, with a
+warning), so predict for them with a model without that biomarker.
 
 ```{r predict}
 patient <- pbc3[pbc3$id == 2 & pbc3$year <= 5, ]
@@ -130,15 +134,17 @@ leaves out the censored patients, with the bias that brings (see the
 ### Do you need to impute? A simulation
 
 To find out whether imputation helps a `longitudinalSub()` fit, we took the
-`pbc3` patients with an event, deleted biomarker values at random, and
-compared each method's predictions with those of the fit to the complete
-data. Each method's fits to the completed data sets were
+`pbc3` patients with an event, deleted biomarker values completely at random
+(independently of everything), and compared each method's predictions with
+those of the fit to the complete data. Each method's fits to the completed
+data sets were
 pooled with `poolLongitudinalSub()` (multiple imputation, 5 completions).
 The prediction error is the mean absolute difference, over 245 patients
 event-free at year 3, between the predicted 2-year risks and those of the
-complete-data fit; averages over 20 random deletions. In the complete data,
-the albumin random-intercept variance is 0.072 and the albumin `years`
-(event-time) coefficient 0.078.
+complete-data fit; averages over 20 random deletions. The models had the
+event time entering linearly (`year + age + sex + years + years:year`); in
+the complete data, the albumin random-intercept variance is 0.072 and the
+albumin `years` (event-time) coefficient 0.078.
 
 | Missing | Method | Prediction error | Albumin intercept variance | Albumin `years` coefficient |
 |---|---|---|---|---|
@@ -160,8 +166,9 @@ the albumin random-intercept variance is 0.072 and the albumin `years`
 
 What this shows:
 
-* **With visits missing values at random, do not impute.** No method beat
-  the analysis without imputation; the mixed-model imputation tied it.
+* **With visits missing values completely at random, do not impute.** No
+  method beat the analysis without imputation; the mixed-model imputation
+  tied it.
 * **With many patients missing a biomarker entirely**, multiple imputation
   with `method = "mixed"` (the default) helped a little at 50% (closer to
   the complete data in 15 of the 20 deletions), and was about even at 30%
@@ -171,6 +178,15 @@ What this shows:
   intercept variance), and with `history = TRUE` they also biased the
   event-time coefficient, the link between the biomarker and the event that
   every BJM prediction rests on.
+* **When whether a value is missing depends on another biomarker** (still
+  missing at random), the analysis without imputation is biased:
+  `longitudinalSub()` fits one mixed model per biomarker, which does not see
+  the biomarker that the missingness depends on. In a simulation in which a
+  third of one biomarker's values were missing depending on the other
+  biomarker at the same visit (`mar.R` in `simulations/missing-data`), its
+  event-time coefficient differed from that of the complete-data fit by 4%
+  without imputation and 1% with `method = "mixed"`, and its time slope by
+  10% and 5%. `fitBJM()`, which fits the biomarkers jointly, was unbiased.
 
 ### Imputing with the mixed model
 
@@ -222,9 +238,9 @@ round(rbind(complete_data = summarise(fit_events_complete),
             mixed_imputation = summarise(pooled$long_fit_all)), 3)
 ```
 
-A single deletion like this one is noisy: here the fit without imputation
-is even a little closer to the complete data. The simulation above, which
-averages over 20 deletions, is what the advice rests on.
+A single deletion like this one is noisy: here neither fit is closer to the
+complete data on every count. The simulation above, which averages over 20
+deletions, is what the advice rests on.
 
 `diagnostics` compares, for each biomarker, the observed values with the
 imputed ones (the means of the draws), and with a classical baseline (each
@@ -251,11 +267,14 @@ c(fitBJM = unname(risk$risk_prob_1), imputed_events_only = unname(risk_pooled$ri
 ```
 
 `predictRisk()` warns that the longitudinal sub-model was fit to the
-patients with an event only, and its risk for this patient is almost twice
-that of `fitBJM()` above: without the censored patients, the model
-extrapolates the event-time effect to their long event times and overstates
-the risk (see the [Censored subjects](censored-subjects.html) article).
-Imputation does not change that; it only fills in biomarker values.
+patients with an event only, and its risk for this patient is about a third
+lower than that of `fitBJM()` above. Without the censored patients, the
+model learns the event-time effect from the early events alone and
+extrapolates it to their long event times. With the bounded form used here,
+such a fit's risks are about right on average on `pbc3`, but in simulations
+its individual risks were much less accurate than those of `fitBJM()` (see
+the [Censored subjects](censored-subjects.html) article). Imputation does
+not change that; it only fills in biomarker values.
 
 ### One completion or several
 
@@ -295,7 +314,10 @@ round(summarise(poolLongitudinalSub(fits_miwae)$long_fit_all), 3)
 
 * **Missing at random.** Every method assumes that whether a value is
   missing depends only on what is observed. A lab skipped because the
-  patient was too ill breaks this, and no imputation fixes it.
+  patient was too ill breaks this, and no imputation fixes it. When it
+  depends on another biomarker, `fitBJM()` stays unbiased, while a
+  `longitudinalSub()` fit needs `method = "mixed"` imputation and is still
+  slightly off (see the simulation above).
 * **Only biomarkers are imputed.** The covariates of the formulas and the
   visit times must be complete, and the biomarkers continuous.
 * **Censored patients.** `imputeLongitudinal()` treats the event time as a

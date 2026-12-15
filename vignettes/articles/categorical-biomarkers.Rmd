@@ -82,14 +82,19 @@ article). The ordinal biomarker gets a formula and random effects like any
 other. Because `edema` is an ordered factor, it is fit as ordinal and
 `serBilir` as continuous; `biomarker_type = c("continuous", "ordinal")`
 would say the same explicitly. The model has no intercept: the thresholds
-take its place.
+take its place. As in `vignette("BJM-intro")`, the event time enters
+through $\exp(-T/5)$, which changes most when the event is near; with the
+censored patients in the fit, a term linear in `years` fitted the
+continuous biomarkers of `pbc3` worse and underestimated the risk in
+cross-validation (see the [Censored subjects](censored-subjects.html)
+article).
 
 ```{r fit, warning = FALSE}
 first <- pbc3[!duplicated(pbc3$id), ]
 fit <- fitBJM(first, pbc3,
               form_marginal_surv = Surv(years, status3) ~ age + sex,
-              long_sub_fixed = list(serBilir = serBilir ~ year + age + sex + years + years:year,
-                                    edema    = edema ~ year + age + years + years:year),
+              long_sub_fixed = list(serBilir = serBilir ~ age + sex + year * I(exp(-years / 5)),
+                                    edema    = edema ~ age + year * I(exp(-years / 5))),
               long_sub_random = list(serBilir = ~ year | id, edema = ~ 1 | id),
               time_variable = "year",
               form_conditional_cr = status4 ~ years + age + sex,
@@ -120,7 +125,9 @@ fit
 
 For `edema`, the printed fit shows the coefficients of the latent score and
 the two thresholds between the three categories. Edema becomes more likely
-over follow-up (`year`) and the closer a patient is to the event (`years`).
+over follow-up (`year`) and the closer a patient is to the event
+(`I(exp(-years/5))`, which is larger the earlier the event, and its
+interaction with `year`).
 `fmi`, the fraction of missing information, is the share of each
 coefficient's variance due to the unknown event times; `fit$trace` holds the
 estimates at every iteration, to check that the chain has settled.
@@ -141,8 +148,8 @@ A two-level factor is a binary biomarker, fit the same way. Here `ascites`
 
 ```{r binary}
 fit_binary <- fitBJM(first, pbc3, Surv(years, status3) ~ age + sex,
-                     list(serBilir ~ year + age + sex + years + years:year,
-                          ascites ~ year + years),
+                     list(serBilir ~ age + sex + year * I(exp(-years / 5)),
+                          ascites ~ year + I(exp(-years / 5))),
                      list(~ year | id, ~ 1 | id), time_variable = "year",
                      form_conditional_cr = status4 ~ years + age + sex,
                      method = "sem", seed = 1)
@@ -151,7 +158,7 @@ round(cov2cor(fit_binary$long_fit_all$Sigma_fit), 2)
 ```
 
 Patients with ascites tend to have higher bilirubin, and bilirubin that
-rises faster (correlations 0.24 with the bilirubin intercept and 0.36 with
+rises faster (correlations 0.25 with the bilirubin intercept and 0.44 with
 its slope). Several ordinal biomarkers, such as `edema` and `ascites`
 together, go into one model the same way, at a cost (see "Things to watch
 for").
@@ -214,7 +221,7 @@ patient), `Y_all` the category codes `1, 2, 3` with their labels in the
 `"category_labels"` attribute, and `Y_predict` the code of the most likely
 category. `plot()` draws the probabilities:
 
-```{r plot-longitudinal, fig.alt = "Bar charts of the predicted probabilities of no, controlled and persistent edema one year after year 3, one panel per patient: patient 2 most likely has none (about 0.84), patient 4 persistent (about 0.76), and patient 5 is split between controlled (0.42) and persistent (0.50)."}
+```{r plot-longitudinal, fig.alt = "Bar charts of the predicted probabilities of no, controlled and persistent edema one year after year 3, one panel per patient: patient 2 most likely has none (about 0.84), patient 4 persistent (about 0.76), and patient 5 is split between controlled (0.39) and persistent (0.54)."}
 plot(edema_pred)
 ```
 
@@ -234,7 +241,7 @@ with its categories on the vertical axis, the risks of the two event types,
 and the predicted category probabilities as the horizon grows, as circles
 whose size is the probability:
 
-```{r predict-plot, message = FALSE, warning = FALSE, fig.width = 10, fig.height = 5.5, fig.alt = "Prediction plot for patient 2 at year 5 with edema on the vertical axis: no edema at the first four visits and controlled edema just before year 5; after year 5, circles show the predicted probabilities of each category up to year 8, with controlled and none most likely and persistent growing; the risk of death rises to about 0.34 by year 8 and that of transplantation stays near 0."}
+```{r predict-plot, message = FALSE, warning = FALSE, fig.width = 10, fig.height = 5.5, fig.alt = "Prediction plot for patient 2 at year 5 with edema on the vertical axis: no edema at the first four visits and controlled edema just before year 5; after year 5, circles show the predicted probabilities of each category up to year 8, with controlled and none most likely and persistent growing; the risk of death rises to about 0.45 by year 8 and that of transplantation stays near 0."}
 predictPlot(patient, fit, prediction_time = 5, horizon = seq(0, 3, 0.5),
             bio_his = 2, bio_pred = 2)
 ```
@@ -242,7 +249,7 @@ predictPlot(patient, fit, prediction_time = 5, horizon = seq(0, 3, 0.5),
 `riskPlot()` moves the landmark instead; the risk of death rises when the
 edema appears:
 
-```{r risk-plot, message = FALSE, warning = FALSE, fig.width = 10, fig.height = 5.5, fig.alt = "Patient 2's edema history, none until year 2 and controlled just before year 5, with the predicted one-year risks of death and transplantation at landmarks 1 to 5; the risk of death stays below 0.05 until year 4 and rises to about 0.08 at year 5, and transplantation stays near 0."}
+```{r risk-plot, message = FALSE, warning = FALSE, fig.width = 10, fig.height = 5.5, fig.alt = "Patient 2's edema history, none until year 2 and controlled just before year 5, with the predicted one-year risks of death and transplantation at landmarks 1 to 5; the risk of death stays below 0.05 until year 4 and rises to about 0.13 at year 5, and transplantation stays near 0."}
 riskPlot(patient, fit, prediction_time = c(1, 2, 3, 4, 5), bio_i = 2, horizon = 1)
 ```
 
@@ -260,7 +267,7 @@ head(as.data.frame(sims)[, c("sim", "year", "serBilir", "edema")])
 `plot()` shows, at each time, the share of the draws still event-free in
 each category:
 
-```{r simulate-plot, fig.alt = "Simulated futures of patient 2 from year 5 to 10 in two panels: for bilirubin, the observed values as points with simulated trajectories and a median rising from about 1 to about 1.7; for edema, stacked bars of the share of draws in each category, with no edema falling from about half to about a quarter and persistent edema rising from under 0.1 to about 0.3."}
+```{r simulate-plot, fig.alt = "Simulated futures of patient 2 from year 5 to 10 in two panels: for bilirubin, the observed values as points with simulated trajectories and a median rising from about 1 to about 1.7; for edema, stacked bars of the share of draws in each category, with no edema falling from about half to under a third and persistent edema rising from under 0.1 to about 0.2."}
 plot(sims)
 ```
 

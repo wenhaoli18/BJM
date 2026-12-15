@@ -1,14 +1,18 @@
-245 patients event-free at year 3; mean complete-data 2-year risk 0.116
+245 patients event-free at year 3; mean complete-data 2-year risk 0.144
 Complete data:
-albumin_intercept_var         albumin_years        cor_intercepts 
-               0.0736                0.0407               -0.2606 
+albumin_intercept_var    albumin_event_time        cor_intercepts 
+               0.0706               -0.7923               -0.2173 
 
 Means over 20 deletions:
-   scenario prediction_error albumin_intercept_var albumin_years cor_intercepts
-   visits15          0.00259                0.0743        0.0406         -0.250
- patients30          0.00550                0.0725        0.0397         -0.275
- patients50          0.00592                0.0732        0.0405         -0.248
+   scenario prediction_error albumin_intercept_var albumin_event_time
+   visits15          0.00385                0.0715             -0.791
+ patients30          0.00659                0.0698             -0.770
+ patients50          0.00849                0.0703             -0.795
+ cor_intercepts
+         -0.208
+         -0.232
+         -0.202
 
 Largest prediction error per scenario:
   visits15 patients30 patients50 
-   0.00516    0.01091    0.01193 
+   0.00704    0.01459    0.01899 

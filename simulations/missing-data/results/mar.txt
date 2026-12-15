@@ -1,0 +1,18 @@
+Share of the second biomarker's values missing: 0.33
+
+Difference from the complete-data fit, mean (standard error) over 20 data sets:
+
+no_imputation
+     (Intercept)    year     sex    years year:years cor_intercepts
+mean      0.0640 -0.0150 -0.0018 -0.00350    7.4e-04         0.0310
+se        0.0047  0.0013  0.0040  0.00029    8.4e-05         0.0054
+
+mixed_imputation
+     (Intercept)    year     sex    years year:years cor_intercepts
+mean      0.0160 -0.0075 0.00051 -0.00110    0.00045         0.0160
+se        0.0044  0.0017 0.00410  0.00028    0.00010         0.0049
+
+fitBJM
+     (Intercept)    year    sex    years year:years cor_intercepts
+mean    -0.00095 -0.0021 0.0044 -0.00018    0.00015        -0.0037
+se       0.00480  0.0017 0.0064  0.00025    0.00011         0.0048
