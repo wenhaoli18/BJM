@@ -120,21 +120,35 @@ Run from this directory with BJM from this branch installed; set
 
 ## Results
 
+The results of `eval4.R` are on the capped data; those from the main
+study on were simulated before the cap (see the data-generating process).
+
 ### The frailty in both sub-models (`eval4.R`, `results/eval4_*.rds`)
 
-2000 training and 2000 new test patients, 12 replicates per setting, with
-the measures of the main study below (the count's calibration slope
-corrected for Monte Carlo noise); tables in `results/eval4_summary.txt`.
-Replicates 1-6 of S1 have the seeds of the main study, whose `current` and
-`frailty` results they repeat. Four fits of each training sample:
+2000 training and 2000 new test patients, 12 replicates per setting, on the
+capped data, with the measures of the main study below (the count's
+calibration slope corrected for Monte Carlo noise); tables in
+`results/eval4_summary.txt`. Replicates 1-6 of S1 have the seeds of the
+main study. Four fits of each training sample:
 
 - `current`: no frailty (BJM 0.3.2);
 - `frailty`: the gamma frailty in the survival sub-model, with
   `updateFrailty()`;
-- `shared`: also `frailty_score` in the longitudinal sub-model,
-  `longitudinalSub(..., frailty = )`;
+- `shared`: also `frailty_score` in the longitudinal sub-model;
 - `oracle`: the true log frailty `b` among both sub-models' covariates,
   which no real analysis can do.
+
+Each is fit two ways. With `fitBJM()` (the arms ending in `_em`), as the
+recurrent-events article does: both sub-models are fit to every episode,
+the ones still open at the end of follow-up averaged over their unknown
+length (and, with `frailty(id)`, over the patient's frailty). And to the
+episodes that ended ("events only"): the longitudinal sub-model by
+`longitudinalSub()` on the episodes that ended in an event
+(`longitudinalSub(frailty = )` for `shared`), the survival sub-model by
+`survivalSub()`, the same as in `fitBJM()`. In S1, two more `fitBJM()` fits
+put the article's gap-history covariates (`first + mean_log_gap`) in both
+formulas of the survival sub-model instead of a frailty (`gaphist`), and
+also in the longitudinal sub-model (`gaphist_both`).
 
 | Setting | Frailty | Biomarker's shift per unit of `b` |
 |---|---|---|
@@ -145,121 +159,240 @@ Replicates 1-6 of S1 have the seeds of the main study, whose `current` and
 | S5 | log-normal, SD 0.5 (the article's example data) | 0.8 |
 | S0 | none | |
 
+#### With `fitBJM()`
+
 Calibration slopes at the 2nd / 3rd discharge, mean over replicates
 (standard errors of the means: 0.01-0.03 / 0.03-0.06 for the count,
 0.02-0.04 / 0.02-0.05 for the next event):
 
 | Setting | | `current` | `frailty` | `shared` | `oracle` |
 |---|---|---|---|---|---|
-| S1 | expected count | 0.85 / 0.95 | 0.94 / 1.08 | 0.96 / 1.02 | 0.98 / 0.98 |
-| S1 | next event | 0.84 / 0.90 | 1.15 / 1.37 | 0.96 / 1.02 | 0.99 / 1.00 |
-| S2 | expected count | 1.04 / 1.05 | 0.98 / 1.00 | 0.99 / 1.00 | 0.98 / 0.98 |
-| S2 | next event | 0.99 / 1.06 | 1.01 / 1.06 | 1.01 / 1.05 | 0.99 / 1.00 |
-| S3 | expected count | 0.90 / 0.95 | 0.92 / 1.04 | 0.97 / 1.04 | 0.97 / 1.04 |
-| S3 | next event | 0.97 / 0.94 | 1.05 / 1.13 | 0.94 / 0.95 | 0.97 / 0.97 |
-| S4 | expected count | 1.00 / 1.06 | 0.97 / 1.04 | 0.97 / 1.03 | 0.97 / 1.04 |
-| S4 | next event | 0.96 / 0.95 | 0.96 / 0.96 | 0.96 / 0.96 | 0.97 / 0.97 |
-| S5 | expected count | 0.92 / 0.87 | 0.90 / 0.89 | 0.96 / 0.93 | 1.00 / 0.97 |
-| S5 | next event | 0.97 / 0.90 | 0.99 / 0.96 | 0.95 / 0.93 | 0.98 / 0.97 |
-| S0 | expected count | 0.98 / 0.99 | 0.97 / 0.99 | 0.98 / 0.99 | |
-| S0 | next event | 0.95 / 1.02 | 0.95 / 1.02 | 0.95 / 1.02 | |
+| S1 | expected count | 0.82 / 0.91 | 0.92 / 1.07 | 0.94 / 0.99 | 0.98 / 0.98 |
+| S1 | next event | 0.77 / 0.80 | 1.06 / 1.31 | 0.88 / 0.94 | 0.99 / 0.99 |
+| S2 | expected count | 1.04 / 1.05 | 0.98 / 1.02 | 0.99 / 1.00 | 0.98 / 0.98 |
+| S2 | next event | 0.99 / 1.06 | 1.01 / 1.05 | 1.01 / 1.05 | 0.99 / 0.99 |
+| S3 | expected count | 0.91 / 0.93 | 0.93 / 1.02 | 0.96 / 1.02 | 0.96 / 1.04 |
+| S3 | next event | 0.99 / 0.96 | 1.07 / 1.15 | 0.94 / 0.95 | 0.96 / 0.97 |
+| S4 | expected count | 1.01 / 1.06 | 0.97 / 1.04 | 0.97 / 1.03 | 0.96 / 1.04 |
+| S4 | next event | 0.96 / 0.95 | 0.96 / 0.96 | 0.96 / 0.95 | 0.96 / 0.97 |
+| S5 | expected count | 0.92 / 0.87 | 0.90 / 0.89 | 0.98 / 0.91 | 1.00 / 0.96 |
+| S5 | next event | 0.96 / 0.88 | 0.97 / 0.95 | 0.94 / 0.91 | 0.98 / 0.97 |
+| S0 | expected count | 0.98 / 1.01 | 0.98 / 1.00 | 0.98 / 0.97 |  |
+| S0 | next event | 0.95 / 1.02 | 0.95 / 1.02 | 0.95 / 1.02 |  |
 
-Paired differences `shared` minus `frailty` (standard error), 2nd / 3rd
-discharge:
+Paired differences (standard error), 2nd / 3rd discharge:
 
-| Setting | expected count | next event |
-|---|---|---|
-| S1 | +0.017 (0.009) / -0.062 (0.021) | -0.194 (0.013) / -0.358 (0.019) |
-| S3 | +0.041 (0.012) / -0.006 (0.018) | -0.112 (0.007) / -0.186 (0.021) |
-| S5 | +0.058 (0.011) / +0.043 (0.015) | -0.043 (0.005) / -0.038 (0.009) |
-| S2, S4 | within 0.01 | within 0.01 |
+| Setting | `shared` - `frailty`: expected count | next event | `shared` - `oracle`: expected count | next event |
+|---|---|---|---|---|
+| S1 | +0.017 (0.010) / -0.080 (0.025) | -0.180 (0.013) / -0.369 (0.019) | -0.043 (0.018) / +0.010 (0.028) | -0.110 (0.032) / -0.051 (0.039) |
+| S2 | +0.011 (0.004) / -0.019 (0.012) | -0.003 (0.001) / -0.006 (0.003) | +0.007 (0.009) / +0.022 (0.017) | +0.021 (0.016) / +0.053 (0.014) |
+| S3 | +0.033 (0.012) / +0.001 (0.016) | -0.129 (0.009) / -0.203 (0.023) | -0.000 (0.014) / -0.017 (0.030) | -0.023 (0.025) / -0.018 (0.026) |
+| S4 | +0.004 (0.004) / -0.005 (0.013) | -0.002 (0.001) / -0.004 (0.002) | +0.008 (0.006) / -0.007 (0.018) | -0.004 (0.013) / -0.011 (0.010) |
+| S5 | +0.077 (0.009) / +0.027 (0.021) | -0.038 (0.005) / -0.033 (0.008) | -0.016 (0.018) / -0.050 (0.031) | -0.049 (0.022) / -0.052 (0.028) |
+| S0 | -0.001 (0.004) / -0.023 (0.014) | +0.000 (0.000) / +0.000 (0.000) |  |  |
 
 - When the biomarker depends on the frailty (S1, S3, S5), `frailty` spread
-  the next-event risks too little (S1 1.15 / 1.37, S3 1.05 / 1.13). `shared`
-  calibrated them about as `oracle` did (`shared` minus `oracle`: S1
-  -0.034 (0.032) / +0.020 (0.039), S3 -0.028 (0.024) / -0.021 (0.025)), and
-  its expected counts were at least as well calibrated as `frailty`'s. In
-  S5, the weakest frailty, `frailty`'s next-event risks were already
-  calibrated, and `shared`'s slightly too extreme (0.95 / 0.93; `oracle`
-  0.98 / 0.97), but its expected counts better (0.96 / 0.93 against 0.90 /
-  0.89).
+  the next-event risks too little (S1 1.06 / 1.31, S3 1.07 / 1.15).
+  `shared` calibrated them about as `oracle` did with the gamma frailty of
+  the fit (S3), a little too spread in S5 (0.94 / 0.91, `oracle` 0.98 /
+  0.97), and too spread at the 2nd discharge with the strong log-normal
+  frailty of S1 (0.88 / 0.94, `oracle` 0.99 / 0.99; see the comparison
+  with the events-only fits below). Its expected counts were at least as
+  well calibrated as `frailty`'s, and about as well as `oracle`'s.
+- S3, where the fit's model is right: `shared`'s next-event slopes (0.94 /
+  0.95) were a little below `oracle`'s (0.96 / 0.97). Before the cap,
+  `true_check.R` predicted the test patients of replicates 1-6 with every
+  parameter of the shared-frailty model at its true value: slopes 0.93 (SE
+  0.04) / 0.94 (0.05), against 0.91 / 0.91 for the events-only fit (paired
+  difference -0.016 (0.014) / -0.027 (0.021)). Knowing only the earlier gaps
+  and one episode's labs, not the frailty, the true model itself is that far
+  from 1 on these test samples; the fit loses next to nothing.
 - When the biomarker does not depend on the frailty (S2, S4), the
-  coefficient of `frailty_score` was -0.03 to 0.10, and `shared` predicted
-  as `frailty` did.
+  coefficient of `frailty_score` was -0.02 to 0.10, and `shared` predicted
+  as `frailty` did (paired differences in the slopes within 0.02).
 - AUCs (2+ readmissions, death in 6 months, next event): `shared` higher
   than `frailty` or within 0.01 of it everywhere. In S1 0.64 / 0.61,
-  0.76 / 0.79 and 0.71 / 0.70, against 0.62 / 0.61, 0.73 / 0.77 and
-  0.71 / 0.69 (`current` 0.59 / 0.57, 0.70 / 0.69 and 0.67 / 0.62; `oracle`
-  0.72 / 0.66, 0.84 / 0.87 and 0.84 / 0.79).
+  0.76 / 0.78 and 0.71 / 0.69, against 0.62 / 0.61, 0.73 / 0.77 and
+  0.71 / 0.69 (`current` 0.59 / 0.57, 0.69 / 0.68 and 0.66 / 0.62; `oracle`
+  0.72 / 0.65, 0.84 / 0.87 and 0.84 / 0.79).
 - Fits: the Cox coefficients of `frailty` and `shared` were within 8% of
   the truth in S1-S5 (`current`: age and sex 34-42% too small in S1 and
   S3, 16-19% in S5). The coefficient of `frailty_score` (truth 0.8 per unit
-  of `b`) was 0.82-1.02 in S1, 0.72-0.98 in S3 and 0.59-1.23 in S5, where
+  of `b`) was 0.81-1.01 in S1, 0.71-0.97 in S3 and 0.58-1.22 in S5, where
   the frailty's variance came out at 0.14-0.31; `oracle`'s coefficient of
-  `b` was 0.76-0.86. The corrected random-intercept variance was 0.21 in S1
-  (0.44 before the correction; truth 0.25), 0.22 in S3 and 0.24 in S5, all
-  by the `exact` correction.
-- S3, where the fit's model is right: `shared`'s next-event slope (0.94 /
-  0.95) was a little below `oracle`'s. `true_check.R` predicted the test
-  patients of replicates 1-6 with every parameter of the shared-frailty
-  model at its true value: slopes 0.93 (SE 0.04) / 0.94 (0.05), against
-  0.91 / 0.91 for the fitted model (paired difference -0.016 (0.014) /
-  -0.027 (0.021)). Knowing only the earlier gaps and one episode's labs,
-  not the frailty, the true model itself is that far from 1 on these test
-  samples; the fit loses next to nothing.
+  `b` was 0.76-0.86. `shared`'s gap effect on the biomarker (truth 0.4) was
+  0.403 in S3 and 0.408 in S5 (`oracle` 0.400-0.401), but 0.459 in S1; its
+  corrected random-intercept variance (truth 0.25) 0.221, 0.241 and 0.197
+  (0.446, 0.347 and 0.452 before the correction), all by the `exact`
+  correction.
 - S0, no frailty: the frailty's variance came out at 5e-5 or less in 6
-  replicates, and at 0.0013-0.0024 in the others. In those 6,
-  `longitudinalSub()` left `frailty_score` out before the fit, with its
-  warning (the score's variance over the grouping units, times their
-  number, was below theta). In the others the score's coefficient was noise
-  (-4.5 to 3.4), its correction took at most 17% of the random intercept's
-  variance, and `shared` predicted as `frailty` did (paired differences in
-  the slopes at most 0.007). All three were calibrated, and the Cox
-  coefficients right (age 0.030, sex 0.30, episode 0.25). Before these
-  checks, the score's coefficient came out at 448 and 122 in replicates 2
-  and 3, where the next-event slope was then 1.40-1.77 and its AUC 0.67
-  instead of 0.81; and in replicate 8 (theta 5e-7, the score nearly
-  constant) the fit failed.
-- Time per call for the 700-1300 test patients at a discharge:
-  `predictRecurrentCount()` (200 paths) 44-57 s for `current`, 10-13 s for
-  `frailty` and 5-9 s for `shared` (with a frailty, the later episodes are
-  drawn by inverting the baseline cumulative hazard); `predictRisk()` 2-4 s
-  for each.
+  replicates, and at 0.0013-0.0024 in the others. In those 6, `fitBJM()`
+  left `frailty_score` out before the fit, with its warning (the score's
+  variance over the grouping units, times their number, was below theta).
+  In the others the score's coefficient was noise (-4.8 to 3.6) and its
+  correction took at most 15% of the random intercept's variance. The
+  next-event predictions were those of `frailty` (slopes within 0.002); the
+  expected counts' slopes differed by at most 0.03 at the 2nd discharge,
+  but at the 3rd by up to -0.15 (with the coefficient at -4.8; -0.023
+  (0.014) on average over the 12 replicates). All three were calibrated
+  (slopes 0.95-1.02), and the Cox coefficients right (age 0.030, sex 0.30,
+  episode 0.25). Before these checks existed, the events-only fit's
+  coefficient of the score came out at 448 and 122 in replicates 2 and 3,
+  where the next-event slope was then 1.40-1.77 and its AUC 0.67 instead of
+  0.81; and in replicate 8 (theta 5e-7, the score nearly constant) the fit
+  failed.
+- The gap history instead of a frailty (S1): in the survival sub-model
+  only (`gaphist`), the slopes of the expected count were 0.91 / 1.13 and
+  of the next event 1.01 / 1.22, against 0.92 / 1.07 and 1.06 / 1.31 for
+  `frailty` (paired differences in the next-event slope -0.050 (0.013) /
+  -0.096 (0.018)). Also in the longitudinal sub-model (`gaphist_both`),
+  0.84 / 1.02 and 0.88 / 1.11 (minus `gaphist`: count -0.063 (0.006) /
+  -0.104 (0.014), next event -0.131 (0.012) / -0.109 (0.019)), against
+  0.94 / 0.99 and 0.88 / 0.94 for `shared`. `shared` discriminated death in
+  6 months better (AUC 0.76 / 0.78 against 0.74 / 0.76; paired difference
+  +0.018 (0.003) / +0.022 (0.006)), the rest within 0.02. The Cox
+  coefficients of age and sex stayed 45-48% too small, and the effect of
+  the episode number 12% too large.
+- Every `fitBJM()` fit converged, in 21-195 EM iterations (a median of
+  33-38 s per fit, four processes sharing four cores; the 72 fits of 300
+  patients 3-9 s).
+  Time per call for the 640-1340 test patients at a discharge: the
+  expected counts (200 paths) 35-85 s without a frailty, 7-18 s with
+  `frailty` and 3-15 s with `shared` (10th to 90th percentiles; with a
+  frailty, the later episodes are drawn by inverting the baseline
+  cumulative hazard); the next-event risks 1-8 s. In the frailty fit of the
+  survival sub-model, `survival::coxph()` warned that its inner loop had
+  not converged in some iterations ("Inner loop failed to coverge"), in 11
+  of the 12 training samples of S1 and S2 (which share their gaps), 4 of S0
+  and 8 of S1 with 300 patients; `results/eval4_summary.txt` lists them.
 
-### 300 training patients (`results/eval4_S*_r*_n300.rds`)
+#### `fitBJM()` against the fit to the episodes that ended
+
+Calibration slopes of the events-only fits, 2nd / 3rd discharge:
+
+| Setting | | `current` | `frailty` | `shared` | `oracle` |
+|---|---|---|---|---|---|
+| S1 | expected count | 0.85 / 0.98 | 0.94 / 1.09 | 0.96 / 0.98 | 0.98 / 0.98 |
+| S1 | next event | 0.85 / 0.91 | 1.15 / 1.38 | 0.96 / 1.02 | 0.99 / 1.00 |
+| S2 | expected count | 1.04 / 1.05 | 0.98 / 1.01 | 0.98 / 1.01 | 0.98 / 0.98 |
+| S2 | next event | 0.99 / 1.06 | 1.01 / 1.06 | 1.01 / 1.05 | 0.99 / 1.00 |
+| S3 | expected count | 0.91 / 0.96 | 0.92 / 1.05 | 0.98 / 1.02 | 0.97 / 1.04 |
+| S3 | next event | 0.97 / 0.94 | 1.05 / 1.13 | 0.94 / 0.95 | 0.97 / 0.97 |
+| S4 | expected count | 1.01 / 1.06 | 0.97 / 1.03 | 0.97 / 1.04 | 0.97 / 1.04 |
+| S4 | next event | 0.96 / 0.95 | 0.96 / 0.96 | 0.96 / 0.96 | 0.97 / 0.97 |
+| S5 | expected count | 0.92 / 0.88 | 0.90 / 0.88 | 0.98 / 0.94 | 0.99 / 0.97 |
+| S5 | next event | 0.97 / 0.90 | 0.99 / 0.96 | 0.95 / 0.93 | 0.98 / 0.97 |
+| S0 | expected count | 0.98 / 0.99 | 0.97 / 0.99 | 0.98 / 0.99 |  |
+| S0 | next event | 0.95 / 1.02 | 0.95 / 1.02 | 0.95 / 1.02 |  |
+
+Paired differences, `fitBJM()` minus events only, in the next-event slope
+(standard error), 2nd / 3rd discharge:
+
+| Setting | `current` | `frailty` | `shared` | `oracle` |
+|---|---|---|---|---|
+| S1 | -0.085 (0.002) / -0.106 (0.007) | -0.096 (0.003) / -0.062 (0.006) | -0.079 (0.002) / -0.071 (0.004) | -0.001 (0.001) / -0.001 (0.001) |
+| S2 | +0.000 (0.001) / -0.000 (0.002) | -0.002 (0.001) / -0.002 (0.001) | -0.002 (0.001) / -0.003 (0.002) | -0.001 (0.001) / -0.001 (0.001) |
+| S3 | +0.014 (0.004) / +0.015 (0.003) | +0.017 (0.004) / +0.018 (0.003) | +0.001 (0.005) / +0.001 (0.005) | -0.002 (0.002) / -0.002 (0.002) |
+| S4 | -0.001 (0.002) / -0.001 (0.002) | -0.002 (0.002) / -0.002 (0.002) | -0.002 (0.002) / -0.002 (0.002) | -0.002 (0.002) / -0.002 (0.002) |
+| S5 | -0.016 (0.002) / -0.016 (0.002) | -0.016 (0.002) / -0.018 (0.002) | -0.012 (0.002) / -0.012 (0.002) | -0.000 (0.001) / +0.000 (0.001) |
+| S0 | -0.000 (0.001) / -0.001 (0.002) | -0.000 (0.001) / -0.001 (0.002) | -0.000 (0.001) / -0.001 (0.001) |  |
+
+- With the gamma frailty of S3, the two predicted alike (`shared`: +0.001
+  (0.005) / +0.001 (0.005) in the next-event slope) and fit alike
+  (`shared`'s gap effect 0.403 against 0.404, the score's coefficient
+  0.71-0.97 against 0.72-0.98). `current` and `frailty`, whose biomarker
+  model misses the frailty, had next-event slopes 0.014-0.018 higher with
+  `fitBJM()`.
+- With the strong log-normal frailty of S1, `fitBJM()` spread the
+  next-event risks more for every fit but `oracle`: slopes 0.06-0.11 lower.
+  Fit to every episode, a biomarker model that misses part of what links
+  the labs to the gap -- the frailty, or with `frailty_score` the part of
+  the log-normal frailty the gamma frailty's score does not capture --
+  estimated a larger gap effect than fit to the episodes that ended:
+  0.226 against 0.182 without the score, 0.459 against 0.430 with it
+  (truth 0.4; `oracle` 0.401 both ways). So in S1 `shared` calibrated the
+  next event better when fit to the episodes that ended (0.96 / 1.02,
+  `oracle` 0.99 / 1.00); its expected counts were calibrated either way
+  (0.94 / 0.99 and 0.96 / 0.98).
+- With the article's milder log-normal frailty (S5), `fitBJM()`'s
+  next-event slopes were 0.012-0.018 lower than the events-only fits'
+  (standard errors of the paired differences 0.002), `oracle`'s the same;
+  the expected counts' slopes differed by at most 0.03.
+- Without a frailty in the biomarker (S0, S2, S4), the two agreed: the
+  next-event slopes within 0.003, the expected counts' within 0.03.
+- The cap changed the events-only results little: the training data are the
+  same, and the test patients differ only in the labs before a next gap of
+  more than 12 months. The mean slopes over the 12 replicates moved by at
+  most 0.010 for the next event and 0.03 for the expected count (with 300
+  training patients too); in a single replicate, by up to 0.02 and 0.17,
+  and the next-event AUCs by at most 0.001.
+
+#### The open episode's frailty score
+
+For an episode still open at the end of follow-up, `fitBJM()` gives
+`frailty_score` the patient's expected log frailty given each length the
+EM averages over, and averages its error variance the same way for the
+correction. A first version gave the open episode the patient's expected
+log frailty given the episodes as seen, the open one censored, whatever its
+length. The two were compared on the same data, replicates 1-3 of S1 and
+S3, against `longitudinalSub()` on the episodes that ended (the scripts are
+not kept). They predicted alike: the next-event slopes differed by at most
+0.016, the AUCs by less than 0.001. With the gamma frailty of the fit (S3),
+the first version underestimated the gap's effect on the biomarker (0.389,
+against 0.405 for both the final version and `longitudinalSub()`; truth
+0.4) and the coefficient of the score (0.84, against 0.90 for both).
+
+### 300 training patients (`results/eval4_S*_r*_n300em.rds`, `_n300.rds`)
 
 S5 (the article's example data, which has 300 patients) and S1, 12
 replicates each, with 300 training patients instead of 2000 and the same
-test patients; `current`, `frailty` and `shared`
-(`Rscript eval4.R S5 <replicate> current,frailty,shared n300 300`).
+test patients; `current`, `frailty` and `shared`, with `fitBJM()` and
+events only:
+
+```
+Rscript eval4.R S5 <replicate> current_em,frailty_em,shared_em n300em 300
+Rscript eval4.R S5 <replicate> current,frailty,shared n300 300
+```
+
 Calibration slopes at the 2nd / 3rd discharge:
 
-| Setting | | `current` | `frailty` | `shared` |
-|---|---|---|---|---|
-| S1 | expected count | 0.78 / 0.79 | 0.87 / 1.00 | 0.91 / 0.93 |
-| S1 | next event | 0.81 / 0.85 | 1.09 / 1.31 | 0.91 / 1.00 |
-| S5 | expected count | 0.88 / 0.81 | 0.88 / 0.82 | 0.93 / 0.83 |
-| S5 | next event | 0.97 / 0.89 | 0.99 / 0.95 | 0.94 / 0.90 |
+| Setting | Fit | | `current` | `frailty` | `shared` |
+|---|---|---|---|---|---|
+| S1 | `fitBJM()` | expected count | 0.76 / 0.77 | 0.85 / 0.97 | 0.89 / 0.93 |
+| S1 | `fitBJM()` | next event | 0.74 / 0.76 | 0.99 / 1.24 | 0.83 / 0.92 |
+| S1 | events only | expected count | 0.79 / 0.81 | 0.88 / 0.98 | 0.91 / 0.94 |
+| S1 | events only | next event | 0.82 / 0.86 | 1.09 / 1.31 | 0.92 / 1.00 |
+| S5 | `fitBJM()` | expected count | 0.88 / 0.80 | 0.87 / 0.83 | 0.92 / 0.85 |
+| S5 | `fitBJM()` | next event | 0.95 / 0.88 | 0.97 / 0.93 | 0.93 / 0.89 |
+| S5 | events only | expected count | 0.87 / 0.81 | 0.88 / 0.82 | 0.93 / 0.85 |
+| S5 | events only | next event | 0.97 / 0.89 | 0.99 / 0.95 | 0.94 / 0.90 |
 
-Paired `shared` minus `frailty`: S1 count +0.035 (0.015) / -0.073 (0.024),
-next event -0.172 (0.030) / -0.311 (0.033); S5 count +0.051 (0.012) /
-+0.009 (0.020), next event -0.048 (0.008) / -0.046 (0.010).
+Paired `shared` minus `frailty` with `fitBJM()`: S1 count +0.037 (0.013) /
+-0.047 (0.017), next event -0.161 (0.027) / -0.320 (0.033); S5 count
++0.042 (0.008) / +0.022 (0.018), next event -0.043 (0.008) / -0.041
+(0.010). Events only: S1 count +0.024 (0.014) / -0.045 (0.018), next event
+-0.175 (0.030) / -0.312 (0.033); S5 count +0.057 (0.011) / +0.032 (0.013),
+next event -0.048 (0.008) / -0.046 (0.010).
 
 - The slopes were lower than with 2000 training patients, from the noise in
-  the estimates, but the three fits compared as they did with 2000.
+  the estimates, but the three fits compared as they did with 2000, and so
+  did the two ways of fitting: `fitBJM()`'s next-event slopes were
+  0.07-0.10 lower than the events-only fits' in S1 and 0.013-0.019 lower in
+  S5 (standard errors of the paired differences 0.004-0.012), the expected
+  counts' within 0.05.
 - The frailty's variance and the coefficient of `frailty_score` were
   rougher. In S5 the variance came out at 0.003-0.58 (with 2000 patients
-  0.14-0.31) and the coefficient at 0.40-1.39 (0.59-1.23), the one low when
-  the other was high (correlation -0.78; -0.92 with 2000): the coefficient
+  0.14-0.31) and the coefficient at 0.43-1.36 (0.58-1.22), the one low when
+  the other was high (correlation -0.78; -0.91 with 2000): the coefficient
   is per unit of the fitted log frailty. Their product, the coefficient
   times the standard deviation of the fitted log frailty
-  (`sqrt(trigamma(1 / theta))`), was 0.34-0.60 (0.35-0.48; truth
-  0.8 x 0.5 = 0.4). The article's example (variance 0.089, coefficient 2.08)
-  gives 0.64. In replicate 11 the variance came out at 0.0034 and the
-  coefficient at 25.5; `longitudinalSub()` left the score out after the
-  fit, as its correction would have taken more than 99% of the random
-  intercept's variance. In S1 the variance was 0.60-1.01 and the
-  coefficient 0.69-1.16.
+  (`sqrt(trigamma(1 / theta))`), was 0.35-0.59 (0.35-0.48; truth
+  0.8 x 0.5 = 0.4). The article's example (variance 0.089, coefficient
+  2.07) gives 0.63. In replicate 11 the variance came out at 0.0034 and the
+  coefficient at 25.7; `fitBJM()` left the score out after the fit, with
+  its warning, as its correction would have taken more than 99% of the
+  random intercept's variance. In S1 the variance was 0.60-1.01 and the
+  coefficient 0.70-1.11.
 - Cox coefficients with `frailty`, S1: age 0.031, sex 0.26, episode 0.25
   (`current` 0.020, 0.17 and 0.35).
 

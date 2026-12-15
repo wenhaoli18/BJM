@@ -1,275 +1,694 @@
 
-================ S0 : 12 replicates ================
+================ S0 : current 12, frailty 12, shared 12, current_em 12, frailty_em 12, shared_em 12 replicates ================
 -- discharge 2 --
- method  n    obs  pred count_slope_mc auc_ge2       auc_death6   
- current 1298 1.28 1.3  0.978 (0.014)  0.646 (0.003) 0.702 (0.004)
- frailty 1298 1.28 1.3  0.969 (0.016)  0.642 (0.004) 0.701 (0.005)
- shared  1298 1.28 1.3  0.976 (0.014)  0.643 (0.004) 0.702 (0.004)
+ method     n    obs  pred count_slope_mc auc_ge2       auc_death6   
+ current    1298 1.28 1.3  0.979 (0.014)  0.645 (0.003) 0.704 (0.005)
+ frailty    1298 1.28 1.3  0.967 (0.015)  0.642 (0.004) 0.701 (0.004)
+ shared     1298 1.28 1.3  0.976 (0.015)  0.644 (0.004) 0.702 (0.004)
+ current_em 1298 1.28 1.3  0.979 (0.016)  0.646 (0.004) 0.701 (0.005)
+ frailty_em 1298 1.28 1.3  0.977 (0.014)  0.642 (0.004) 0.703 (0.005)
+ shared_em  1298 1.28 1.3  0.976 (0.015)  0.640 (0.004) 0.703 (0.005)
  next_slope    next_auc      next_obs next_pred death1_slope 
  0.953 (0.018) 0.812 (0.002) 0.252    0.257     1.010 (0.041)
  0.953 (0.018) 0.812 (0.002) 0.252    0.257     1.010 (0.041)
  0.954 (0.018) 0.812 (0.002) 0.252    0.257     1.010 (0.041)
-   shared - current: count slope -0.002 (0.005)   next-event slope 0.000 (0.000)
-   shared - frailty: count slope 0.007 (0.005)   next-event slope 0.000 (0.000)
+ 0.953 (0.018) 0.812 (0.002) 0.252    0.257     1.008 (0.041)
+ 0.953 (0.018) 0.812 (0.002) 0.252    0.257     1.008 (0.041)
+ 0.953 (0.018) 0.812 (0.002) 0.252    0.257     1.008 (0.041)
+   shared     - current   : count slope -0.003 (0.009)   next-event slope 0.000 (0.000)   next-event AUC -0.000 (0.000)   death AUC -0.002 (0.002)
+   shared     - frailty   : count slope 0.009 (0.006)   next-event slope 0.000 (0.000)   next-event AUC 0.000 (0.000)   death AUC 0.001 (0.001)
+   shared_em  - current_em: count slope -0.003 (0.003)   next-event slope 0.000 (0.000)   next-event AUC -0.000 (0.000)   death AUC 0.002 (0.001)
+   shared_em  - frailty_em: count slope -0.001 (0.004)   next-event slope 0.000 (0.000)   next-event AUC -0.000 (0.000)   death AUC -0.000 (0.001)
+   current_em - current   : count slope 0.001 (0.005)   next-event slope -0.000 (0.001)   next-event AUC 0.000 (0.000)   death AUC -0.003 (0.002)
+   frailty_em - frailty   : count slope 0.010 (0.007)   next-event slope -0.000 (0.001)   next-event AUC 0.000 (0.000)   death AUC 0.002 (0.002)
+   shared_em  - shared    : count slope -0.000 (0.006)   next-event slope -0.000 (0.001)   next-event AUC 0.000 (0.000)   death AUC 0.001 (0.002)
 -- discharge 3 --
- method  n   obs  pred count_slope_mc auc_ge2       auc_death6    next_slope   
- current 820 1.27 1.27 0.986 (0.026)  0.612 (0.005) 0.728 (0.007) 1.018 (0.025)
- frailty 820 1.27 1.27 0.987 (0.028)  0.608 (0.006) 0.727 (0.007) 1.018 (0.025)
- shared  820 1.27 1.27 0.987 (0.026)  0.608 (0.005) 0.726 (0.008) 1.018 (0.025)
- next_auc      next_obs next_pred death1_slope 
- 0.790 (0.004) 0.294    0.292     1.038 (0.052)
- 0.790 (0.004) 0.294    0.292     1.038 (0.052)
- 0.790 (0.004) 0.294    0.292     1.038 (0.052)
-   shared - current: count slope 0.001 (0.012)   next-event slope 0.000 (0.000)
-   shared - frailty: count slope 0.001 (0.007)   next-event slope 0.000 (0.000)
--- fits (mean over replicates) --
-   method    age   sex episode    theta long_gap long_score   G11 G11_unc
-1 current 0.0302 0.300   0.249      NaN    0.402        NaN 0.244     NaN
-2 frailty 0.0302 0.301   0.249 0.000784    0.402        NaN 0.244     NaN
-3  shared 0.0302 0.301   0.249 0.000784    0.402      -1.08 0.236   0.239
-   shared, correction: exact 6, NA 6 
-
-================ S1 : 12 replicates ================
--- discharge 2 --
- method  n    obs  pred count_slope_mc auc_ge2       auc_death6   
- current 1213 1.53 1.52 0.847 (0.029)  0.591 (0.005) 0.696 (0.006)
- frailty 1213 1.53 1.55 0.940 (0.027)  0.623 (0.006) 0.733 (0.006)
- shared  1213 1.53 1.55 0.956 (0.024)  0.638 (0.006) 0.756 (0.005)
- oracle  1213 1.53 1.53 0.984 (0.017)  0.717 (0.007) 0.845 (0.004)
+ method     n   obs  pred count_slope_mc auc_ge2       auc_death6   
+ current    820 1.27 1.27 0.986 (0.026)  0.612 (0.006) 0.727 (0.007)
+ frailty    820 1.27 1.27 0.988 (0.028)  0.608 (0.006) 0.726 (0.007)
+ shared     820 1.27 1.27 0.988 (0.025)  0.609 (0.005) 0.725 (0.008)
+ current_em 820 1.27 1.27 1.012 (0.032)  0.614 (0.007) 0.730 (0.007)
+ frailty_em 820 1.27 1.27 0.995 (0.027)  0.614 (0.005) 0.728 (0.006)
+ shared_em  820 1.27 1.27 0.972 (0.026)  0.610 (0.006) 0.728 (0.006)
  next_slope    next_auc      next_obs next_pred death1_slope 
- 0.841 (0.032) 0.667 (0.005) 0.347    0.345     0.852 (0.035)
- 1.149 (0.039) 0.710 (0.004) 0.347    0.355     1.037 (0.036)
- 0.955 (0.040) 0.715 (0.004) 0.347    0.353     0.892 (0.041)
+ 1.018 (0.025) 0.790 (0.004) 0.294    0.292     1.038 (0.052)
+ 1.018 (0.025) 0.790 (0.004) 0.294    0.292     1.038 (0.052)
+ 1.018 (0.025) 0.790 (0.004) 0.294    0.292     1.038 (0.052)
+ 1.017 (0.025) 0.790 (0.004) 0.294    0.292     1.037 (0.052)
+ 1.017 (0.025) 0.790 (0.004) 0.294    0.292     1.037 (0.052)
+ 1.017 (0.025) 0.790 (0.004) 0.294    0.292     1.036 (0.052)
+   shared     - current   : count slope 0.002 (0.011)   next-event slope 0.000 (0.000)   next-event AUC 0.000 (0.000)   death AUC -0.002 (0.003)
+   shared     - frailty   : count slope 0.001 (0.007)   next-event slope 0.000 (0.000)   next-event AUC 0.000 (0.000)   death AUC -0.001 (0.002)
+   shared_em  - current_em: count slope -0.040 (0.013)   next-event slope 0.000 (0.000)   next-event AUC 0.000 (0.000)   death AUC -0.001 (0.003)
+   shared_em  - frailty_em: count slope -0.023 (0.014)   next-event slope 0.000 (0.000)   next-event AUC 0.000 (0.000)   death AUC 0.000 (0.001)
+   current_em - current   : count slope 0.026 (0.010)   next-event slope -0.001 (0.002)   next-event AUC 0.000 (0.000)   death AUC 0.003 (0.002)
+   frailty_em - frailty   : count slope 0.008 (0.010)   next-event slope -0.001 (0.002)   next-event AUC 0.000 (0.000)   death AUC 0.002 (0.003)
+   shared_em  - shared    : count slope -0.016 (0.011)   next-event slope -0.001 (0.001)   next-event AUC 0.000 (0.000)   death AUC 0.003 (0.003)
+-- fits (mean over replicates) --
+      method    age   sex episode    theta long_gap long_score   G11 G11_unc
+1    current 0.0302 0.300   0.249      NaN    0.402        NaN 0.244     NaN
+2 current_em 0.0302 0.300   0.249      NaN    0.403        NaN 0.245     NaN
+3    frailty 0.0302 0.301   0.249 0.000784    0.402        NaN 0.244     NaN
+4 frailty_em 0.0302 0.301   0.249 0.000784    0.403        NaN 0.245     NaN
+5     shared 0.0302 0.301   0.249 0.000784    0.402      -1.08 0.236   0.239
+6  shared_em 0.0302 0.301   0.249 0.000784    0.403      -1.04 0.236   0.239
+  em_iterations fit_secs n_censored
+1           NaN      NaN        NaN
+2          61.2     23.4        382
+3           NaN      NaN        NaN
+4          61.8     26.3        382
+5           NaN      NaN        NaN
+6          66.1     28.0        382
+   shared: correction exact 6, NA 6; frailty_score kept in 6 of 12, its coefficient -4.55 to 3.40
+   shared_em: correction exact 6, NA 6; frailty_score kept in 6 of 12, its coefficient -4.84 to 3.60
+   fitBJM(): 36 of 36 fits converged
+   warning, frailty_em replicate 11: Inner loop failed to coverge for iterations 2
+   warning, shared_em replicate 11: Inner loop failed to coverge for iterations 2 | The survival sub-model's frailty (variance theta = 5e-05) is too weak to tell how `biomarker` depends on it: the patients' expected log frailties (`frailty_score`) hardly differ. It was fit without `frailty_score`.
+   warning, shared_em replicate 12: The survival sub-model's frailty (variance theta = 5e-05) is too weak to tell how `biomarker` depends on it: the patients' expected log frailties (`frailty_score`) hardly differ. It was fit without `frailty_score`.
+   warning, frailty_em replicate 1: Inner loop failed to coverge for iterations 2
+   warning, shared_em replicate 1: Inner loop failed to coverge for iterations 2
+   warning, shared_em replicate 2: The survival sub-model's frailty (variance theta = 5e-05) is too weak to tell how `biomarker` depends on it: the patients' expected log frailties (`frailty_score`) hardly differ. It was fit without `frailty_score`.
+   warning, shared_em replicate 3: The survival sub-model's frailty (variance theta = 5e-05) is too weak to tell how `biomarker` depends on it: the patients' expected log frailties (`frailty_score`) hardly differ. It was fit without `frailty_score`.
+   warning, frailty_em replicate 7: Inner loop failed to coverge for iterations 2
+   warning, shared_em replicate 7: Inner loop failed to coverge for iterations 2 | The survival sub-model's frailty (variance theta = 5e-05) is too weak to tell how `biomarker` depends on it: the patients' expected log frailties (`frailty_score`) hardly differ. It was fit without `frailty_score`.
+   warning, frailty_em replicate 8: Inner loop failed to coverge for iterations 2
+   warning, shared_em replicate 8: Inner loop failed to coverge for iterations 2 | The survival sub-model's frailty (variance theta = 5e-07) is too weak to tell how `biomarker` depends on it: the patients' expected log frailties (`frailty_score`) hardly differ. It was fit without `frailty_score`.
+
+================ S1 : current 12, frailty 12, shared 12, oracle 12, current_em 12, frailty_em 12, shared_em 12, oracle_em 12, gaphist_em 12, gaphist_both_em 12 replicates ================
+-- discharge 2 --
+ method          n    obs  pred count_slope_mc auc_ge2       auc_death6   
+ current         1213 1.53 1.53 0.848 (0.033)  0.592 (0.006) 0.695 (0.007)
+ frailty         1213 1.53 1.55 0.943 (0.028)  0.623 (0.006) 0.732 (0.006)
+ shared          1213 1.53 1.55 0.964 (0.022)  0.638 (0.005) 0.755 (0.005)
+ oracle          1213 1.53 1.53 0.984 (0.017)  0.718 (0.007) 0.845 (0.004)
+ current_em      1213 1.53 1.54 0.823 (0.028)  0.590 (0.005) 0.694 (0.007)
+ frailty_em      1213 1.53 1.56 0.921 (0.025)  0.625 (0.005) 0.731 (0.006)
+ shared_em       1213 1.53 1.55 0.939 (0.025)  0.638 (0.006) 0.756 (0.005)
+ oracle_em       1213 1.53 1.53 0.981 (0.017)  0.716 (0.007) 0.845 (0.004)
+ gaphist_em      1213 1.53 1.52 0.908 (0.029)  0.625 (0.004) 0.738 (0.007)
+ gaphist_both_em 1213 1.53 1.51 0.845 (0.027)  0.629 (0.004) 0.738 (0.006)
+ next_slope    next_auc      next_obs next_pred death1_slope 
+ 0.851 (0.032) 0.667 (0.005) 0.347    0.346     0.861 (0.034)
+ 1.154 (0.039) 0.710 (0.004) 0.347    0.355     1.042 (0.036)
+ 0.957 (0.040) 0.715 (0.004) 0.347    0.353     0.894 (0.041)
  0.989 (0.028) 0.838 (0.004) 0.347    0.348     0.981 (0.037)
-   shared - current: count slope 0.110 (0.015)   next-event slope 0.114 (0.022)
-   shared - frailty: count slope 0.017 (0.009)   next-event slope -0.194 (0.013)
-   shared - oracle : count slope -0.027 (0.015)   next-event slope -0.034 (0.032)
+ 0.766 (0.031) 0.664 (0.005) 0.347    0.348     0.800 (0.034)
+ 1.058 (0.039) 0.706 (0.005) 0.347    0.357     0.990 (0.033)
+ 0.878 (0.040) 0.712 (0.004) 0.347    0.353     0.837 (0.037)
+ 0.988 (0.029) 0.838 (0.004) 0.347    0.348     0.981 (0.037)
+ 1.008 (0.036) 0.703 (0.005) 0.347    0.362     0.958 (0.040)
+ 0.877 (0.029) 0.711 (0.005) 0.347    0.356     0.879 (0.035)
+   shared     - current   : count slope 0.116 (0.021)   next-event slope 0.106 (0.022)   next-event AUC 0.048 (0.003)   death AUC 0.061 (0.003)
+   shared     - frailty   : count slope 0.021 (0.014)   next-event slope -0.197 (0.013)   next-event AUC 0.005 (0.001)   death AUC 0.023 (0.002)
+   shared     - oracle    : count slope -0.020 (0.017)   next-event slope -0.032 (0.032)   next-event AUC -0.123 (0.005)   death AUC -0.090 (0.002)
+   shared_em  - current_em: count slope 0.115 (0.012)   next-event slope 0.112 (0.022)   next-event AUC 0.048 (0.003)   death AUC 0.062 (0.003)
+   shared_em  - frailty_em: count slope 0.017 (0.010)   next-event slope -0.180 (0.013)   next-event AUC 0.007 (0.001)   death AUC 0.025 (0.002)
+   shared_em  - oracle_em : count slope -0.043 (0.018)   next-event slope -0.110 (0.032)   next-event AUC -0.125 (0.005)   death AUC -0.089 (0.003)
+   shared_em  - gaphist_em: count slope 0.031 (0.019)   next-event slope -0.130 (0.017)   next-event AUC 0.010 (0.002)   death AUC 0.018 (0.003)
+   shared_em  - gaphist_both_em: count slope 0.094 (0.020)   next-event slope 0.001 (0.019)   next-event AUC 0.001 (0.001)   death AUC 0.018 (0.003)
+   gaphist_em - frailty_em: count slope -0.014 (0.018)   next-event slope -0.050 (0.013)   next-event AUC -0.003 (0.001)   death AUC 0.007 (0.002)
+   gaphist_both_em - gaphist_em: count slope -0.063 (0.006)   next-event slope -0.131 (0.012)   next-event AUC 0.009 (0.001)   death AUC -0.000 (0.002)
+   current_em - current   : count slope -0.025 (0.009)   next-event slope -0.085 (0.002)   next-event AUC -0.002 (0.000)   death AUC -0.000 (0.002)
+   frailty_em - frailty   : count slope -0.022 (0.010)   next-event slope -0.096 (0.003)   next-event AUC -0.004 (0.000)   death AUC -0.001 (0.002)
+   shared_em  - shared    : count slope -0.026 (0.011)   next-event slope -0.079 (0.002)   next-event AUC -0.002 (0.000)   death AUC 0.001 (0.001)
+   oracle_em  - oracle    : count slope -0.003 (0.002)   next-event slope -0.001 (0.001)   next-event AUC -0.000 (0.000)   death AUC -0.001 (0.001)
 -- discharge 3 --
- method  n   obs pred count_slope_mc auc_ge2       auc_death6    next_slope   
- current 797 1.5 1.56 0.951 (0.045)  0.570 (0.005) 0.688 (0.011) 0.899 (0.039)
- frailty 797 1.5 1.54 1.079 (0.061)  0.608 (0.007) 0.770 (0.007) 1.374 (0.053)
- shared  797 1.5 1.52 1.017 (0.049)  0.610 (0.008) 0.789 (0.005) 1.016 (0.041)
- oracle  797 1.5 1.51 0.978 (0.034)  0.656 (0.005) 0.871 (0.004) 0.996 (0.028)
- next_auc      next_obs next_pred death1_slope 
- 0.622 (0.004) 0.416    0.412     0.785 (0.087)
- 0.692 (0.006) 0.416    0.423     1.077 (0.078)
- 0.696 (0.006) 0.416    0.418     0.907 (0.067)
- 0.792 (0.004) 0.416    0.416     0.944 (0.081)
-   shared - current: count slope 0.066 (0.046)   next-event slope 0.116 (0.037)
-   shared - frailty: count slope -0.062 (0.021)   next-event slope -0.358 (0.019)
-   shared - oracle : count slope 0.039 (0.027)   next-event slope 0.020 (0.039)
--- fits (mean over replicates) --
-   method    age   sex episode theta long_gap long_score   G11 G11_unc
-1 current 0.0173 0.181   0.341   NaN    0.182        NaN 0.617     NaN
-2 frailty 0.0293 0.319   0.242 0.911    0.182        NaN 0.617     NaN
-3  oracle 0.0300 0.308   0.251   NaN    0.401      0.808 0.248     NaN
-4  shared 0.0293 0.319   0.242 0.911    0.430      0.892 0.212   0.444
-   shared, correction: exact 12 
-
-================ S1, 300 training patients : 12 replicates ================
--- discharge 2 --
- method  n    obs  pred count_slope_mc auc_ge2       auc_death6   
- current 1213 1.53 1.51 0.783 (0.026)  0.588 (0.007) 0.693 (0.007)
- frailty 1213 1.53 1.54 0.870 (0.020)  0.618 (0.006) 0.728 (0.006)
- shared  1213 1.53 1.53 0.905 (0.024)  0.632 (0.007) 0.751 (0.005)
+ method          n   obs pred count_slope_mc auc_ge2       auc_death6   
+ current         797 1.5 1.57 0.975 (0.047)  0.572 (0.004) 0.687 (0.012)
+ frailty         797 1.5 1.54 1.093 (0.066)  0.604 (0.007) 0.769 (0.007)
+ shared          797 1.5 1.52 0.984 (0.043)  0.606 (0.005) 0.790 (0.005)
+ oracle          797 1.5 1.51 0.978 (0.032)  0.656 (0.004) 0.871 (0.004)
+ current_em      797 1.5 1.57 0.907 (0.039)  0.573 (0.005) 0.684 (0.011)
+ frailty_em      797 1.5 1.54 1.069 (0.059)  0.607 (0.007) 0.770 (0.007)
+ shared_em       797 1.5 1.53 0.988 (0.050)  0.614 (0.006) 0.785 (0.006)
+ oracle_em       797 1.5 1.51 0.979 (0.036)  0.655 (0.004) 0.870 (0.004)
+ gaphist_em      797 1.5 1.53 1.126 (0.064)  0.598 (0.005) 0.758 (0.008)
+ gaphist_both_em 797 1.5 1.53 1.022 (0.060)  0.600 (0.006) 0.763 (0.007)
  next_slope    next_auc      next_obs next_pred death1_slope 
- 0.808 (0.033) 0.667 (0.005) 0.347    0.343     0.763 (0.026)
- 1.085 (0.042) 0.706 (0.004) 0.347    0.353     0.933 (0.040)
- 0.914 (0.043) 0.712 (0.004) 0.347    0.350     0.811 (0.040)
-   shared - current: count slope 0.122 (0.018)   next-event slope 0.106 (0.030)
-   shared - frailty: count slope 0.035 (0.015)   next-event slope -0.172 (0.030)
--- discharge 3 --
- method  n   obs pred count_slope_mc auc_ge2       auc_death6    next_slope   
- current 797 1.5 1.54 0.792 (0.038)  0.564 (0.003) 0.685 (0.013) 0.854 (0.042)
- frailty 797 1.5 1.52 1.000 (0.053)  0.595 (0.006) 0.763 (0.008) 1.307 (0.050)
- shared  797 1.5 1.50 0.927 (0.046)  0.602 (0.008) 0.787 (0.006) 0.997 (0.052)
- next_auc      next_obs next_pred death1_slope 
- 0.621 (0.005) 0.416    0.410     0.706 (0.072)
- 0.687 (0.006) 0.416    0.420     0.994 (0.085)
- 0.693 (0.006) 0.416    0.417     0.862 (0.080)
-   shared - current: count slope 0.135 (0.033)   next-event slope 0.143 (0.055)
-   shared - frailty: count slope -0.073 (0.024)   next-event slope -0.311 (0.033)
+ 0.905 (0.039) 0.622 (0.004) 0.416    0.412     0.789 (0.087)
+ 1.375 (0.053) 0.692 (0.006) 0.416    0.423     1.078 (0.078)
+ 1.015 (0.041) 0.696 (0.006) 0.416    0.418     0.907 (0.067)
+ 0.996 (0.028) 0.792 (0.004) 0.416    0.416     0.944 (0.081)
+ 0.799 (0.034) 0.619 (0.004) 0.416    0.413     0.735 (0.082)
+ 1.313 (0.052) 0.690 (0.006) 0.416    0.423     1.049 (0.077)
+ 0.944 (0.041) 0.694 (0.006) 0.416    0.418     0.857 (0.065)
+ 0.995 (0.027) 0.792 (0.004) 0.416    0.416     0.943 (0.080)
+ 1.218 (0.049) 0.670 (0.006) 0.416    0.421     0.997 (0.083)
+ 1.109 (0.043) 0.679 (0.006) 0.416    0.420     0.975 (0.077)
+   shared     - current   : count slope 0.009 (0.039)   next-event slope 0.110 (0.036)   next-event AUC 0.074 (0.005)   death AUC 0.103 (0.011)
+   shared     - frailty   : count slope -0.109 (0.029)   next-event slope -0.360 (0.019)   next-event AUC 0.004 (0.001)   death AUC 0.021 (0.004)
+   shared     - oracle    : count slope 0.006 (0.021)   next-event slope 0.019 (0.039)   next-event AUC -0.096 (0.005)   death AUC -0.080 (0.005)
+   shared_em  - current_em: count slope 0.081 (0.045)   next-event slope 0.145 (0.031)   next-event AUC 0.074 (0.005)   death AUC 0.101 (0.010)
+   shared_em  - frailty_em: count slope -0.080 (0.025)   next-event slope -0.369 (0.019)   next-event AUC 0.004 (0.001)   death AUC 0.015 (0.005)
+   shared_em  - oracle_em : count slope 0.010 (0.028)   next-event slope -0.051 (0.039)   next-event AUC -0.098 (0.005)   death AUC -0.085 (0.005)
+   shared_em  - gaphist_em: count slope -0.137 (0.034)   next-event slope -0.273 (0.027)   next-event AUC 0.024 (0.003)   death AUC 0.026 (0.006)
+   shared_em  - gaphist_both_em: count slope -0.033 (0.036)   next-event slope -0.164 (0.016)   next-event AUC 0.015 (0.002)   death AUC 0.022 (0.006)
+   gaphist_em - frailty_em: count slope 0.057 (0.022)   next-event slope -0.096 (0.018)   next-event AUC -0.020 (0.002)   death AUC -0.012 (0.004)
+   gaphist_both_em - gaphist_em: count slope -0.104 (0.014)   next-event slope -0.109 (0.019)   next-event AUC 0.009 (0.001)   death AUC 0.004 (0.003)
+   current_em - current   : count slope -0.068 (0.015)   next-event slope -0.106 (0.007)   next-event AUC -0.002 (0.000)   death AUC -0.003 (0.004)
+   frailty_em - frailty   : count slope -0.025 (0.015)   next-event slope -0.062 (0.006)   next-event AUC -0.002 (0.001)   death AUC 0.001 (0.002)
+   shared_em  - shared    : count slope 0.004 (0.018)   next-event slope -0.071 (0.004)   next-event AUC -0.002 (0.000)   death AUC -0.006 (0.004)
+   oracle_em  - oracle    : count slope 0.000 (0.006)   next-event slope -0.001 (0.001)   next-event AUC -0.000 (0.000)   death AUC -0.001 (0.001)
 -- fits (mean over replicates) --
-   method    age   sex episode theta long_gap long_score   G11 G11_unc
-1 current 0.0199 0.167   0.352   NaN    0.187        NaN 0.612     NaN
-2 frailty 0.0313 0.256   0.249 0.816    0.187        NaN 0.612     NaN
-3  shared 0.0313 0.256   0.249 0.816    0.424      0.935 0.194    0.44
-   shared, correction: exact 12 
+            method    age   sex episode theta long_gap long_score   G11 G11_unc
+1          current 0.0173 0.181   0.341   NaN    0.182        NaN 0.617     NaN
+2       current_em 0.0173 0.181   0.341   NaN    0.226        NaN 0.616     NaN
+3          frailty 0.0293 0.319   0.242 0.911    0.182        NaN 0.617     NaN
+4       frailty_em 0.0293 0.319   0.242 0.911    0.226        NaN 0.617     NaN
+5  gaphist_both_em 0.0156 0.164   0.280   NaN    0.248        NaN 0.562     NaN
+6       gaphist_em 0.0156 0.164   0.280   NaN    0.226        NaN 0.616     NaN
+7           oracle 0.0300 0.308   0.251   NaN    0.401      0.808 0.248     NaN
+8        oracle_em 0.0300 0.308   0.251   NaN    0.401      0.808 0.247     NaN
+9           shared 0.0293 0.319   0.242 0.911    0.430      0.892 0.212   0.444
+10       shared_em 0.0293 0.319   0.242 0.911    0.459      0.884 0.197   0.452
+   em_iterations fit_secs n_censored
+1            NaN      NaN        NaN
+2          100.0     39.1        480
+3            NaN      NaN        NaN
+4          115.2     45.5        480
+5           99.8     37.9        480
+6          103.8     36.5        480
+7            NaN      NaN        NaN
+8           78.8     30.1        480
+9            NaN      NaN        NaN
+10         101.2    126.2        480
+   shared: correction exact 12; frailty_score kept in 12 of 12, its coefficient 0.82 to 1.02
+   shared_em: correction exact 12; frailty_score kept in 12 of 12, its coefficient 0.81 to 1.01
+   fitBJM(): 72 of 72 fits converged
+   warning, frailty_em replicate 10: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 10: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 11: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 11: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 12: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 12: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 1: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 1: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 3: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 3: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 4: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 4: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 5: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 5: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 6: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 6: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 7: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 7: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 8: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 8: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 9: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 9: Inner loop failed to coverge for iterations 3
 
-================ S2 : 12 replicates ================
+================ S1, 300 training patients : current 12, frailty 12, shared 12, current_em 12, frailty_em 12, shared_em 12 replicates ================
 -- discharge 2 --
- method  n    obs  pred count_slope_mc auc_ge2       auc_death6   
- current 1213 1.53 1.53 1.041 (0.023)  0.672 (0.007) 0.767 (0.006)
- frailty 1213 1.53 1.54 0.980 (0.022)  0.685 (0.006) 0.790 (0.006)
- shared  1213 1.53 1.54 0.989 (0.019)  0.687 (0.006) 0.791 (0.005)
- oracle  1213 1.53 1.53 0.984 (0.017)  0.717 (0.007) 0.845 (0.004)
+ method     n    obs  pred count_slope_mc auc_ge2       auc_death6   
+ current    1213 1.53 1.51 0.791 (0.026)  0.590 (0.007) 0.692 (0.007)
+ frailty    1213 1.53 1.54 0.883 (0.021)  0.620 (0.005) 0.727 (0.007)
+ shared     1213 1.53 1.53 0.907 (0.028)  0.629 (0.005) 0.752 (0.005)
+ current_em 1213 1.53 1.53 0.757 (0.022)  0.584 (0.006) 0.691 (0.007)
+ frailty_em 1213 1.53 1.55 0.853 (0.024)  0.616 (0.005) 0.726 (0.007)
+ shared_em  1213 1.53 1.54 0.890 (0.026)  0.628 (0.007) 0.750 (0.005)
+ next_slope    next_auc      next_obs next_pred death1_slope 
+ 0.818 (0.033) 0.667 (0.005) 0.347    0.343     0.772 (0.026)
+ 1.091 (0.042) 0.706 (0.004) 0.347    0.353     0.939 (0.040)
+ 0.916 (0.043) 0.712 (0.004) 0.347    0.350     0.813 (0.040)
+ 0.736 (0.030) 0.665 (0.005) 0.347    0.346     0.716 (0.024)
+ 0.993 (0.039) 0.702 (0.004) 0.347    0.354     0.883 (0.031)
+ 0.832 (0.044) 0.710 (0.004) 0.347    0.351     0.751 (0.035)
+   shared     - current   : count slope 0.116 (0.023)   next-event slope 0.098 (0.031)   next-event AUC 0.045 (0.003)   death AUC 0.060 (0.003)
+   shared     - frailty   : count slope 0.024 (0.014)   next-event slope -0.175 (0.030)   next-event AUC 0.006 (0.001)   death AUC 0.025 (0.002)
+   shared_em  - current_em: count slope 0.132 (0.017)   next-event slope 0.097 (0.028)   next-event AUC 0.045 (0.003)   death AUC 0.059 (0.004)
+   shared_em  - frailty_em: count slope 0.037 (0.013)   next-event slope -0.161 (0.027)   next-event AUC 0.008 (0.001)   death AUC 0.025 (0.003)
+   current_em - current   : count slope -0.033 (0.009)   next-event slope -0.082 (0.007)   next-event AUC -0.002 (0.000)   death AUC -0.001 (0.002)
+   frailty_em - frailty   : count slope -0.030 (0.007)   next-event slope -0.098 (0.008)   next-event AUC -0.004 (0.000)   death AUC -0.002 (0.002)
+   shared_em  - shared    : count slope -0.017 (0.009)   next-event slope -0.084 (0.006)   next-event AUC -0.002 (0.000)   death AUC -0.002 (0.001)
+-- discharge 3 --
+ method     n   obs pred count_slope_mc auc_ge2       auc_death6   
+ current    797 1.5 1.54 0.810 (0.040)  0.566 (0.004) 0.679 (0.013)
+ frailty    797 1.5 1.52 0.984 (0.057)  0.597 (0.005) 0.763 (0.008)
+ shared     797 1.5 1.50 0.939 (0.049)  0.605 (0.007) 0.787 (0.006)
+ current_em 797 1.5 1.54 0.766 (0.037)  0.564 (0.003) 0.684 (0.012)
+ frailty_em 797 1.5 1.52 0.974 (0.057)  0.599 (0.006) 0.763 (0.008)
+ shared_em  797 1.5 1.50 0.927 (0.047)  0.604 (0.007) 0.780 (0.007)
+ next_slope    next_auc      next_obs next_pred death1_slope 
+ 0.859 (0.042) 0.621 (0.005) 0.416    0.410     0.710 (0.073)
+ 1.308 (0.050) 0.687 (0.006) 0.416    0.420     0.996 (0.085)
+ 0.996 (0.052) 0.692 (0.006) 0.416    0.417     0.862 (0.080)
+ 0.761 (0.036) 0.619 (0.005) 0.416    0.410     0.664 (0.070)
+ 1.238 (0.052) 0.685 (0.006) 0.416    0.420     0.963 (0.083)
+ 0.919 (0.053) 0.690 (0.006) 0.416    0.417     0.815 (0.077)
+   shared     - current   : count slope 0.129 (0.040)   next-event slope 0.137 (0.054)   next-event AUC 0.072 (0.004)   death AUC 0.108 (0.010)
+   shared     - frailty   : count slope -0.045 (0.018)   next-event slope -0.312 (0.033)   next-event AUC 0.005 (0.002)   death AUC 0.024 (0.003)
+   shared_em  - current_em: count slope 0.160 (0.036)   next-event slope 0.158 (0.046)   next-event AUC 0.072 (0.004)   death AUC 0.096 (0.009)
+   shared_em  - frailty_em: count slope -0.047 (0.017)   next-event slope -0.320 (0.033)   next-event AUC 0.005 (0.002)   death AUC 0.016 (0.005)
+   current_em - current   : count slope -0.044 (0.016)   next-event slope -0.098 (0.012)   next-event AUC -0.002 (0.000)   death AUC 0.005 (0.002)
+   frailty_em - frailty   : count slope -0.010 (0.016)   next-event slope -0.070 (0.009)   next-event AUC -0.002 (0.001)   death AUC 0.000 (0.002)
+   shared_em  - shared    : count slope -0.012 (0.018)   next-event slope -0.078 (0.006)   next-event AUC -0.002 (0.000)   death AUC -0.007 (0.003)
+-- fits (mean over replicates) --
+      method    age   sex episode theta long_gap long_score   G11 G11_unc
+1    current 0.0199 0.167   0.352   NaN    0.187        NaN 0.612     NaN
+2 current_em 0.0199 0.167   0.352   NaN    0.230        NaN 0.609     NaN
+3    frailty 0.0313 0.256   0.249 0.816    0.187        NaN 0.612     NaN
+4 frailty_em 0.0313 0.256   0.249 0.816    0.230        NaN 0.610     NaN
+5     shared 0.0313 0.256   0.249 0.816    0.424      0.935 0.194   0.440
+6  shared_em 0.0313 0.256   0.249 0.816    0.453      0.932 0.173   0.446
+  em_iterations fit_secs n_censored
+1           NaN      NaN        NaN
+2           120     5.79       71.6
+3           NaN      NaN        NaN
+4           118     5.94       71.6
+5           NaN      NaN        NaN
+6           129     6.10       71.6
+   shared: correction exact 12; frailty_score kept in 12 of 12, its coefficient 0.69 to 1.16
+   shared_em: correction exact 12; frailty_score kept in 12 of 12, its coefficient 0.70 to 1.11
+   fitBJM(): 36 of 36 fits converged
+   warning, frailty_em replicate 10: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 10: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 11: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 11: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 12: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 12: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 1: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 1: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 3: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 3: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 4: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 4: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 5: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 5: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 9: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 9: Inner loop failed to coverge for iterations 3
+
+================ S2 : current 12, frailty 12, shared 12, oracle 12, current_em 12, frailty_em 12, shared_em 12, oracle_em 12 replicates ================
+-- discharge 2 --
+ method     n    obs  pred count_slope_mc auc_ge2       auc_death6   
+ current    1213 1.53 1.53 1.041 (0.021)  0.671 (0.006) 0.768 (0.006)
+ frailty    1213 1.53 1.54 0.979 (0.021)  0.685 (0.006) 0.790 (0.006)
+ shared     1213 1.53 1.54 0.983 (0.019)  0.687 (0.006) 0.789 (0.005)
+ oracle     1213 1.53 1.53 0.984 (0.017)  0.718 (0.007) 0.845 (0.004)
+ current_em 1213 1.53 1.53 1.044 (0.022)  0.671 (0.007) 0.768 (0.006)
+ frailty_em 1213 1.53 1.54 0.977 (0.021)  0.684 (0.006) 0.792 (0.005)
+ shared_em  1213 1.53 1.54 0.988 (0.021)  0.687 (0.006) 0.790 (0.005)
+ oracle_em  1213 1.53 1.53 0.981 (0.017)  0.716 (0.007) 0.845 (0.004)
  next_slope    next_auc      next_obs next_pred death1_slope 
  0.990 (0.036) 0.810 (0.004) 0.347    0.345     0.965 (0.034)
  1.014 (0.037) 0.816 (0.004) 0.347    0.350     0.972 (0.035)
  1.011 (0.035) 0.816 (0.004) 0.347    0.350     0.970 (0.034)
  0.989 (0.028) 0.838 (0.004) 0.347    0.348     0.981 (0.037)
-   shared - current: count slope -0.052 (0.008)   next-event slope 0.020 (0.003)
-   shared - frailty: count slope 0.009 (0.007)   next-event slope -0.003 (0.002)
-   shared - oracle : count slope 0.005 (0.005)   next-event slope 0.022 (0.016)
+ 0.990 (0.037) 0.810 (0.004) 0.347    0.345     0.966 (0.035)
+ 1.012 (0.037) 0.816 (0.004) 0.347    0.350     0.970 (0.035)
+ 1.009 (0.036) 0.816 (0.004) 0.347    0.350     0.969 (0.035)
+ 0.988 (0.029) 0.838 (0.004) 0.347    0.348     0.981 (0.037)
+   shared     - current   : count slope -0.058 (0.005)   next-event slope 0.020 (0.003)   next-event AUC 0.006 (0.001)   death AUC 0.022 (0.002)
+   shared     - frailty   : count slope 0.004 (0.007)   next-event slope -0.003 (0.002)   next-event AUC -0.000 (0.000)   death AUC -0.001 (0.002)
+   shared     - oracle    : count slope -0.002 (0.006)   next-event slope 0.022 (0.016)   next-event AUC -0.021 (0.002)   death AUC -0.056 (0.003)
+   shared_em  - current_em: count slope -0.056 (0.010)   next-event slope 0.018 (0.003)   next-event AUC 0.006 (0.001)   death AUC 0.022 (0.003)
+   shared_em  - frailty_em: count slope 0.011 (0.004)   next-event slope -0.003 (0.001)   next-event AUC -0.000 (0.000)   death AUC -0.002 (0.001)
+   shared_em  - oracle_em : count slope 0.007 (0.009)   next-event slope 0.021 (0.016)   next-event AUC -0.021 (0.002)   death AUC -0.055 (0.002)
+   current_em - current   : count slope 0.003 (0.004)   next-event slope 0.000 (0.001)   next-event AUC 0.000 (0.000)   death AUC 0.000 (0.001)
+   frailty_em - frailty   : count slope -0.002 (0.003)   next-event slope -0.002 (0.001)   next-event AUC 0.000 (0.000)   death AUC 0.002 (0.001)
+   shared_em  - shared    : count slope 0.005 (0.006)   next-event slope -0.002 (0.001)   next-event AUC 0.000 (0.000)   death AUC 0.000 (0.001)
+   oracle_em  - oracle    : count slope -0.003 (0.002)   next-event slope -0.001 (0.001)   next-event AUC -0.000 (0.000)   death AUC -0.001 (0.001)
 -- discharge 3 --
- method  n   obs pred count_slope_mc auc_ge2       auc_death6    next_slope   
- current 797 1.5 1.56 1.048 (0.036)  0.630 (0.004) 0.770 (0.009) 1.056 (0.024)
- frailty 797 1.5 1.52 1.003 (0.037)  0.641 (0.005) 0.816 (0.007) 1.056 (0.028)
- shared  797 1.5 1.52 1.002 (0.035)  0.638 (0.004) 0.817 (0.006) 1.051 (0.027)
- oracle  797 1.5 1.51 0.978 (0.034)  0.656 (0.005) 0.871 (0.004) 0.996 (0.028)
- next_auc      next_obs next_pred death1_slope 
- 0.763 (0.004) 0.416    0.412     0.926 (0.056)
- 0.772 (0.004) 0.416    0.417     0.945 (0.068)
- 0.772 (0.005) 0.416    0.417     0.942 (0.067)
- 0.792 (0.004) 0.416    0.416     0.944 (0.081)
-   shared - current: count slope -0.047 (0.015)   next-event slope -0.005 (0.014)
-   shared - frailty: count slope -0.001 (0.011)   next-event slope -0.005 (0.003)
-   shared - oracle : count slope 0.024 (0.014)   next-event slope 0.055 (0.013)
--- fits (mean over replicates) --
-   method    age   sex episode theta long_gap long_score   G11 G11_unc
-1 current 0.0173 0.181   0.341   NaN    0.399        NaN 0.248     NaN
-2 frailty 0.0293 0.319   0.242 0.911    0.399        NaN 0.248     NaN
-3  oracle 0.0300 0.308   0.251   NaN    0.401    0.00816 0.248     NaN
-4  shared 0.0293 0.319   0.242 0.911    0.403    0.01560 0.247   0.248
-   shared, correction: exact 12 
-
-================ S3 : 12 replicates ================
--- discharge 2 --
- method  n    obs  pred count_slope_mc auc_ge2       auc_death6   
- current 1094 1.28 1.29 0.901 (0.018)  0.626 (0.005) 0.719 (0.007)
- frailty 1094 1.28 1.30 0.924 (0.016)  0.643 (0.007) 0.732 (0.007)
- shared  1094 1.28 1.30 0.965 (0.017)  0.649 (0.005) 0.746 (0.007)
- oracle  1094 1.28 1.30 0.966 (0.014)  0.726 (0.005) 0.820 (0.004)
+ method     n   obs pred count_slope_mc auc_ge2       auc_death6   
+ current    797 1.5 1.56 1.049 (0.036)  0.631 (0.004) 0.769 (0.009)
+ frailty    797 1.5 1.52 1.008 (0.035)  0.643 (0.005) 0.814 (0.006)
+ shared     797 1.5 1.52 1.006 (0.037)  0.637 (0.005) 0.818 (0.006)
+ oracle     797 1.5 1.51 0.978 (0.032)  0.656 (0.004) 0.871 (0.004)
+ current_em 797 1.5 1.56 1.053 (0.036)  0.631 (0.004) 0.768 (0.009)
+ frailty_em 797 1.5 1.52 1.020 (0.037)  0.642 (0.005) 0.817 (0.006)
+ shared_em  797 1.5 1.52 1.001 (0.033)  0.639 (0.005) 0.816 (0.006)
+ oracle_em  797 1.5 1.51 0.979 (0.036)  0.655 (0.004) 0.870 (0.004)
  next_slope    next_auc      next_obs next_pred death1_slope 
- 0.968 (0.026) 0.735 (0.004) 0.27     0.276     0.964 (0.075)
- 1.050 (0.026) 0.746 (0.004) 0.27     0.280     1.072 (0.087)
- 0.938 (0.026) 0.748 (0.005) 0.27     0.278     1.012 (0.096)
- 0.966 (0.025) 0.837 (0.004) 0.27     0.278     1.043 (0.041)
-   shared - current: count slope 0.064 (0.015)   next-event slope -0.030 (0.008)
-   shared - frailty: count slope 0.041 (0.012)   next-event slope -0.112 (0.007)
-   shared - oracle : count slope -0.001 (0.016)   next-event slope -0.028 (0.024)
--- discharge 3 --
- method  n   obs  pred count_slope_mc auc_ge2       auc_death6    next_slope   
- current 676 1.36 1.37 0.947 (0.032)  0.586 (0.005) 0.709 (0.011) 0.939 (0.035)
- frailty 676 1.36 1.33 1.044 (0.035)  0.605 (0.007) 0.741 (0.010) 1.132 (0.036)
- shared  676 1.36 1.34 1.038 (0.040)  0.612 (0.008) 0.760 (0.009) 0.946 (0.027)
- oracle  676 1.36 1.34 1.036 (0.034)  0.668 (0.006) 0.836 (0.008) 0.967 (0.018)
- next_auc      next_obs next_pred death1_slope 
- 0.674 (0.005) 0.344    0.334     1.019 (0.088)
- 0.701 (0.006) 0.344    0.339     1.175 (0.078)
- 0.705 (0.005) 0.344    0.340     1.057 (0.075)
- 0.790 (0.004) 0.344    0.341     1.013 (0.037)
-   shared - current: count slope 0.091 (0.026)   next-event slope 0.007 (0.028)
-   shared - frailty: count slope -0.006 (0.018)   next-event slope -0.186 (0.021)
-   shared - oracle : count slope 0.002 (0.027)   next-event slope -0.021 (0.025)
+ 1.056 (0.024) 0.763 (0.004) 0.416    0.412     0.926 (0.056)
+ 1.056 (0.028) 0.772 (0.004) 0.416    0.417     0.945 (0.068)
+ 1.051 (0.027) 0.772 (0.005) 0.416    0.417     0.942 (0.067)
+ 0.996 (0.028) 0.792 (0.004) 0.416    0.416     0.944 (0.081)
+ 1.055 (0.024) 0.763 (0.004) 0.416    0.413     0.926 (0.056)
+ 1.054 (0.028) 0.772 (0.004) 0.416    0.417     0.944 (0.068)
+ 1.048 (0.027) 0.772 (0.004) 0.416    0.417     0.940 (0.067)
+ 0.995 (0.027) 0.792 (0.004) 0.416    0.416     0.943 (0.080)
+   shared     - current   : count slope -0.043 (0.014)   next-event slope -0.005 (0.014)   next-event AUC 0.010 (0.002)   death AUC 0.049 (0.006)
+   shared     - frailty   : count slope -0.001 (0.009)   next-event slope -0.005 (0.003)   next-event AUC -0.000 (0.000)   death AUC 0.004 (0.003)
+   shared     - oracle    : count slope 0.028 (0.011)   next-event slope 0.055 (0.013)   next-event AUC -0.020 (0.002)   death AUC -0.053 (0.004)
+   shared_em  - current_em: count slope -0.052 (0.013)   next-event slope -0.007 (0.014)   next-event AUC 0.010 (0.002)   death AUC 0.048 (0.006)
+   shared_em  - frailty_em: count slope -0.019 (0.012)   next-event slope -0.006 (0.003)   next-event AUC -0.000 (0.000)   death AUC -0.001 (0.002)
+   shared_em  - oracle_em : count slope 0.022 (0.017)   next-event slope 0.053 (0.014)   next-event AUC -0.020 (0.002)   death AUC -0.053 (0.004)
+   current_em - current   : count slope 0.004 (0.007)   next-event slope -0.000 (0.002)   next-event AUC -0.000 (0.000)   death AUC -0.001 (0.003)
+   frailty_em - frailty   : count slope 0.012 (0.008)   next-event slope -0.002 (0.001)   next-event AUC -0.000 (0.000)   death AUC 0.003 (0.002)
+   shared_em  - shared    : count slope -0.005 (0.009)   next-event slope -0.003 (0.002)   next-event AUC -0.000 (0.000)   death AUC -0.002 (0.001)
+   oracle_em  - oracle    : count slope 0.000 (0.006)   next-event slope -0.001 (0.001)   next-event AUC -0.000 (0.000)   death AUC -0.001 (0.001)
 -- fits (mean over replicates) --
-   method    age   sex episode theta long_gap long_score   G11 G11_unc
-1 current 0.0196 0.199   0.361   NaN    0.247        NaN 0.512     NaN
-2 frailty 0.0299 0.323   0.249 0.677    0.247        NaN 0.512     NaN
-3  oracle 0.0303 0.315   0.248   NaN    0.399      0.801 0.245     NaN
-4  shared 0.0299 0.323   0.249 0.677    0.404      0.846 0.222   0.419
-   shared, correction: exact 12 
+      method    age   sex episode theta long_gap long_score   G11 G11_unc
+1    current 0.0173 0.181   0.341   NaN    0.399        NaN 0.248     NaN
+2 current_em 0.0173 0.181   0.341   NaN    0.399        NaN 0.247     NaN
+3    frailty 0.0293 0.319   0.242 0.911    0.399        NaN 0.248     NaN
+4 frailty_em 0.0293 0.319   0.242 0.911    0.399        NaN 0.247     NaN
+5     oracle 0.0300 0.308   0.251   NaN    0.401    0.00816 0.248     NaN
+6  oracle_em 0.0300 0.308   0.251   NaN    0.401    0.00791 0.247     NaN
+7     shared 0.0293 0.319   0.242 0.911    0.403    0.01560 0.247   0.248
+8  shared_em 0.0293 0.319   0.242 0.911    0.404    0.01740 0.246   0.247
+  em_iterations fit_secs n_censored
+1           NaN      NaN        NaN
+2          85.8     34.9        480
+3           NaN      NaN        NaN
+4          72.5     34.2        480
+5           NaN      NaN        NaN
+6          80.0     33.3        480
+7           NaN      NaN        NaN
+8          75.2     36.8        480
+   shared: correction exact 12; frailty_score kept in 12 of 12, its coefficient -0.02 to 0.09
+   shared_em: correction exact 12; frailty_score kept in 12 of 12, its coefficient -0.02 to 0.09
+   fitBJM(): 48 of 48 fits converged
+   warning, frailty_em replicate 10: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 10: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 11: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 11: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 12: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 12: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 1: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 1: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 3: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 3: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 4: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 4: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 5: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 5: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 6: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 6: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 7: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 7: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 8: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 8: Inner loop failed to coverge for iterations 3
+   warning, frailty_em replicate 9: Inner loop failed to coverge for iterations 3
+   warning, shared_em replicate 9: Inner loop failed to coverge for iterations 3
 
-================ S4 : 12 replicates ================
+================ S3 : current 12, frailty 12, shared 12, oracle 12, current_em 12, frailty_em 12, shared_em 12, oracle_em 12 replicates ================
 -- discharge 2 --
- method  n    obs  pred count_slope_mc auc_ge2       auc_death6   
- current 1094 1.28 1.3  1.004 (0.013)  0.687 (0.004) 0.762 (0.005)
- frailty 1094 1.28 1.3  0.971 (0.012)  0.696 (0.006) 0.772 (0.006)
- shared  1094 1.28 1.3  0.973 (0.013)  0.695 (0.005) 0.774 (0.006)
- oracle  1094 1.28 1.3  0.966 (0.014)  0.726 (0.005) 0.820 (0.004)
+ method     n    obs  pred count_slope_mc auc_ge2       auc_death6   
+ current    1094 1.28 1.29 0.908 (0.013)  0.626 (0.004) 0.718 (0.006)
+ frailty    1094 1.28 1.30 0.919 (0.017)  0.638 (0.006) 0.730 (0.007)
+ shared     1094 1.28 1.30 0.981 (0.016)  0.650 (0.006) 0.745 (0.006)
+ oracle     1094 1.28 1.30 0.966 (0.012)  0.726 (0.005) 0.820 (0.004)
+ current_em 1094 1.28 1.29 0.915 (0.016)  0.629 (0.005) 0.718 (0.006)
+ frailty_em 1094 1.28 1.30 0.930 (0.015)  0.640 (0.007) 0.732 (0.007)
+ shared_em  1094 1.28 1.30 0.963 (0.015)  0.647 (0.005) 0.743 (0.006)
+ oracle_em  1094 1.28 1.30 0.963 (0.012)  0.725 (0.004) 0.819 (0.004)
+ next_slope    next_auc      next_obs next_pred death1_slope 
+ 0.972 (0.026) 0.735 (0.004) 0.27     0.277     0.968 (0.074)
+ 1.053 (0.026) 0.746 (0.004) 0.27     0.280     1.075 (0.087)
+ 0.940 (0.025) 0.748 (0.005) 0.27     0.278     1.013 (0.096)
+ 0.966 (0.025) 0.837 (0.004) 0.27     0.278     1.043 (0.041)
+ 0.986 (0.027) 0.735 (0.004) 0.27     0.277     0.979 (0.076)
+ 1.070 (0.028) 0.746 (0.004) 0.27     0.279     1.088 (0.089)
+ 0.941 (0.027) 0.748 (0.005) 0.27     0.278     1.012 (0.097)
+ 0.964 (0.025) 0.837 (0.004) 0.27     0.278     1.040 (0.041)
+   shared     - current   : count slope 0.072 (0.013)   next-event slope -0.032 (0.008)   next-event AUC 0.013 (0.002)   death AUC 0.026 (0.005)
+   shared     - frailty   : count slope 0.062 (0.013)   next-event slope -0.113 (0.007)   next-event AUC 0.002 (0.001)   death AUC 0.014 (0.004)
+   shared     - oracle    : count slope 0.015 (0.018)   next-event slope -0.026 (0.024)   next-event AUC -0.089 (0.004)   death AUC -0.075 (0.004)
+   shared_em  - current_em: count slope 0.048 (0.013)   next-event slope -0.045 (0.008)   next-event AUC 0.013 (0.002)   death AUC 0.024 (0.005)
+   shared_em  - frailty_em: count slope 0.033 (0.012)   next-event slope -0.129 (0.009)   next-event AUC 0.002 (0.001)   death AUC 0.011 (0.005)
+   shared_em  - oracle_em : count slope -0.000 (0.014)   next-event slope -0.023 (0.025)   next-event AUC -0.089 (0.004)   death AUC -0.076 (0.004)
+   current_em - current   : count slope 0.006 (0.005)   next-event slope 0.014 (0.004)   next-event AUC -0.000 (0.000)   death AUC -0.000 (0.001)
+   frailty_em - frailty   : count slope 0.011 (0.007)   next-event slope 0.017 (0.004)   next-event AUC 0.000 (0.000)   death AUC 0.001 (0.001)
+   shared_em  - shared    : count slope -0.018 (0.008)   next-event slope 0.001 (0.005)   next-event AUC -0.000 (0.000)   death AUC -0.002 (0.001)
+   oracle_em  - oracle    : count slope -0.003 (0.004)   next-event slope -0.002 (0.002)   next-event AUC 0.000 (0.000)   death AUC -0.001 (0.001)
+-- discharge 3 --
+ method     n   obs  pred count_slope_mc auc_ge2       auc_death6   
+ current    676 1.36 1.37 0.962 (0.034)  0.586 (0.004) 0.710 (0.010)
+ frailty    676 1.36 1.34 1.047 (0.034)  0.607 (0.007) 0.742 (0.010)
+ shared     676 1.36 1.34 1.021 (0.042)  0.613 (0.007) 0.756 (0.008)
+ oracle     676 1.36 1.34 1.043 (0.034)  0.670 (0.006) 0.835 (0.008)
+ current_em 676 1.36 1.37 0.932 (0.032)  0.582 (0.005) 0.708 (0.010)
+ frailty_em 676 1.36 1.34 1.020 (0.036)  0.605 (0.007) 0.744 (0.010)
+ shared_em  676 1.36 1.34 1.021 (0.041)  0.615 (0.008) 0.757 (0.009)
+ oracle_em  676 1.36 1.34 1.038 (0.033)  0.672 (0.006) 0.835 (0.007)
+ next_slope    next_auc      next_obs next_pred death1_slope 
+ 0.941 (0.035) 0.674 (0.005) 0.344    0.334     1.021 (0.088)
+ 1.133 (0.036) 0.701 (0.006) 0.344    0.339     1.176 (0.078)
+ 0.947 (0.028) 0.705 (0.005) 0.344    0.340     1.057 (0.075)
+ 0.967 (0.018) 0.790 (0.004) 0.344    0.341     1.013 (0.037)
+ 0.956 (0.035) 0.674 (0.005) 0.344    0.334     1.035 (0.088)
+ 1.151 (0.035) 0.701 (0.006) 0.344    0.339     1.192 (0.078)
+ 0.948 (0.027) 0.705 (0.005) 0.344    0.340     1.058 (0.076)
+ 0.966 (0.017) 0.790 (0.004) 0.344    0.341     1.011 (0.038)
+   shared     - current   : count slope 0.059 (0.026)   next-event slope 0.005 (0.028)   next-event AUC 0.031 (0.003)   death AUC 0.047 (0.007)
+   shared     - frailty   : count slope -0.026 (0.018)   next-event slope -0.186 (0.021)   next-event AUC 0.004 (0.001)   death AUC 0.014 (0.004)
+   shared     - oracle    : count slope -0.022 (0.026)   next-event slope -0.021 (0.025)   next-event AUC -0.085 (0.005)   death AUC -0.079 (0.006)
+   shared_em  - current_em: count slope 0.089 (0.024)   next-event slope -0.008 (0.029)   next-event AUC 0.031 (0.003)   death AUC 0.050 (0.007)
+   shared_em  - frailty_em: count slope 0.001 (0.016)   next-event slope -0.203 (0.023)   next-event AUC 0.004 (0.001)   death AUC 0.014 (0.004)
+   shared_em  - oracle_em : count slope -0.017 (0.030)   next-event slope -0.018 (0.026)   next-event AUC -0.086 (0.005)   death AUC -0.077 (0.007)
+   current_em - current   : count slope -0.030 (0.025)   next-event slope 0.015 (0.003)   next-event AUC -0.000 (0.000)   death AUC -0.002 (0.003)
+   frailty_em - frailty   : count slope -0.027 (0.010)   next-event slope 0.018 (0.003)   next-event AUC 0.000 (0.000)   death AUC 0.002 (0.002)
+   shared_em  - shared    : count slope -0.000 (0.014)   next-event slope 0.001 (0.005)   next-event AUC -0.000 (0.000)   death AUC 0.001 (0.002)
+   oracle_em  - oracle    : count slope -0.004 (0.005)   next-event slope -0.002 (0.002)   next-event AUC 0.000 (0.000)   death AUC -0.000 (0.001)
+-- fits (mean over replicates) --
+      method    age   sex episode theta long_gap long_score   G11 G11_unc
+1    current 0.0196 0.199   0.361   NaN    0.247        NaN 0.512     NaN
+2 current_em 0.0196 0.199   0.361   NaN    0.252        NaN 0.532     NaN
+3    frailty 0.0299 0.323   0.249 0.677    0.247        NaN 0.512     NaN
+4 frailty_em 0.0299 0.323   0.249 0.677    0.252        NaN 0.533     NaN
+5     oracle 0.0303 0.315   0.248   NaN    0.399      0.801 0.245     NaN
+6  oracle_em 0.0303 0.315   0.248   NaN    0.400      0.801 0.245     NaN
+7     shared 0.0299 0.323   0.249 0.677    0.404      0.846 0.222   0.419
+8  shared_em 0.0299 0.323   0.249 0.677    0.403      0.849 0.221   0.446
+  em_iterations fit_secs n_censored
+1           NaN      NaN        NaN
+2          92.8     43.1        616
+3           NaN      NaN        NaN
+4         105.2     51.3        616
+5           NaN      NaN        NaN
+6          80.2     37.0        616
+7           NaN      NaN        NaN
+8          77.2     41.3        616
+   shared: correction exact 12; frailty_score kept in 12 of 12, its coefficient 0.72 to 0.98
+   shared_em: correction exact 12; frailty_score kept in 12 of 12, its coefficient 0.71 to 0.97
+   fitBJM(): 48 of 48 fits converged
+
+================ S4 : current 12, frailty 12, shared 12, oracle 12, current_em 12, frailty_em 12, shared_em 12, oracle_em 12 replicates ================
+-- discharge 2 --
+ method     n    obs  pred count_slope_mc auc_ge2       auc_death6   
+ current    1094 1.28 1.3  1.006 (0.012)  0.688 (0.004) 0.765 (0.005)
+ frailty    1094 1.28 1.3  0.971 (0.012)  0.695 (0.006) 0.774 (0.005)
+ shared     1094 1.28 1.3  0.969 (0.014)  0.692 (0.005) 0.772 (0.005)
+ oracle     1094 1.28 1.3  0.966 (0.012)  0.726 (0.005) 0.820 (0.004)
+ current_em 1094 1.28 1.3  1.007 (0.012)  0.687 (0.005) 0.764 (0.005)
+ frailty_em 1094 1.28 1.3  0.967 (0.013)  0.692 (0.006) 0.772 (0.005)
+ shared_em  1094 1.28 1.3  0.971 (0.011)  0.694 (0.006) 0.773 (0.006)
+ oracle_em  1094 1.28 1.3  0.963 (0.012)  0.725 (0.004) 0.819 (0.004)
  next_slope    next_auc      next_obs next_pred death1_slope 
  0.962 (0.024) 0.825 (0.004) 0.27     0.276     0.997 (0.052)
  0.964 (0.022) 0.826 (0.004) 0.27     0.278     1.022 (0.058)
  0.962 (0.022) 0.826 (0.004) 0.27     0.278     1.023 (0.058)
  0.966 (0.025) 0.837 (0.004) 0.27     0.278     1.043 (0.041)
-   shared - current: count slope -0.031 (0.008)   next-event slope 0.000 (0.004)
-   shared - frailty: count slope 0.002 (0.003)   next-event slope -0.002 (0.001)
-   shared - oracle : count slope 0.007 (0.011)   next-event slope -0.004 (0.013)
+ 0.961 (0.023) 0.825 (0.004) 0.27     0.276     0.996 (0.052)
+ 0.962 (0.022) 0.826 (0.004) 0.27     0.278     1.019 (0.058)
+ 0.960 (0.022) 0.826 (0.004) 0.27     0.278     1.020 (0.058)
+ 0.964 (0.025) 0.837 (0.004) 0.27     0.278     1.040 (0.041)
+   shared     - current   : count slope -0.037 (0.009)   next-event slope 0.000 (0.004)   next-event AUC 0.001 (0.000)   death AUC 0.007 (0.003)
+   shared     - frailty   : count slope -0.002 (0.007)   next-event slope -0.002 (0.001)   next-event AUC -0.000 (0.000)   death AUC -0.002 (0.001)
+   shared     - oracle    : count slope 0.003 (0.011)   next-event slope -0.004 (0.013)   next-event AUC -0.011 (0.002)   death AUC -0.048 (0.004)
+   shared_em  - current_em: count slope -0.036 (0.009)   next-event slope -0.001 (0.004)   next-event AUC 0.001 (0.000)   death AUC 0.009 (0.003)
+   shared_em  - frailty_em: count slope 0.004 (0.004)   next-event slope -0.002 (0.001)   next-event AUC -0.000 (0.000)   death AUC 0.001 (0.002)
+   shared_em  - oracle_em : count slope 0.008 (0.006)   next-event slope -0.004 (0.013)   next-event AUC -0.011 (0.002)   death AUC -0.046 (0.004)
+   current_em - current   : count slope 0.001 (0.004)   next-event slope -0.001 (0.002)   next-event AUC 0.000 (0.000)   death AUC -0.000 (0.001)
+   frailty_em - frailty   : count slope -0.004 (0.004)   next-event slope -0.002 (0.002)   next-event AUC 0.000 (0.000)   death AUC -0.001 (0.001)
+   shared_em  - shared    : count slope 0.002 (0.005)   next-event slope -0.002 (0.002)   next-event AUC 0.000 (0.000)   death AUC 0.002 (0.002)
+   oracle_em  - oracle    : count slope -0.003 (0.004)   next-event slope -0.002 (0.002)   next-event AUC 0.000 (0.000)   death AUC -0.001 (0.001)
 -- discharge 3 --
- method  n   obs  pred count_slope_mc auc_ge2       auc_death6    next_slope   
- current 676 1.36 1.37 1.063 (0.033)  0.634 (0.006) 0.767 (0.009) 0.954 (0.024)
- frailty 676 1.36 1.34 1.038 (0.028)  0.642 (0.007) 0.784 (0.010) 0.961 (0.021)
- shared  676 1.36 1.34 1.032 (0.034)  0.640 (0.007) 0.784 (0.009) 0.957 (0.020)
- oracle  676 1.36 1.34 1.036 (0.034)  0.668 (0.006) 0.836 (0.008) 0.967 (0.018)
- next_auc      next_obs next_pred death1_slope 
- 0.770 (0.004) 0.344    0.337     1.008 (0.066)
- 0.774 (0.004) 0.344    0.341     1.020 (0.057)
- 0.774 (0.004) 0.344    0.341     1.018 (0.057)
- 0.790 (0.004) 0.344    0.341     1.013 (0.037)
-   shared - current: count slope -0.031 (0.013)   next-event slope 0.003 (0.011)
-   shared - frailty: count slope -0.006 (0.010)   next-event slope -0.004 (0.002)
-   shared - oracle : count slope -0.004 (0.014)   next-event slope -0.010 (0.011)
+ method     n   obs  pred count_slope_mc auc_ge2       auc_death6   
+ current    676 1.36 1.37 1.063 (0.034)  0.634 (0.006) 0.767 (0.009)
+ frailty    676 1.36 1.34 1.030 (0.031)  0.640 (0.006) 0.781 (0.010)
+ shared     676 1.36 1.34 1.040 (0.033)  0.645 (0.007) 0.783 (0.009)
+ oracle     676 1.36 1.34 1.043 (0.034)  0.670 (0.006) 0.835 (0.008)
+ current_em 676 1.36 1.37 1.061 (0.030)  0.635 (0.007) 0.765 (0.009)
+ frailty_em 676 1.36 1.34 1.036 (0.033)  0.644 (0.006) 0.785 (0.009)
+ shared_em  676 1.36 1.34 1.031 (0.032)  0.644 (0.007) 0.785 (0.011)
+ oracle_em  676 1.36 1.34 1.038 (0.033)  0.672 (0.006) 0.835 (0.007)
+ next_slope    next_auc      next_obs next_pred death1_slope 
+ 0.954 (0.024) 0.770 (0.004) 0.344    0.337     1.008 (0.066)
+ 0.961 (0.021) 0.774 (0.004) 0.344    0.341     1.020 (0.057)
+ 0.957 (0.020) 0.774 (0.004) 0.344    0.341     1.018 (0.057)
+ 0.967 (0.018) 0.790 (0.004) 0.344    0.341     1.013 (0.037)
+ 0.953 (0.024) 0.770 (0.005) 0.344    0.337     1.009 (0.066)
+ 0.958 (0.020) 0.774 (0.004) 0.344    0.340     1.019 (0.057)
+ 0.955 (0.019) 0.774 (0.004) 0.344    0.341     1.017 (0.057)
+ 0.966 (0.017) 0.790 (0.004) 0.344    0.341     1.011 (0.038)
+   shared     - current   : count slope -0.023 (0.016)   next-event slope 0.003 (0.011)   next-event AUC 0.004 (0.001)   death AUC 0.015 (0.004)
+   shared     - frailty   : count slope 0.010 (0.007)   next-event slope -0.004 (0.002)   next-event AUC -0.000 (0.000)   death AUC 0.002 (0.002)
+   shared     - oracle    : count slope -0.002 (0.015)   next-event slope -0.010 (0.011)   next-event AUC -0.016 (0.002)   death AUC -0.053 (0.006)
+   shared_em  - current_em: count slope -0.030 (0.010)   next-event slope 0.002 (0.011)   next-event AUC 0.004 (0.001)   death AUC 0.020 (0.006)
+   shared_em  - frailty_em: count slope -0.005 (0.013)   next-event slope -0.004 (0.002)   next-event AUC -0.000 (0.000)   death AUC -0.000 (0.002)
+   shared_em  - oracle_em : count slope -0.007 (0.018)   next-event slope -0.011 (0.010)   next-event AUC -0.016 (0.002)   death AUC -0.050 (0.008)
+   current_em - current   : count slope -0.002 (0.012)   next-event slope -0.001 (0.002)   next-event AUC -0.000 (0.000)   death AUC -0.003 (0.003)
+   frailty_em - frailty   : count slope 0.006 (0.009)   next-event slope -0.002 (0.002)   next-event AUC 0.000 (0.000)   death AUC 0.004 (0.002)
+   shared_em  - shared    : count slope -0.009 (0.005)   next-event slope -0.002 (0.002)   next-event AUC 0.000 (0.000)   death AUC 0.002 (0.003)
+   oracle_em  - oracle    : count slope -0.005 (0.005)   next-event slope -0.002 (0.002)   next-event AUC 0.000 (0.000)   death AUC -0.000 (0.001)
 -- fits (mean over replicates) --
-   method    age   sex episode theta long_gap long_score   G11 G11_unc
-1 current 0.0196 0.199   0.361   NaN    0.398        NaN 0.246     NaN
-2 frailty 0.0299 0.323   0.249 0.677    0.398        NaN 0.246     NaN
-3  oracle 0.0303 0.315   0.248   NaN    0.399    0.00113 0.245     NaN
-4  shared 0.0299 0.323   0.249 0.677    0.403    0.02479 0.245   0.245
-   shared, correction: exact 12 
+      method    age   sex episode theta long_gap long_score   G11 G11_unc
+1    current 0.0196 0.199   0.361   NaN    0.398        NaN 0.246     NaN
+2 current_em 0.0196 0.199   0.361   NaN    0.400        NaN 0.245     NaN
+3    frailty 0.0299 0.323   0.249 0.677    0.398        NaN 0.246     NaN
+4 frailty_em 0.0299 0.323   0.249 0.677    0.400        NaN 0.245     NaN
+5     oracle 0.0303 0.315   0.248   NaN    0.399    0.00113 0.245     NaN
+6  oracle_em 0.0303 0.315   0.248   NaN    0.400    0.00133 0.245     NaN
+7     shared 0.0299 0.323   0.249 0.677    0.403    0.02479 0.245   0.245
+8  shared_em 0.0299 0.323   0.249 0.677    0.404    0.02529 0.244   0.245
+  em_iterations fit_secs n_censored
+1           NaN      NaN        NaN
+2          87.0     37.2        616
+3           NaN      NaN        NaN
+4          91.5     42.1        616
+5           NaN      NaN        NaN
+6          80.8     34.1        616
+7           NaN      NaN        NaN
+8          84.2     40.8        616
+   shared: correction exact 12; frailty_score kept in 12 of 12, its coefficient -0.02 to 0.10
+   shared_em: correction exact 12; frailty_score kept in 12 of 12, its coefficient -0.01 to 0.10
+   fitBJM(): 48 of 48 fits converged
 
-================ S5 : 12 replicates ================
+================ S5 : current 12, frailty 12, shared 12, oracle 12, current_em 12, frailty_em 12, shared_em 12, oracle_em 12 replicates ================
 -- discharge 2 --
- method  n    obs  pred count_slope_mc auc_ge2       auc_death6   
- current 1266 1.38 1.39 0.915 (0.016)  0.624 (0.005) 0.701 (0.005)
- frailty 1266 1.38 1.38 0.904 (0.018)  0.628 (0.004) 0.706 (0.004)
- shared  1266 1.38 1.38 0.961 (0.019)  0.625 (0.005) 0.712 (0.004)
- oracle  1266 1.38 1.37 0.997 (0.012)  0.683 (0.005) 0.765 (0.005)
+ method     n    obs  pred count_slope_mc auc_ge2       auc_death6   
+ current    1266 1.38 1.39 0.917 (0.018)  0.623 (0.005) 0.704 (0.005)
+ frailty    1266 1.38 1.38 0.903 (0.017)  0.625 (0.004) 0.706 (0.004)
+ shared     1266 1.38 1.38 0.984 (0.021)  0.629 (0.005) 0.713 (0.004)
+ oracle     1266 1.38 1.38 0.995 (0.014)  0.683 (0.004) 0.766 (0.005)
+ current_em 1266 1.38 1.39 0.920 (0.016)  0.625 (0.005) 0.702 (0.005)
+ frailty_em 1266 1.38 1.39 0.904 (0.017)  0.626 (0.005) 0.706 (0.004)
+ shared_em  1266 1.38 1.38 0.981 (0.020)  0.630 (0.006) 0.710 (0.004)
+ oracle_em  1266 1.38 1.38 0.997 (0.013)  0.684 (0.005) 0.766 (0.004)
  next_slope    next_auc      next_obs next_pred death1_slope 
  0.971 (0.032) 0.758 (0.005) 0.288    0.290     0.978 (0.063)
  0.990 (0.033) 0.761 (0.005) 0.288    0.290     0.988 (0.061)
  0.947 (0.033) 0.762 (0.005) 0.288    0.287     0.960 (0.057)
  0.984 (0.026) 0.818 (0.004) 0.288    0.285     0.956 (0.067)
-   shared - current: count slope 0.046 (0.008)   next-event slope -0.024 (0.006)
-   shared - frailty: count slope 0.058 (0.011)   next-event slope -0.043 (0.005)
-   shared - oracle : count slope -0.036 (0.016)   next-event slope -0.037 (0.022)
+ 0.955 (0.031) 0.758 (0.005) 0.288    0.290     0.966 (0.061)
+ 0.974 (0.032) 0.761 (0.005) 0.288    0.289     0.976 (0.059)
+ 0.936 (0.033) 0.762 (0.005) 0.288    0.287     0.951 (0.056)
+ 0.984 (0.026) 0.818 (0.004) 0.288    0.286     0.956 (0.066)
+   shared     - current   : count slope 0.067 (0.017)   next-event slope -0.024 (0.006)   next-event AUC 0.004 (0.001)   death AUC 0.009 (0.002)
+   shared     - frailty   : count slope 0.081 (0.013)   next-event slope -0.043 (0.005)   next-event AUC 0.001 (0.001)   death AUC 0.007 (0.002)
+   shared     - oracle    : count slope -0.010 (0.020)   next-event slope -0.037 (0.022)   next-event AUC -0.056 (0.003)   death AUC -0.053 (0.004)
+   shared_em  - current_em: count slope 0.061 (0.014)   next-event slope -0.019 (0.006)   next-event AUC 0.004 (0.001)   death AUC 0.009 (0.002)
+   shared_em  - frailty_em: count slope 0.077 (0.009)   next-event slope -0.038 (0.005)   next-event AUC 0.001 (0.001)   death AUC 0.005 (0.002)
+   shared_em  - oracle_em : count slope -0.016 (0.018)   next-event slope -0.049 (0.022)   next-event AUC -0.056 (0.003)   death AUC -0.055 (0.004)
+   current_em - current   : count slope 0.002 (0.007)   next-event slope -0.016 (0.002)   next-event AUC -0.000 (0.000)   death AUC -0.002 (0.001)
+   frailty_em - frailty   : count slope 0.001 (0.006)   next-event slope -0.016 (0.002)   next-event AUC -0.000 (0.000)   death AUC -0.000 (0.001)
+   shared_em  - shared    : count slope -0.003 (0.008)   next-event slope -0.012 (0.002)   next-event AUC -0.000 (0.000)   death AUC -0.002 (0.001)
+   oracle_em  - oracle    : count slope 0.002 (0.002)   next-event slope -0.000 (0.001)   next-event AUC -0.000 (0.000)   death AUC 0.000 (0.001)
 -- discharge 3 --
- method  n   obs  pred count_slope_mc auc_ge2       auc_death6    next_slope   
- current 803 1.34 1.37 0.865 (0.042)  0.589 (0.005) 0.721 (0.006) 0.898 (0.027)
- frailty 803 1.34 1.35 0.891 (0.053)  0.598 (0.006) 0.729 (0.005) 0.965 (0.029)
- shared  803 1.34 1.35 0.935 (0.057)  0.592 (0.005) 0.738 (0.005) 0.927 (0.028)
- oracle  803 1.34 1.35 0.965 (0.035)  0.640 (0.007) 0.806 (0.005) 0.967 (0.027)
- next_auc      next_obs next_pred death1_slope 
- 0.703 (0.004) 0.338    0.336     1.063 (0.067)
- 0.713 (0.004) 0.338    0.336     1.081 (0.062)
- 0.717 (0.004) 0.338    0.335     1.019 (0.056)
- 0.776 (0.004) 0.338    0.336     1.036 (0.035)
-   shared - current: count slope 0.069 (0.028)   next-event slope 0.028 (0.011)
-   shared - frailty: count slope 0.043 (0.015)   next-event slope -0.038 (0.009)
-   shared - oracle : count slope -0.030 (0.037)   next-event slope -0.040 (0.028)
+ method     n   obs  pred count_slope_mc auc_ge2       auc_death6   
+ current    803 1.34 1.37 0.877 (0.040)  0.589 (0.005) 0.724 (0.005)
+ frailty    803 1.34 1.35 0.880 (0.053)  0.592 (0.006) 0.727 (0.005)
+ shared     803 1.34 1.35 0.942 (0.053)  0.596 (0.005) 0.739 (0.004)
+ oracle     803 1.34 1.35 0.967 (0.035)  0.641 (0.007) 0.807 (0.005)
+ current_em 803 1.34 1.37 0.866 (0.039)  0.589 (0.005) 0.720 (0.005)
+ frailty_em 803 1.34 1.35 0.887 (0.053)  0.597 (0.007) 0.730 (0.005)
+ shared_em  803 1.34 1.35 0.914 (0.052)  0.597 (0.006) 0.742 (0.004)
+ oracle_em  803 1.34 1.35 0.964 (0.036)  0.640 (0.007) 0.806 (0.005)
+ next_slope    next_auc      next_obs next_pred death1_slope 
+ 0.898 (0.027) 0.703 (0.004) 0.338    0.336     1.063 (0.067)
+ 0.965 (0.029) 0.713 (0.004) 0.338    0.336     1.081 (0.062)
+ 0.927 (0.028) 0.717 (0.004) 0.338    0.335     1.019 (0.056)
+ 0.967 (0.027) 0.776 (0.004) 0.338    0.336     1.036 (0.035)
+ 0.882 (0.026) 0.703 (0.004) 0.338    0.335     1.047 (0.065)
+ 0.947 (0.028) 0.713 (0.004) 0.338    0.335     1.066 (0.060)
+ 0.914 (0.027) 0.717 (0.004) 0.338    0.334     1.007 (0.055)
+ 0.967 (0.027) 0.776 (0.004) 0.338    0.336     1.035 (0.034)
+   shared     - current   : count slope 0.065 (0.029)   next-event slope 0.028 (0.011)   next-event AUC 0.014 (0.002)   death AUC 0.015 (0.004)
+   shared     - frailty   : count slope 0.062 (0.021)   next-event slope -0.038 (0.009)   next-event AUC 0.004 (0.001)   death AUC 0.012 (0.003)
+   shared     - oracle    : count slope -0.025 (0.030)   next-event slope -0.040 (0.028)   next-event AUC -0.059 (0.004)   death AUC -0.067 (0.006)
+   shared_em  - current_em: count slope 0.048 (0.023)   next-event slope 0.032 (0.010)   next-event AUC 0.014 (0.002)   death AUC 0.022 (0.004)
+   shared_em  - frailty_em: count slope 0.027 (0.021)   next-event slope -0.033 (0.008)   next-event AUC 0.004 (0.001)   death AUC 0.012 (0.004)
+   shared_em  - oracle_em : count slope -0.050 (0.031)   next-event slope -0.052 (0.028)   next-event AUC -0.059 (0.004)   death AUC -0.065 (0.004)
+   current_em - current   : count slope -0.010 (0.011)   next-event slope -0.016 (0.002)   next-event AUC 0.000 (0.000)   death AUC -0.004 (0.001)
+   frailty_em - frailty   : count slope 0.007 (0.021)   next-event slope -0.018 (0.002)   next-event AUC -0.000 (0.000)   death AUC 0.003 (0.003)
+   shared_em  - shared    : count slope -0.028 (0.012)   next-event slope -0.012 (0.002)   next-event AUC -0.000 (0.000)   death AUC 0.003 (0.002)
+   oracle_em  - oracle    : count slope -0.003 (0.005)   next-event slope 0.000 (0.001)   next-event AUC 0.000 (0.000)   death AUC -0.000 (0.001)
 -- fits (mean over replicates) --
-   method    age   sex episode theta long_gap long_score   G11 G11_unc
-1 current 0.0244 0.251   0.287   NaN    0.318        NaN 0.377     NaN
-2 frailty 0.0300 0.312   0.242 0.235    0.318        NaN 0.377     NaN
-3  oracle 0.0302 0.307   0.246   NaN    0.401      0.798 0.248     NaN
-4  shared 0.0300 0.312   0.242 0.235    0.403      0.858 0.243   0.348
-   shared, correction: exact 12 
+      method    age   sex episode theta long_gap long_score   G11 G11_unc
+1    current 0.0244 0.251   0.287   NaN    0.318        NaN 0.377     NaN
+2 current_em 0.0244 0.251   0.287   NaN    0.327        NaN 0.375     NaN
+3    frailty 0.0300 0.312   0.242 0.235    0.318        NaN 0.377     NaN
+4 frailty_em 0.0300 0.312   0.242 0.235    0.326        NaN 0.375     NaN
+5     oracle 0.0302 0.307   0.246   NaN    0.401      0.798 0.248     NaN
+6  oracle_em 0.0302 0.307   0.246   NaN    0.401      0.797 0.248     NaN
+7     shared 0.0300 0.312   0.242 0.235    0.403      0.858 0.243   0.348
+8  shared_em 0.0300 0.312   0.242 0.235    0.408      0.856 0.241   0.347
+  em_iterations fit_secs n_censored
+1           NaN      NaN        NaN
+2          71.8     46.8        406
+3           NaN      NaN        NaN
+4          65.2     42.0        406
+5           NaN      NaN        NaN
+6          64.8     38.6        406
+7           NaN      NaN        NaN
+8          72.0     41.4        406
+   shared: correction exact 12; frailty_score kept in 12 of 12, its coefficient 0.59 to 1.23
+   shared_em: correction exact 12; frailty_score kept in 12 of 12, its coefficient 0.58 to 1.22
+   fitBJM(): 48 of 48 fits converged
 
-================ S5, 300 training patients : 12 replicates ================
+================ S5, 300 training patients : current 12, frailty 12, shared 12, current_em 12, frailty_em 12, shared_em 12 replicates ================
 -- discharge 2 --
- method  n    obs  pred count_slope_mc auc_ge2       auc_death6   
- current 1266 1.38 1.36 0.878 (0.020)  0.618 (0.003) 0.701 (0.005)
- frailty 1266 1.38 1.35 0.880 (0.023)  0.626 (0.004) 0.705 (0.005)
- shared  1266 1.38 1.35 0.932 (0.022)  0.624 (0.005) 0.709 (0.004)
+ method     n    obs  pred count_slope_mc auc_ge2       auc_death6   
+ current    1266 1.38 1.36 0.870 (0.023)  0.619 (0.004) 0.702 (0.005)
+ frailty    1266 1.38 1.35 0.878 (0.020)  0.625 (0.004) 0.706 (0.004)
+ shared     1266 1.38 1.35 0.934 (0.023)  0.628 (0.005) 0.710 (0.004)
+ current_em 1266 1.38 1.36 0.881 (0.022)  0.620 (0.004) 0.700 (0.005)
+ frailty_em 1266 1.38 1.36 0.874 (0.024)  0.624 (0.004) 0.706 (0.004)
+ shared_em  1266 1.38 1.35 0.916 (0.021)  0.622 (0.005) 0.709 (0.004)
  next_slope    next_auc      next_obs next_pred death1_slope 
  0.972 (0.048) 0.757 (0.005) 0.288    0.284     0.911 (0.046)
  0.986 (0.049) 0.760 (0.005) 0.288    0.283     0.915 (0.044)
  0.938 (0.048) 0.761 (0.005) 0.288    0.281     0.886 (0.040)
-   shared - current: count slope 0.054 (0.012)   next-event slope -0.034 (0.012)
-   shared - frailty: count slope 0.051 (0.012)   next-event slope -0.048 (0.008)
+ 0.954 (0.047) 0.757 (0.005) 0.288    0.283     0.900 (0.045)
+ 0.969 (0.048) 0.759 (0.005) 0.288    0.283     0.905 (0.043)
+ 0.926 (0.048) 0.760 (0.005) 0.288    0.281     0.878 (0.039)
+   shared     - current   : count slope 0.065 (0.013)   next-event slope -0.034 (0.012)   next-event AUC 0.003 (0.001)   death AUC 0.008 (0.003)
+   shared     - frailty   : count slope 0.057 (0.011)   next-event slope -0.048 (0.008)   next-event AUC 0.001 (0.001)   death AUC 0.004 (0.002)
+   shared_em  - current_em: count slope 0.035 (0.010)   next-event slope -0.028 (0.011)   next-event AUC 0.003 (0.001)   death AUC 0.008 (0.002)
+   shared_em  - frailty_em: count slope 0.042 (0.008)   next-event slope -0.043 (0.008)   next-event AUC 0.001 (0.001)   death AUC 0.002 (0.002)
+   current_em - current   : count slope 0.012 (0.005)   next-event slope -0.018 (0.004)   next-event AUC -0.000 (0.000)   death AUC -0.002 (0.001)
+   frailty_em - frailty   : count slope -0.004 (0.008)   next-event slope -0.017 (0.004)   next-event AUC -0.000 (0.000)   death AUC 0.001 (0.001)
+   shared_em  - shared    : count slope -0.019 (0.008)   next-event slope -0.013 (0.005)   next-event AUC -0.000 (0.000)   death AUC -0.001 (0.001)
 -- discharge 3 --
- method  n   obs  pred count_slope_mc auc_ge2       auc_death6    next_slope   
- current 803 1.34 1.33 0.810 (0.044)  0.588 (0.005) 0.717 (0.006) 0.894 (0.037)
- frailty 803 1.34 1.31 0.820 (0.050)  0.588 (0.006) 0.729 (0.005) 0.949 (0.041)
- shared  803 1.34 1.31 0.829 (0.049)  0.583 (0.007) 0.737 (0.005) 0.903 (0.037)
- next_auc      next_obs next_pred death1_slope 
- 0.703 (0.004) 0.338    0.328     0.993 (0.069)
- 0.711 (0.004) 0.338    0.327     0.994 (0.059)
- 0.714 (0.005) 0.338    0.326     0.936 (0.050)
-   shared - current: count slope 0.018 (0.028)   next-event slope 0.009 (0.012)
-   shared - frailty: count slope 0.009 (0.020)   next-event slope -0.046 (0.010)
+ method     n   obs  pred count_slope_mc auc_ge2       auc_death6   
+ current    803 1.34 1.34 0.807 (0.047)  0.584 (0.005) 0.715 (0.006)
+ frailty    803 1.34 1.31 0.818 (0.045)  0.587 (0.005) 0.729 (0.004)
+ shared     803 1.34 1.31 0.850 (0.051)  0.588 (0.007) 0.738 (0.005)
+ current_em 803 1.34 1.34 0.800 (0.044)  0.585 (0.005) 0.719 (0.005)
+ frailty_em 803 1.34 1.31 0.827 (0.048)  0.587 (0.005) 0.730 (0.004)
+ shared_em  803 1.34 1.31 0.849 (0.052)  0.585 (0.006) 0.737 (0.004)
+ next_slope    next_auc      next_obs next_pred death1_slope 
+ 0.894 (0.037) 0.703 (0.004) 0.338    0.328     0.993 (0.069)
+ 0.949 (0.041) 0.711 (0.004) 0.338    0.327     0.994 (0.059)
+ 0.903 (0.037) 0.714 (0.005) 0.338    0.326     0.936 (0.050)
+ 0.875 (0.036) 0.703 (0.004) 0.338    0.327     0.982 (0.068)
+ 0.930 (0.041) 0.711 (0.004) 0.338    0.327     0.985 (0.059)
+ 0.889 (0.036) 0.714 (0.005) 0.338    0.326     0.929 (0.050)
+   shared     - current   : count slope 0.043 (0.021)   next-event slope 0.009 (0.012)   next-event AUC 0.011 (0.002)   death AUC 0.023 (0.005)
+   shared     - frailty   : count slope 0.032 (0.013)   next-event slope -0.046 (0.010)   next-event AUC 0.003 (0.001)   death AUC 0.008 (0.002)
+   shared_em  - current_em: count slope 0.049 (0.023)   next-event slope 0.014 (0.011)   next-event AUC 0.011 (0.002)   death AUC 0.018 (0.004)
+   shared_em  - frailty_em: count slope 0.022 (0.018)   next-event slope -0.041 (0.010)   next-event AUC 0.003 (0.001)   death AUC 0.007 (0.003)
+   current_em - current   : count slope -0.007 (0.009)   next-event slope -0.019 (0.004)   next-event AUC -0.000 (0.000)   death AUC 0.004 (0.002)
+   frailty_em - frailty   : count slope 0.009 (0.018)   next-event slope -0.019 (0.004)   next-event AUC -0.000 (0.000)   death AUC 0.000 (0.003)
+   shared_em  - shared    : count slope -0.001 (0.008)   next-event slope -0.014 (0.005)   next-event AUC -0.000 (0.000)   death AUC -0.001 (0.002)
 -- fits (mean over replicates) --
-   method    age   sex episode theta long_gap long_score   G11 G11_unc
-1 current 0.0248 0.230   0.294   NaN    0.318        NaN 0.379     NaN
-2 frailty 0.0302 0.286   0.249 0.228    0.318        NaN 0.379     NaN
-3  shared 0.0302 0.286   0.249 0.228    0.400      0.923 0.240   0.352
-   shared, correction: exact 11, NA 1 
+      method    age   sex episode theta long_gap long_score   G11 G11_unc
+1    current 0.0248 0.230   0.294   NaN    0.318        NaN 0.379     NaN
+2 current_em 0.0248 0.230   0.294   NaN    0.330        NaN 0.379     NaN
+3    frailty 0.0302 0.286   0.249 0.228    0.318        NaN 0.379     NaN
+4 frailty_em 0.0302 0.286   0.249 0.228    0.330        NaN 0.379     NaN
+5     shared 0.0302 0.286   0.249 0.228    0.400      0.923 0.240   0.352
+6  shared_em 0.0302 0.286   0.249 0.228    0.408      0.923 0.239   0.353
+  em_iterations fit_secs n_censored
+1           NaN      NaN        NaN
+2          96.8     6.26       60.7
+3           NaN      NaN        NaN
+4          79.2     5.33       60.7
+5           NaN      NaN        NaN
+6          87.2     5.85       60.7
+   shared: correction exact 11, NA 1; frailty_score kept in 11 of 12, its coefficient 0.40 to 1.39
+   shared_em: correction exact 11, NA 1; frailty_score kept in 11 of 12, its coefficient 0.43 to 1.36
+   fitBJM(): 36 of 36 fits converged
+   warning, shared_em replicate 11: The frailty score's coefficient for `biomarker` (25.7) would take more than 99% of the random intercept's variance: the survival sub-model's frailty (variance theta = 0.00338) is too weak to tell how the biomarker depends on it. It was fit without `frailty_score`.
