@@ -37,7 +37,10 @@
 #' probability, the model is evaluated at its midpoint, and the event time
 #' reported is uniform within it, so that summaries of the drawn event times
 #' (e.g. the share before a given time) are not biased by rounding to the
-#' midpoints.
+#' midpoints. The grid ends with an open interval holding the rest of the
+#' survival probability (see \code{\link{predictRisk}}); an event time
+#' drawn there lies beyond the last edge, and is drawn from the survival
+#' sub-model given that when \code{max_event_time} is later still.
 #'
 #' Past the last follow-up time of the data \code{survivalSub()} was fit
 #' on, the event-time distribution rests on an extrapolated baseline hazard
@@ -274,8 +277,16 @@ simulateTrajectory <- function(data_predict_all, long_fit_all, survival_fit_all,
   edges <- equal_mass_edges(data_predict_all, long_fit_all, survival_fit_all,
                             prediction_time, upper_bound, bandcount2 + 1)
   if (max_event_time < upper_bound) edges <- sort(unique(c(edges, max_event_time)))
-  l_grid <- (edges[-1] + edges[-length(edges)]) / 2
-  S_T_grid <- marginalT(data_predict_all, long_fit_all, survival_fit_all, l_i = edges)
+  ### and the open cell beyond the grid, holding the rest of the survival
+  ### probability (see prepare_infinity_grid()). It used to be left out, so
+  ### that when the grid ended early (a flat extrapolated baseline hazard)
+  ### too few draws were event-free.
+  S_edges <- marginal_survival(data_predict_all, long_fit_all, survival_fit_all, l_i = edges)
+  S_T_grid <- rbind(-diff(S_edges), S_edges[length(edges), , drop = FALSE])
+  edges <- c(edges, Inf)
+  l_grid <- cell_points(edges)
+  open_cell <- length(l_grid)
+  surv_setup <- conditional_survival_setup(data_predict_all, long_fit_all, survival_fit_all)
   ### the event time the model is evaluated at: past max_event_time, the
   ### patient is taken to follow the trajectory of an event at max_event_time
   l_model <- pmin(l_grid, max_event_time)
@@ -415,8 +426,16 @@ simulateTrajectory <- function(data_predict_all, long_fit_all, survival_fit_all,
       Y[, s] <- mu_fut_cells[[j]][, k] + Z_fut %*% b + stats::rnorm(length(r_fut), sd = sqrt(r_fut))
     }
 
-    event <- as.numeric(l_grid[drawn$k] <= max_event_time)
-    event_time <- ifelse(event == 1, stats::runif(n_sim, edges[drawn$k], edges[drawn$k + 1]), max_event_time)
+    ### uniform within the drawn interval; in the open cell, from the
+    ### survival sub-model beyond it, needed only when max_event_time is later
+    ### (Inf if the extrapolated hazard is 0: the event never comes)
+    in_open <- drawn$k == open_cell
+    event_time <- stats::runif(n_sim, edges[drawn$k], ifelse(in_open, edges[drawn$k], edges[drawn$k + 1]))
+    event_time[in_open] <- if (max_event_time > upper_bound) {
+      draw_beyond_grid(surv_setup, p, sum(in_open), upper_bound)
+    } else Inf
+    event <- as.numeric(is.finite(event_time) & event_time <= max_event_time)
+    event_time <- ifelse(event == 1, event_time, max_event_time)
     res <- data.frame(rep(patient_ids[p], n_sim * n_times),
                       rep(seq_len(n_sim), each = n_times),
                       rep(times, n_sim),

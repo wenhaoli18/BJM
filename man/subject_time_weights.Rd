@@ -32,7 +32,8 @@ probabilities), \code{log_w} (cells x types) and \code{types}.
 \description{
 \eqn{\log [f(Y \mid T, D) P(D \mid T) P(T \in \text{cell})]}
 on a grid of cells tiling \eqn{(L, R]}, or \eqn{(L, \infty)} for
-\eqn{R = \infty} (the equal-probability grid of \code{predictRisk()}).
+\eqn{R = \infty} (the equal-probability grid of \code{predictRisk()},
+whose last cell is open and evaluated at its lower edge).
 Without competing risks there is one column; with them one column per
 event type in \code{types} -- the known one, or both when \code{D} is
 \code{NA}. Shared by \code{imputeEventTime()} and

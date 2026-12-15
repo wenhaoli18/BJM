@@ -669,8 +669,9 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
   if (tail_mass > 0) {
     warning(sprintf(paste0(
       "The survival sub-model's extrapolated baseline hazard is so flat that up to %.1f%% of a censored ",
-      "subject's conditional survival probability lies beyond the integration cap (20 x the last follow-up); ",
-      "the imputed event times ignore it. An external tail (survivalSubExternal()) can help."), tail_mass),
+      "subject's conditional survival probability lies beyond the end of the integration grid (20 x the ",
+      "last follow-up); without an event-time cap (event_time_cap = Inf) the imputed event times there are ",
+      "set to that end. An external tail (survivalSubExternal()) can help."), tail_mass),
       call. = FALSE)
   }
   pooled <- if (n_imputations > 1) poolLongitudinalSub(long_fit_all_list)

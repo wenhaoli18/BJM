@@ -360,12 +360,16 @@ test_that("the denominator grid starts at prediction_time and holds equal mass p
   upper <- integration_upper_bound(d, f$long_fit_all, f$survival_fit_all, prediction_time = 5)
   grid <- prepare_infinity_grid(d, f$long_fit_all, f$survival_fit_all, 5, upper, bandcount2 = 20)
   edges <- grid$predict.time.infinity.1
-  expect_equal(range(edges), c(5, upper))
+  expect_equal(range(edges[is.finite(edges)]), c(5, upper))
+  expect_equal(edges[length(edges)], Inf)
   expect_true(all(diff(edges) > 0))
-  # one patient here, so every interval carries (almost) the same share of
-  # that patient's survival mass beyond prediction_time
+  # one patient here, so every interval but the open last one carries
+  # (almost) the same share of that patient's survival mass beyond
+  # prediction_time; the open one holds the rest of it
   mass <- grid$S_T_all_infinity[, 1]
-  expect_lt(max(mass) / min(mass), 1.5)
+  finite_mass <- mass[-length(mass)]
+  expect_lt(max(finite_mass) / min(finite_mass), 1.5)
+  expect_equal(sum(mass), c(marginal_survival(d, f$long_fit_all, f$survival_fit_all, l_i = 5)))
 })
 
 test_that("the numerator grid covers exactly the prediction window", {

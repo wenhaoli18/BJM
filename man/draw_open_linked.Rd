@@ -34,6 +34,8 @@ patient of the open episode's event time and type and the patient's
 frailty, from their joint posterior given the earlier episodes and the
 open episode's biomarkers (see \code{linked_setup()}), on the event-time
 grid \code{simulateTrajectory()} uses (event time uniform within its
-interval). The later episodes are then drawn given that frailty.
+interval; for the open cell beyond the grid, from the survival
+sub-model given the frailty, see \code{draw_beyond_grid()}). The later
+episodes are then drawn given that frailty.
 }
 \keyword{internal}
