@@ -138,7 +138,8 @@ covariance estimated jointly.</p>
 <span>  <span class="va">n_grid</span>,</span>
 <span>  <span class="va">max_iter</span>,</span>
 <span>  <span class="va">tol</span>,</span>
-<span>  <span class="va">start_fit</span></span>
+<span>  <span class="va">start_fit</span>,</span>
+<span>  time_variable <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -204,6 +205,14 @@ log-likelihood taken as convergence.</p></dd>
 <dt id="arg-start-fit">start_fit<a class="anchor" aria-label="anchor" href="#arg-start-fit"></a></dt>
 <dd><p>A <code><a href="longitudinalSub.html">longitudinalSub()</a></code> fit with the same formulas,
 used for the design (terms, contrasts) and as the starting value.</p></dd>
+
+
+<dt id="arg-time-variable">time_variable<a class="anchor" aria-label="anchor" href="#arg-time-variable"></a></dt>
+<dd><p>Name of the measurement-time column. Biomarkers whose
+formula has backward-time terms (see <code><a href="backward_time_variables.html">backward_time_variables()</a></code>)
+see the backward time capped at <code>tau</code> rather than the event time,
+and a censored subject's states then run up to <code>tau</code> plus its last
+measurement time.</p></dd>
 
 </dl></div>
     <div class="section level2">

@@ -60,7 +60,7 @@
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">set_event_time_cap</span><span class="op">(</span><span class="va">long_fit_all</span>, <span class="va">tau</span><span class="op">)</span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">set_event_time_cap</span><span class="op">(</span><span class="va">long_fit_all</span>, <span class="va">tau</span>, backward <span class="op">=</span> <span class="cn">NULL</span>, time_variable <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">set_event_time_cap_glm</span><span class="op">(</span><span class="va">survival_fit_all</span>, <span class="va">tau</span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -75,6 +75,16 @@
 
 <dt id="arg-tau">tau<a class="anchor" aria-label="anchor" href="#arg-tau"></a></dt>
 <dd><p>The cap (nothing is recorded when it is infinite).</p></dd>
+
+
+<dt id="arg-backward">backward<a class="anchor" aria-label="anchor" href="#arg-backward"></a></dt>
+<dd><p>For each biomarker, whether its backward-time terms see
+the backward time capped at <code>tau</code> (see
+<code><a href="capped_model_frame.html">capped_model_frame()</a></code>); <code>NULL</code> for none.</p></dd>
+
+
+<dt id="arg-time-variable">time_variable<a class="anchor" aria-label="anchor" href="#arg-time-variable"></a></dt>
+<dd><p>The measurement-time variable.</p></dd>
 
 
 <dt id="arg-survival-fit-all">survival_fit_all<a class="anchor" aria-label="anchor" href="#arg-survival-fit-all"></a></dt>

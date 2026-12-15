@@ -41,6 +41,7 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/auto_tune_bandcount.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/auto_tune_marker_bandcount3.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/backwardTimeBasis.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/backward_time_variables.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/bandcount_auto_start.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/barnard_rubin_df.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/box_prob_quadrature.html</loc></url>
@@ -55,6 +56,7 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/calibration_groups.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/calibration_groups_interval.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/cap_event_time.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/capped_model_frame.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/censored_cells.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/censored_em.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/censored_em_diagnostics.html</loc></url>
@@ -110,6 +112,7 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/event_time_posterior.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/event_time_vline.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/exp_shifted.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/extrapolated_cells.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/extrapolation_slope.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/fill_event_time.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/fitBJM.html</loc></url>
@@ -262,6 +265,7 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/unlabeled_alpha.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/unsafe_formula_calls.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/updateFrailty.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/uses_event_time_directly.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/warn_few_event_type.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/warn_unsafe_formula_terms.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/window_status_probs.html</loc></url>

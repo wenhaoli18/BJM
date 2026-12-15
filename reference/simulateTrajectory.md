@@ -246,12 +246,12 @@ sims <- simulateTrajectory(history, fit, prediction_time = 3, times = seq(3, 8, 
                            n_sim = 200, seed = 1)
 head(sims)
 #>   id sim year event_time event  serBilir  albumin
-#> 1  2   1  3.0    10.6962     1 0.4593926 3.311274
-#> 2  2   1  3.5    10.6962     1 1.4367695 3.267946
-#> 3  2   1  4.0    10.6962     1 1.2061787 3.214332
-#> 4  2   1  4.5    10.6962     1 1.4083565 3.396605
-#> 5  2   1  5.0    10.6962     1 1.3602560 3.113554
-#> 6  2   1  5.5    10.6962     1 1.9466664 2.940936
+#> 1  2   1  3.0   7.757374     1 0.5885149 3.301899
+#> 2  2   1  3.5   7.757374     1 1.5938092 3.261646
+#> 3  2   1  4.0   7.757374     1 1.3898049 3.211116
+#> 4  2   1  4.5   7.757374     1 1.6190460 3.396300
+#> 5  2   1  5.0   7.757374     1 1.5977331 3.116499
+#> 6  2   1  5.5   7.757374     1 2.2116302 2.947050
 
 # Covariates after the last row are carried forward unless
 # future_covariates sets them from a given time on. Age at entry does not
@@ -262,15 +262,15 @@ sims_older <- simulateTrajectory(history, fit, prediction_time = 3, times = seq(
                                  n_sim = 200, seed = 1,
                                  future_covariates = data.frame(year = 5, age = history$age[1] + 10))
 tapply(sims_older$serBilir - sims$serBilir, sims$year, mean, na.rm = TRUE)
-#>          3        3.5          4        4.5          5        5.5          6 
-#>  0.0000000  0.0000000  0.0000000  0.0000000 -0.1294396 -0.1294396 -0.1294396 
-#>        6.5          7        7.5          8 
-#> -0.1294396 -0.1294396 -0.1294396 -0.1294396 
+#>         3       3.5         4       4.5         5       5.5         6       6.5 
+#>  0.000000  0.000000  0.000000  0.000000 -0.130294 -0.130294 -0.130294 -0.130294 
+#>         7       7.5         8 
+#> -0.130294 -0.130294 -0.130294 
 
 # Probability of an event within 2 years, from the draws
 first <- sims[!duplicated(sims$sim), ]
 mean(first$event == 1 & first$event_time <= 5)
-#> [1] 0.04
+#> [1] 0.045
 
 # A new synthetic patient: baseline covariates only, biomarkers NA
 new_patient <- data.frame(id = "new", year = 0, age = 50, sex = 1,

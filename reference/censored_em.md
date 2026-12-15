@@ -44,7 +44,8 @@ censored_em(
   n_grid,
   max_iter,
   tol,
-  start_fit
+  start_fit,
+  time_variable = NULL
 )
 ```
 
@@ -109,6 +110,15 @@ censored_em(
   [`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
   fit with the same formulas, used for the design (terms, contrasts) and
   as the starting value.
+
+- time_variable:
+
+  Name of the measurement-time column. Biomarkers whose formula has
+  backward-time terms (see
+  [`backward_time_variables()`](https://wenhaoli18.github.io/BJM/reference/backward_time_variables.md))
+  see the backward time capped at `tau` rather than the event time, and
+  a censored subject's states then run up to `tau` plus its last
+  measurement time.
 
 ## Value
 

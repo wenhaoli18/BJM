@@ -86,6 +86,27 @@ Without the cap (`event_time_cap = Inf`) the event-time effect of
 `long_sub_fixed` is extrapolated there instead, and a term linear in
 \\T\\ can drift.
 
+A term in the backward time \\u = T - s\\ (a term whose expression uses
+both the event time and `time_variable`, such as
+`I(exp(-(years - year)/2))` or those of
+[`backwardTimeBasis`](https://wenhaoli18.github.io/BJM/reference/backwardTimeBasis.md))
+has its own follow-up: backward times up to \\\tau\\ are observed at
+every visit time \\s\\. Such a term is evaluated at \\\min(T - s,
+\tau)\\, not at \\\min(T, \tau) - s\\, which would place every censored
+subject's visits at most \\\tau - s\\ before the event and so make their
+late visits look close to it. The biomarker's mean then still changes
+with \\T\\ up to \\s + \tau\\, so the survival sub-model's extrapolated
+tail on \\(\tau, \tau + s\]\\ enters the fit (a censored subject's EM
+states run up to \\\tau\\ plus its last visit time) and predictions
+within the follow-up. Terms in \\T\\ alone (`I(exp(-years/3))`,
+`log(years)`, and interactions such as `year:years`) are held at
+\\\min(T, \tau)\\. With `method = "sem"`, whose
+[`nlme::lme()`](https://rdrr.io/pkg/nlme/man/lme.html) fits see a single
+event-time column, a formula that uses the event time both directly and
+through the backward time keeps \\\min(T, \tau)\\ for every term (with a
+message); write the direct terms through `survival_variable_all` to
+avoid this.
+
 **How well it works.** In simulations from a joint model in which the
 biomarker drives the hazard (so that the backward model's \\f(Y \mid
 T)\\ is only an approximation), with 60% of 500 subjects censored by 2-6
@@ -207,7 +228,9 @@ fitBJM(
 
   Event times beyond it enter the sub-models at it (see Description); by
   default the survival sub-model's last follow-up time. `Inf` for no
-  cap.
+  cap. A cap beyond the last follow-up (or `Inf`) makes the fit
+  integrate over the survival sub-model's extrapolated tail up to the
+  cap, so the fit then depends on that extrapolation.
 
 - n_burnin:
 
@@ -340,18 +363,18 @@ fit
 #> Backward joint model (fitBJM, exact EM)
 #> 
 #>   169 subjects with an event, 143 censored; event time held constant beyond 14.31
-#>   EM converged after 51 iterations; observed-data log-likelihood -1357.88 (10 parameters)
+#>   EM converged after 48 iterations; observed-data log-likelihood -1358.62 (10 parameters)
 #> 
 #> Longitudinal sub-model, fixed effects (maximum likelihood):
 #> 
 #>   [1] serBilir
 #>                         estimate std_error
-#> (Intercept)              0.38210  0.251800
-#> year                     0.01323  0.014090
-#> age                     -0.01303  0.004008
-#> sex                     -0.06804  0.129600
-#> I(exp(-years/5))         2.70400  0.163900
-#> I(year * exp(-years/5))  0.74270  0.057360
+#> (Intercept)              0.37690  0.251800
+#> year                     0.03309  0.012960
+#> age                     -0.01310  0.004007
+#> sex                     -0.06973  0.129600
+#> I(exp(-years/5))         2.72900  0.163600
+#> I(year * exp(-years/5))  0.69070  0.053230
 #> 
 #> predict(x, newdata, prediction_time, horizon) makes dynamic predictions.
 
@@ -367,7 +390,7 @@ predict(fit, newdata = history, prediction_time = 3, horizon = 3)
 #> -----------------------------------------------------------------
 #> 
 #>  Subject Risk Prob
-#>        2    0.1816
+#>        2    0.1799
 #> 
 #> =================================================================
 #> 
@@ -380,14 +403,14 @@ fit_ns <- fitBJM(pbc3_surv, pbc3, Surv(years, status3) ~ age + sex,
                  long_sub_random = ~ year | id, time_variable = "year")
 c(exp = fit$loglik - fit$n_parameters, ns = fit_ns$loglik - fit_ns$n_parameters)  # -AIC / 2
 #>       exp        ns 
-#> -1367.875 -1364.286 
+#> -1368.617 -1364.286 
 
 # compare with the usual fit on the subjects with an event
 usual <- longitudinalSub(pbc3[pbc3$status3 == 1, ],
                          list(serBilir ~ year + age + sex + years + years * year),
                          list(~ year | id))
 observedLongLogLik(fit, pbc3_surv, pbc3, time_variable = "year")
-#> [1] -1357.886
+#> [1] -1358.626
 observedLongLogLik(list(long_fit_all = usual, survival_fit_all = fit$survival_fit_all),
                    pbc3_surv, pbc3, time_variable = "year")
 #> [1] -1573.894

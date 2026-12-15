@@ -3,11 +3,31 @@
 \(T &amp;gt; C\): its Breslow jumps in \((C, \tau]\), merged into at most
 n_grid cells of about equal probability (each at its
 probability-weighted mean time), and the probability beyond \(\tau\)
-at \(\tau\)."><meta property="og:description" content="The survival sub-model's distribution of \(T\) given
+at \(\tau\).
+A cap beyond the last tabulated time (event_time_cap larger than
+the last follow-up, or Inf) leaves a stretch with no Breslow
+jumps, where the baseline is extrapolated (cumulative_baseline_at()).
+Its probability is spread over n_tail cells of equal probability;
+with tau = Inf they reach out to where the conditional survival
+falls below tail_prob (at most max_multiple times the last
+time), the rest going to the last cell. Earlier this stretch got no cell:
+its probability was dropped and the rest renormalized, and with
+tau = Inf (where \(S(\tau) = 0\)) every censored subject was
+placed in \((C, \tau]\)."><meta property="og:description" content="The survival sub-model's distribution of \(T\) given
 \(T &amp;gt; C\): its Breslow jumps in \((C, \tau]\), merged into at most
 n_grid cells of about equal probability (each at its
 probability-weighted mean time), and the probability beyond \(\tau\)
-at \(\tau\)."></head><body>
+at \(\tau\).
+A cap beyond the last tabulated time (event_time_cap larger than
+the last follow-up, or Inf) leaves a stretch with no Breslow
+jumps, where the baseline is extrapolated (cumulative_baseline_at()).
+Its probability is spread over n_tail cells of equal probability;
+with tau = Inf they reach out to where the conditional survival
+falls below tail_prob (at most max_multiple times the last
+time), the rest going to the last cell. Earlier this stretch got no cell:
+its probability was dropped and the rest renormalized, and with
+tau = Inf (where \(S(\tau) = 0\)) every censored subject was
+placed in \((C, \tau]\)."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -68,11 +88,30 @@ at \(\tau\)."></head><body>
 <code>n_grid</code> cells of about equal probability (each at its
 probability-weighted mean time), and the probability beyond \(\tau\)
 at \(\tau\).</p>
+<p>A cap beyond the last tabulated time (<code>event_time_cap</code> larger than
+the last follow-up, or <code>Inf</code>) leaves a stretch with no Breslow
+jumps, where the baseline is extrapolated (<code><a href="cumulative_baseline_at.html">cumulative_baseline_at()</a></code>).
+Its probability is spread over <code>n_tail</code> cells of equal probability;
+with <code>tau = Inf</code> they reach out to where the conditional survival
+falls below <code>tail_prob</code> (at most <code>max_multiple</code> times the last
+time), the rest going to the last cell. Earlier this stretch got no cell:
+its probability was dropped and the rest renormalized, and with
+<code>tau = Inf</code> (where \(S(\tau) = 0\)) every censored subject was
+placed in \((C, \tau]\).</p>
     </div>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">censored_cells</span><span class="op">(</span><span class="va">cbh</span>, <span class="va">C</span>, <span class="va">r</span>, <span class="va">tau</span>, <span class="va">n_grid</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">censored_cells</span><span class="op">(</span></span>
+<span>  <span class="va">cbh</span>,</span>
+<span>  <span class="va">C</span>,</span>
+<span>  <span class="va">r</span>,</span>
+<span>  <span class="va">tau</span>,</span>
+<span>  <span class="va">n_grid</span>,</span>
+<span>  n_tail <span class="op">=</span> <span class="fl">10</span>,</span>
+<span>  tail_prob <span class="op">=</span> <span class="fl">1e-04</span>,</span>
+<span>  max_multiple <span class="op">=</span> <span class="fl">20</span></span>
+<span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -97,7 +136,16 @@ ordered by time.</p></dd>
 
 
 <dt id="arg-n-grid">n_grid<a class="anchor" aria-label="anchor" href="#arg-n-grid"></a></dt>
-<dd><p>Largest number of cells in \((C, \tau]\).</p></dd>
+<dd><p>Largest number of cells in \((C, \tau]\) within the table.</p></dd>
+
+
+<dt id="arg-n-tail">n_tail<a class="anchor" aria-label="anchor" href="#arg-n-tail"></a></dt>
+<dd><p>Number of cells beyond the table's last time, when
+<code>tau</code> lies beyond it.</p></dd>
+
+
+<dt id="arg-tail-prob-max-multiple">tail_prob, max_multiple<a class="anchor" aria-label="anchor" href="#arg-tail-prob-max-multiple"></a></dt>
+<dd><p>See Description.</p></dd>
 
 </dl></div>
     <div class="section level2">

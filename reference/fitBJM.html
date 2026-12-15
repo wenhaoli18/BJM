@@ -72,6 +72,25 @@ the denominator's integral beyond \(\tau\) is \(f(Y \mid \tau)
 S(\tau)\). Without the cap (event_time_cap = Inf) the event-time
 effect of long_sub_fixed is extrapolated there instead, and a
 term linear in \(T\) can drift.
+A term in the backward time \(u = T - s\) (a term whose expression
+uses both the event time and time_variable, such as
+I(exp(-(years - year)/2)) or those of
+backwardTimeBasis) has its own follow-up: backward times
+up to \(\tau\) are observed at every visit time \(s\). Such a term
+is evaluated at \(\min(T - s, \tau)\), not at \(\min(T, \tau) - s\),
+which would place every censored subject's visits at most \(\tau - s\)
+before the event and so make their late visits look close to it. The
+biomarker's mean then still changes with \(T\) up to \(s + \tau\), so
+the survival sub-model's extrapolated tail on \((\tau, \tau + s]\)
+enters the fit (a censored subject's EM states run up to \(\tau\)
+plus its last visit time) and predictions within the follow-up. Terms in
+\(T\) alone (I(exp(-years/3)), log(years), and
+interactions such as year:years) are held at \(\min(T, \tau)\).
+With method = &quot;sem&quot;, whose nlme::lme() fits see a single
+event-time column, a formula that uses the event time both directly and
+through the backward time keeps \(\min(T, \tau)\) for every term (with
+a message); write the direct terms through survival_variable_all
+to avoid this.
 How well it works. In simulations from a joint model in which the
 biomarker drives the hazard (so that the backward model's
 \(f(Y \mid T)\) is only an approximation), with 60% of 500 subjects
@@ -177,6 +196,25 @@ the denominator's integral beyond \(\tau\) is \(f(Y \mid \tau)
 S(\tau)\). Without the cap (event_time_cap = Inf) the event-time
 effect of long_sub_fixed is extrapolated there instead, and a
 term linear in \(T\) can drift.
+A term in the backward time \(u = T - s\) (a term whose expression
+uses both the event time and time_variable, such as
+I(exp(-(years - year)/2)) or those of
+backwardTimeBasis) has its own follow-up: backward times
+up to \(\tau\) are observed at every visit time \(s\). Such a term
+is evaluated at \(\min(T - s, \tau)\), not at \(\min(T, \tau) - s\),
+which would place every censored subject's visits at most \(\tau - s\)
+before the event and so make their late visits look close to it. The
+biomarker's mean then still changes with \(T\) up to \(s + \tau\), so
+the survival sub-model's extrapolated tail on \((\tau, \tau + s]\)
+enters the fit (a censored subject's EM states run up to \(\tau\)
+plus its last visit time) and predictions within the follow-up. Terms in
+\(T\) alone (I(exp(-years/3)), log(years), and
+interactions such as year:years) are held at \(\min(T, \tau)\).
+With method = &quot;sem&quot;, whose nlme::lme() fits see a single
+event-time column, a formula that uses the event time both directly and
+through the backward time keeps \(\min(T, \tau)\) for every term (with
+a message); write the direct terms through survival_variable_all
+to avoid this.
 How well it works. In simulations from a joint model in which the
 biomarker drives the hazard (so that the backward model's
 \(f(Y \mid T)\) is only an approximation), with 60% of 500 subjects
@@ -338,6 +376,25 @@ the denominator's integral beyond \(\tau\) is \(f(Y \mid \tau)
 S(\tau)\). Without the cap (<code>event_time_cap = Inf</code>) the event-time
 effect of <code>long_sub_fixed</code> is extrapolated there instead, and a
 term linear in \(T\) can drift.</p>
+<p>A term in the backward time \(u = T - s\) (a term whose expression
+uses both the event time and <code>time_variable</code>, such as
+<code>I(exp(-(years - year)/2))</code> or those of
+<code><a href="backwardTimeBasis.html">backwardTimeBasis</a></code>) has its own follow-up: backward times
+up to \(\tau\) are observed at every visit time \(s\). Such a term
+is evaluated at \(\min(T - s, \tau)\), not at \(\min(T, \tau) - s\),
+which would place every censored subject's visits at most \(\tau - s\)
+before the event and so make their late visits look close to it. The
+biomarker's mean then still changes with \(T\) up to \(s + \tau\), so
+the survival sub-model's extrapolated tail on \((\tau, \tau + s]\)
+enters the fit (a censored subject's EM states run up to \(\tau\)
+plus its last visit time) and predictions within the follow-up. Terms in
+\(T\) alone (<code>I(exp(-years/3))</code>, <code>log(years)</code>, and
+interactions such as <code>year:years</code>) are held at \(\min(T, \tau)\).
+With <code>method = "sem"</code>, whose <code><a href="https://rdrr.io/pkg/nlme/man/lme.html" class="external-link">nlme::lme()</a></code> fits see a single
+event-time column, a formula that uses the event time both directly and
+through the backward time keeps \(\min(T, \tau)\) for every term (with
+a message); write the direct terms through <code>survival_variable_all</code>
+to avoid this.</p>
 <p><strong>How well it works.</strong> In simulations from a joint model in which the
 biomarker drives the hazard (so that the backward model's
 \(f(Y \mid T)\) is only an approximation), with 60% of 500 subjects
@@ -454,7 +511,9 @@ columns, as in <code><a href="predictRisk.html">predictRisk</a></code> (<code>NU
 <dt id="arg-event-time-cap">event_time_cap<a class="anchor" aria-label="anchor" href="#arg-event-time-cap"></a></dt>
 <dd><p>Event times beyond it enter the sub-models at it (see
 Description); by default the survival sub-model's last follow-up time.
-<code>Inf</code> for no cap.</p></dd>
+<code>Inf</code> for no cap. A cap beyond the last follow-up (or <code>Inf</code>)
+makes the fit integrate over the survival sub-model's extrapolated tail
+up to the cap, so the fit then depends on that extrapolation.</p></dd>
 
 
 <dt id="arg-n-burnin">n_burnin<a class="anchor" aria-label="anchor" href="#arg-n-burnin"></a></dt>
@@ -580,18 +639,18 @@ method used with interval censoring.</p></div>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Backward joint model (fitBJM, exact EM)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   169 subjects with an event, 143 censored; event time held constant beyond 14.31</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   EM converged after 51 iterations; observed-data log-likelihood -1357.88 (10 parameters)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   EM converged after 48 iterations; observed-data log-likelihood -1358.62 (10 parameters)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Longitudinal sub-model, fixed effects (maximum likelihood):</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   [1] serBilir</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>                         estimate std_error</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> (Intercept)              0.38210  0.251800</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> year                     0.01323  0.014090</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> age                     -0.01303  0.004008</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> sex                     -0.06804  0.129600</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> I(exp(-years/5))         2.70400  0.163900</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> I(year * exp(-years/5))  0.74270  0.057360</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> (Intercept)              0.37690  0.251800</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> year                     0.03309  0.012960</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> age                     -0.01310  0.004007</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> sex                     -0.06973  0.129600</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> I(exp(-years/5))         2.72900  0.163600</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> I(year * exp(-years/5))  0.69070  0.053230</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> predict(x, newdata, prediction_time, horizon) makes dynamic predictions.</span>
 <span class="r-in"><span></span></span>
@@ -607,7 +666,7 @@ method used with interval censoring.</p></div>
 <span class="r-out co"><span class="r-pr">#&gt;</span> -----------------------------------------------------------------</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  Subject Risk Prob</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>        2    0.1816</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>        2    0.1799</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> =================================================================</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
@@ -620,14 +679,14 @@ method used with interval censoring.</p></div>
 <span class="r-in"><span>                 long_sub_random <span class="op">=</span> <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span>, time_variable <span class="op">=</span> <span class="st">"year"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>exp <span class="op">=</span> <span class="va">fit</span><span class="op">$</span><span class="va">loglik</span> <span class="op">-</span> <span class="va">fit</span><span class="op">$</span><span class="va">n_parameters</span>, ns <span class="op">=</span> <span class="va">fit_ns</span><span class="op">$</span><span class="va">loglik</span> <span class="op">-</span> <span class="va">fit_ns</span><span class="op">$</span><span class="va">n_parameters</span><span class="op">)</span>  <span class="co"># -AIC / 2</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>       exp        ns </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> -1367.875 -1364.286 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> -1368.617 -1364.286 </span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># compare with the usual fit on the subjects with an event</span></span></span>
 <span class="r-in"><span><span class="va">usual</span> <span class="op">&lt;-</span> <span class="fu"><a href="longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span><span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">status3</span> <span class="op">==</span> <span class="fl">1</span>, <span class="op">]</span>,</span></span>
 <span class="r-in"><span>                         <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">serBilir</span> <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">years</span> <span class="op">+</span> <span class="va">years</span> <span class="op">*</span> <span class="va">year</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>                         <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="observedLongLogLik.html">observedLongLogLik</a></span><span class="op">(</span><span class="va">fit</span>, <span class="va">pbc3_surv</span>, <span class="va">pbc3</span>, time_variable <span class="op">=</span> <span class="st">"year"</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] -1357.886</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] -1358.626</span>
 <span class="r-in"><span><span class="fu"><a href="observedLongLogLik.html">observedLongLogLik</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>long_fit_all <span class="op">=</span> <span class="va">usual</span>, survival_fit_all <span class="op">=</span> <span class="va">fit</span><span class="op">$</span><span class="va">survival_fit_all</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>                   <span class="va">pbc3_surv</span>, <span class="va">pbc3</span>, time_variable <span class="op">=</span> <span class="st">"year"</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] -1573.894</span>
