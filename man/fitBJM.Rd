@@ -34,7 +34,8 @@ fitBJM(
 }
 \arguments{
 \item{data_survival}{One row per subject: event or censoring time, event
-indicator, the survival covariates and the subject id.}
+indicator, the survival covariates and the subject id (the grouping
+variable of \code{long_sub_random}; for recurrent events, the episode).}
 
 \item{data_fit_all}{As in \code{\link{longitudinalSub}}: one data frame
 per biomarker (or one shared data frame), long format, for
@@ -48,11 +49,14 @@ event-time column, the event-type column and the columns named in
 the optional event-type model. The event-time variable of
 \code{form_marginal_surv} must be the one used in \code{long_sub_fixed}.
 \code{Surv(L, R, type = "interval2") ~ covariates} for interval-censored
-event times (see Description).}
+event times, and \code{+ frailty(id)} for a gamma frailty with recurrent
+events (see Description).}
 
 \item{long_sub_fixed, long_sub_random, biomarker_type}{As in
 \code{\link{longitudinalSub}} (\code{biomarker_type} for ordinal
-biomarkers).}
+biomarkers). With a frailty in \code{form_marginal_surv},
+\code{frailty_score} among a biomarker's covariates shares it with the
+biomarker (see Description).}
 
 \item{time_variable}{Name of the visit-time column.}
 
@@ -130,9 +134,13 @@ one-element lists), \code{loglik} (the observed-data log-likelihood: the
 longitudinal sub-model and, with competing risks, the event-type model),
 \code{n_parameters}, \code{trace} (the log-likelihood by iteration),
 \code{posterior} (each censored subject's posterior over its event-time
-cells and event types), \code{settings}, and \code{time_variable},
+cells and event types; with a frailty, also the log frailty's mean,
+\code{score}, and \code{variance} given each cell), \code{settings}, and
+\code{time_variable},
 \code{survival_variable_all} and \code{survival_trans_function} (for
-\code{predict()}). With \code{method = "sem"}, a list with
+\code{predict()}). With \code{frailty_score}, \code{long_fit_all} has
+the element \code{frailty_link}, as from
+\code{longitudinalSub(frailty = )}. With \code{method = "sem"}, a list with
 \code{survival_fit_all} (with competing risks and
 \code{refit_event_type}, its event-type coefficients averaged over the
 imputations; \code{survival_fit_all_list} has one per imputation);
@@ -212,6 +220,29 @@ longitudinal fit (see \code{include_right_censored}). It then needs
 \code{max_iter} and \code{tol} do not apply, and \code{n_burnin},
 \code{n_imputations} and \code{n_thin} take \code{fitIntervalBJM()}'s
 defaults unless given.
+
+\strong{Recurrent events with a frailty.} On the episodes of
+\code{\link{buildRecurrentEpisodes}}, \code{form_marginal_surv} can have a
+gamma frailty, \code{Surv(gap, event_any) ~ covariates + frailty(id)}, for
+patients who differ in how often they recur (see \code{\link{updateFrailty}}).
+The subjects are still the episodes, so group the random effects by
+episode (e.g. \code{~ time_in_episode | episode_id}); the frailty links
+a patient's episodes. A censored (open) episode's length beyond its
+censoring time is then averaged over its patient's frailty given all of
+their episodes: a patient whose other gaps were short is expected to recur
+sooner. With \code{frailty_score} among the covariates of a biomarker in
+\code{long_sub_fixed}, the biomarker shares the frailty, as with
+\code{longitudinalSub(frailty = )} (see \code{\link{longitudinalSub}}):
+\code{fitBJM()} adds the column (each patient's expected log frailty given
+all of their episodes) and takes the score's error variance off the random
+intercept's, with the same two checks that the data can determine its
+coefficient. For a censored episode, the score is that given each length
+the EM averages over: a patient whose open episode ends soon is probably
+frail. To predict, pass the fit
+through \code{\link{updateFrailty}} with the earlier episodes of the
+patients to predict for. With \code{frailty_score}, \code{predict()}
+supports \code{type = "risk"} and \code{"recurrent_count"}. A frailty
+needs \code{method = "em"} and continuous biomarkers.
 
 \strong{Beyond the follow-up.} Nothing in the data says how
 \eqn{f(Y \mid T)} or \eqn{P(D \mid T)} change with \eqn{T} beyond the last

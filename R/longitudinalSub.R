@@ -159,6 +159,10 @@
 #' \code{Surv(gap, event_any) ~ age + episode + frailty(id)}) whose frailty
 #' the biomarkers share, for recurrent episodes from
 #' \code{\link{buildRecurrentEpisodes}}. See the section below.
+#' \code{\link{fitBJM}} fits the same model to every episode, the ones still
+#' open at the end of follow-up included, with the frailty in
+#' \code{form_marginal_surv} and \code{frailty_score} in
+#' \code{long_sub_fixed}.
 #'
 #' @section A frailty shared with the survival sub-model:
 #' With recurrent episodes, the patients who recur more often -- the frailer

@@ -68,6 +68,29 @@
 #' \code{n_imputations} and \code{n_thin} take \code{fitIntervalBJM()}'s
 #' defaults unless given.
 #'
+#' \strong{Recurrent events with a frailty.} On the episodes of
+#' \code{\link{buildRecurrentEpisodes}}, \code{form_marginal_surv} can have a
+#' gamma frailty, \code{Surv(gap, event_any) ~ covariates + frailty(id)}, for
+#' patients who differ in how often they recur (see \code{\link{updateFrailty}}).
+#' The subjects are still the episodes, so group the random effects by
+#' episode (e.g. \code{~ time_in_episode | episode_id}); the frailty links
+#' a patient's episodes. A censored (open) episode's length beyond its
+#' censoring time is then averaged over its patient's frailty given all of
+#' their episodes: a patient whose other gaps were short is expected to recur
+#' sooner. With \code{frailty_score} among the covariates of a biomarker in
+#' \code{long_sub_fixed}, the biomarker shares the frailty, as with
+#' \code{longitudinalSub(frailty = )} (see \code{\link{longitudinalSub}}):
+#' \code{fitBJM()} adds the column (each patient's expected log frailty given
+#' all of their episodes) and takes the score's error variance off the random
+#' intercept's, with the same two checks that the data can determine its
+#' coefficient. For a censored episode, the score is that given each length
+#' the EM averages over: a patient whose open episode ends soon is probably
+#' frail. To predict, pass the fit
+#' through \code{\link{updateFrailty}} with the earlier episodes of the
+#' patients to predict for. With \code{frailty_score}, \code{predict()}
+#' supports \code{type = "risk"} and \code{"recurrent_count"}. A frailty
+#' needs \code{method = "em"} and continuous biomarkers.
+#'
 #' \strong{Beyond the follow-up.} Nothing in the data says how
 #' \eqn{f(Y \mid T)} or \eqn{P(D \mid T)} change with \eqn{T} beyond the last
 #' follow-up time \eqn{\tau}: an event time there enters both sub-models at
@@ -137,7 +160,8 @@
 #' \code{survival_fit_all}.
 #'
 #' @param data_survival One row per subject: event or censoring time, event
-#'   indicator, the survival covariates and the subject id.
+#'   indicator, the survival covariates and the subject id (the grouping
+#'   variable of \code{long_sub_random}; for recurrent events, the episode).
 #' @param data_fit_all As in \code{\link{longitudinalSub}}: one data frame
 #'   per biomarker (or one shared data frame), long format, for
 #'   \strong{every} subject, with the event (or censoring) time in the
@@ -149,10 +173,13 @@
 #'   the optional event-type model. The event-time variable of
 #'   \code{form_marginal_surv} must be the one used in \code{long_sub_fixed}.
 #'   \code{Surv(L, R, type = "interval2") ~ covariates} for interval-censored
-#'   event times (see Description).
+#'   event times, and \code{+ frailty(id)} for a gamma frailty with recurrent
+#'   events (see Description).
 #' @param long_sub_fixed,long_sub_random,biomarker_type As in
 #'   \code{\link{longitudinalSub}} (\code{biomarker_type} for ordinal
-#'   biomarkers).
+#'   biomarkers). With a frailty in \code{form_marginal_surv},
+#'   \code{frailty_score} among a biomarker's covariates shares it with the
+#'   biomarker (see Description).
 #' @param time_variable Name of the visit-time column.
 #' @param survival_variable_all,survival_trans_function Transformed event-time
 #'   columns, as in \code{\link{predictRisk}} (\code{NULL} if none).
@@ -214,9 +241,13 @@
 #'   longitudinal sub-model and, with competing risks, the event-type model),
 #'   \code{n_parameters}, \code{trace} (the log-likelihood by iteration),
 #'   \code{posterior} (each censored subject's posterior over its event-time
-#'   cells and event types), \code{settings}, and \code{time_variable},
+#'   cells and event types; with a frailty, also the log frailty's mean,
+#'   \code{score}, and \code{variance} given each cell), \code{settings}, and
+#'   \code{time_variable},
 #'   \code{survival_variable_all} and \code{survival_trans_function} (for
-#'   \code{predict()}). With \code{method = "sem"}, a list with
+#'   \code{predict()}). With \code{frailty_score}, \code{long_fit_all} has
+#'   the element \code{frailty_link}, as from
+#'   \code{longitudinalSub(frailty = )}. With \code{method = "sem"}, a list with
 #'   \code{survival_fit_all} (with competing risks and
 #'   \code{refit_event_type}, its event-type coefficients averaged over the
 #'   imputations; \code{survival_fit_all_list} has one per imputation);
@@ -313,18 +344,14 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
     stop(paste0("`form_marginal_surv` must be Surv(time, status) ~ ... (right-censored) or ",
                 "Surv(L, R, type = \"interval2\") ~ ... (interval-censored)."), call. = FALSE)
   }
-  if (!is.null(frailty_term_label(form_marginal_surv)) ||
-      (!is.null(survival_fit_all) && !is.null(survival_fit_all$frailty))) {
-    stop("fitBJM() does not support a survival sub-model with a frailty term.", call. = FALSE)
-  }
-
   if (!is.null(seed)) local_r_seed(seed)
   assert_survival_trans(survival_variable_all, survival_trans_function,
                         probe_value = stats::median(y[, "time"], na.rm = TRUE))
   if (inherits(long_sub_fixed, "formula")) long_sub_fixed <- list(long_sub_fixed)
   if (inherits(long_sub_random, "formula")) long_sub_random <- list(long_sub_random)
   M <- length(long_sub_fixed)
-  if (is.data.frame(data_fit_all)) data_fit_all <- rep(list(data_fit_all), M)
+  bare_data <- is.data.frame(data_fit_all)
+  if (bare_data) data_fit_all <- rep(list(data_fit_all), M)
   id <- as.character(nlme::splitFormula(long_sub_random[[1]], "|")[[2]])[2]
 
   if (is.null(survival_fit_all)) {
@@ -348,10 +375,40 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
   event_time <- time_of_surv
   has_cr <- length(form_conditional_cr) != 0
   event_type <- if (has_cr) all.vars(form_conditional_cr[[2]])[1] else NULL
+
+  ### a gamma frailty in the survival sub-model (recurrent events): the EM
+  ### averages a censored episode over its patient's frailty, and
+  ### `frailty_score` in long_sub_fixed shares the frailty with the biomarker,
+  ### as in longitudinalSub(frailty = )
+  frail <- survival_fit_all$frailty
+  if (!is.null(frail)) frailty_link_assert_training(frail, "The survival sub-model")
+  link_uses <- vapply(long_sub_fixed, function(f) frailty_link_variable %in% all.vars(f), logical(1))
+  if (any(link_uses)) {
+    if (is.null(frail)) {
+      stop(sprintf(paste0(
+        "`%s` in long_sub_fixed is the patient's expected log frailty, which needs a gamma frailty in ",
+        "form_marginal_surv, e.g. Surv(gap, event_any) ~ age + episode + frailty(id)."),
+        frailty_link_variable), call. = FALSE)
+    }
+    link_uses <- frailty_link_uses(long_sub_fixed, long_sub_random)
+    data_fit_all <- lapply(seq_len(M), function(m) {
+      frailty_link_add_score(data_fit_all[[m]], if (bare_data) "data_fit_all" else sprintf("data_fit_all[[%d]]", m),
+                             frail, "fitBJM()")
+    })
+  }
   refit_event_type <- has_cr && isTRUE(refit_event_type)
   ids <- as.character(data_survival[[id]])
   status <- y[, "status"]
   keep <- !is.na(status) & !is.na(ids)
+  repeated <- unique(ids[keep][duplicated(ids[keep])])
+  if (length(repeated) > 0) {
+    stop(sprintf(paste0(
+      "`data_survival` must have one row per subject (`%s`, the grouping variable of long_sub_random), ",
+      "but %d subject(s) have more than one (e.g. %s). With recurrent events the subjects are the ",
+      "episodes: group by episode, e.g. ~ time_in_episode | episode_id; frailty(id) in form_marginal_surv links a ",
+      "patient's episodes."), id, length(repeated), paste(first_n(repeated, 3), collapse = ", ")),
+      call. = FALSE)
+  }
   event_ids <- ids[keep & status == 1]
   censored <- keep & status == 0
   bounds <- data.frame(id = ids[censored], L = y[censored, "time"], R = rep(Inf, sum(censored)),
@@ -371,8 +428,30 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
   if (method == "em") {
     M_types <- resolve_biomarker_type(biomarker_type, data_fit_all, long_sub_fixed, M)
     if (any(M_types != "continuous")) {
+      if (!is.null(frail)) {
+        stop("A survival sub-model with a frailty needs continuous biomarkers (method = \"em\").", call. = FALSE)
+      }
       message("method = \"em\" needs continuous biomarkers; using method = \"sem\" for the ordinal one(s).")
       method <- "sem"
+    }
+  }
+  if (!is.null(frail) && method != "em") {
+    stop("A survival sub-model with a frailty needs method = \"em\".", call. = FALSE)
+  }
+  ### the frailty score must vary enough for its coefficient to be determined
+  ### (see frailty_link_flat()); the biomarkers for which it does not are fit
+  ### without it
+  biomarkers <- vapply(long_sub_fixed, function(f) all.vars(f)[1], character(1))
+  link_units_of <- function(uses) {
+    frailty_link_units(data_fit_all, long_sub_fixed, long_sub_random, uses, frail, id,
+                       exclude = c(event_time, event_type, unlist(survival_variable_all)))
+  }
+  if (any(link_uses)) {
+    flat <- frailty_link_flat(link_units_of(link_uses), frail$theta)
+    if (any(flat)) {
+      warning(frailty_link_flat_message(flat, biomarkers, frail$theta), call. = FALSE)
+      long_sub_fixed <- frailty_link_drop(long_sub_fixed, flat)
+      link_uses <- link_uses & !flat
     }
   }
 
@@ -427,41 +506,64 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
   # start from the usual fit on the events; with few events it can be
   # singular, so then start from everyone, the censored placed one median
   # event time past their censoring time (jittered on retries)
-  long_fit_all <- tryCatch(fit_long(data_event, quiet = TRUE), error = function(e) e)
-  if (inherits(long_fit_all, "error") && nrow(bounds) > 0) {
-    first_error <- conditionMessage(long_fit_all)
-    gap <- stats::median(y[keep & status == 1, "time"])
-    for (attempt in seq_len(5)) {
-      T_start <- stats::setNames(bounds$L + gap * (if (attempt == 1) 1 else stats::runif(nrow(bounds), 0.5, 1.5)),
-                                 bounds$id)
-      D_start <- if (has_cr) stats::setNames(stats::rbinom(nrow(bounds), 1, 0.5), bounds$id)
-      long_fit_all <- tryCatch(fit_long(fill_cens(T_start, D_start), quiet = TRUE), error = function(e) e)
-      if (!inherits(long_fit_all, "error")) break
+  start_long_fit <- function() {
+    long_fit_all <- tryCatch(fit_long(data_event, quiet = TRUE), error = function(e) e)
+    if (inherits(long_fit_all, "error") && nrow(bounds) > 0) {
+      first_error <- conditionMessage(long_fit_all)
+      gap <- stats::median(y[keep & status == 1, "time"])
+      for (attempt in seq_len(5)) {
+        T_start <- stats::setNames(bounds$L + gap * (if (attempt == 1) 1 else stats::runif(nrow(bounds), 0.5, 1.5)),
+                                   bounds$id)
+        D_start <- if (has_cr) stats::setNames(stats::rbinom(nrow(bounds), 1, 0.5), bounds$id)
+        long_fit_all <- tryCatch(fit_long(fill_cens(T_start, D_start), quiet = TRUE), error = function(e) e)
+        if (!inherits(long_fit_all, "error")) break
+      }
+      if (inherits(long_fit_all, "error")) {
+        stop(sprintf("longitudinalSub() failed on the subjects with an event (%s) and on 5 starts using everyone: %s",
+                     first_error, conditionMessage(long_fit_all)), call. = FALSE)
+      }
+      message(sprintf(paste0("The longitudinal fit on the %d subjects with an event failed (%s); ",
+                             "the fit starts from everyone instead."), length(event_ids), first_error))
     }
     if (inherits(long_fit_all, "error")) {
-      stop(sprintf("longitudinalSub() failed on the subjects with an event (%s) and on 5 starts using everyone: %s",
-                   first_error, conditionMessage(long_fit_all)), call. = FALSE)
+      stop(sprintf("longitudinalSub() failed: %s", conditionMessage(long_fit_all)), call. = FALSE)
     }
-    message(sprintf(paste0("The longitudinal fit on the %d subjects with an event failed (%s); ",
-                           "the fit starts from everyone instead."), length(event_ids), first_error))
+    # the censored subjects' transformed event-time columns are computed by
+    # survival_trans_function: the events' columns in the data must agree
+    check_survival_trans_training(long_fit_all, survival_fit_all, survival_variable_all,
+                                  survival_trans_function)
+    long_fit_all
   }
-  if (inherits(long_fit_all, "error")) {
-    stop(sprintf("longitudinalSub() failed: %s", conditionMessage(long_fit_all)), call. = FALSE)
-  }
-  # the censored subjects' transformed event-time columns are computed by
-  # survival_trans_function: the events' columns in the data must agree
-  check_survival_trans_training(long_fit_all, survival_fit_all, survival_variable_all,
-                                survival_trans_function)
+  long_fit_all <- start_long_fit()
 
   if (method == "em") {
     data_all <- if (has_cr) lapply(data_fit_all, function(d) { d[[event_type]][is.na(d[[event_type]])] <- 0; d })
                 else data_fit_all
     ds <- data_survival[keep, , drop = FALSE]
-    em <- censored_em(ds, data_all, id, y[keep, "time"], status[keep], long_sub_fixed, long_sub_random,
-                      if (has_cr) set_event_time_cap_glm(survival_fit_all, tau) else survival_fit_all,
-                      event_time, event_type, refit_event_type, survival_variable_all,
-                      survival_trans_function, tau, n_grid, max_iter, tol, long_fit_all,
-                      time_variable = time_variable)
+    run_em <- function(start) {
+      censored_em(ds, data_all, id, y[keep, "time"], status[keep], long_sub_fixed, long_sub_random,
+                  if (has_cr) set_event_time_cap_glm(survival_fit_all, tau) else survival_fit_all,
+                  event_time, event_type, refit_event_type, survival_variable_all,
+                  survival_trans_function, tau, n_grid, max_iter, tol, start,
+                  time_variable = time_variable)
+    }
+    em <- run_em(long_fit_all)
+    ### the frailty score's error variance comes off the random intercepts;
+    ### a biomarker for which that would take nearly all of it is refit
+    ### without the score (see frailty_link_correct())
+    while (any(link_uses)) {
+      done <- frailty_link_correct(em$long_fit_all, frailty_link_em_units(link_units_of(link_uses), em$posterior),
+                                   link_uses, frail, biomarkers)
+      if (!any(done$unsupported)) {
+        em$long_fit_all <- done$fit
+        break
+      }
+      warning(frailty_link_unsupported_message(done$unsupported, done$beta, biomarkers, frail$theta),
+              call. = FALSE)
+      long_sub_fixed <- frailty_link_drop(long_sub_fixed, done$unsupported)
+      link_uses <- link_uses & !done$unsupported
+      em <- run_em(start_long_fit())
+    }
     if (!em$converged) {
       cond_D <- kappa(em$long_fit_all$Sigma_fit, exact = TRUE)
       warning(sprintf(paste0("The EM did not converge in %d iterations (max_iter); the last fit is returned.%s"),
@@ -632,8 +734,10 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
 #'   episode's start).}
 #' }
 #' The fit supplies the two sub-models, the visit-time variable and the
-#' event-time transformations, so they need not be passed again. The
-#' predictions are made by \code{\link{predictRisk}},
+#' event-time transformations, so they need not be passed again. A fit with
+#' a frailty (recurrent events) first goes through
+#' \code{\link{updateFrailty}} with the earlier episodes of the patients in
+#' \code{newdata}. The predictions are made by \code{\link{predictRisk}},
 #' \code{\link{predictLongitudinal}}, \code{\link{predictEventTime}} and
 #' \code{\link{predictRecurrentCount}}, which take the sub-models directly
 #' and whose pages give every option and the details of the computation.
@@ -739,6 +843,12 @@ predict.fitBJM <- function(object, newdata, prediction_time, horizon,
   }
   long_fit_all <- object$long_fit_all
   survival_fit_all <- object$survival_fit_all
+  if (!is.null(long_fit_all$frailty_link) && type %in% c("longitudinal", "event_time_distribution")) {
+    stop(sprintf(paste0(
+      "The longitudinal sub-model of this fit shares the frailty (`%s` in long_sub_fixed): predict() ",
+      "supports type = \"risk\" and \"recurrent_count\" for it, not \"%s\"."),
+      long_fit_all$frailty_link$variable, type), call. = FALSE)
+  }
   newdata <- add_unknown_outcome(newdata, survival_fit_all, length(long_fit_all$lfit))
   switch(type,
          risk = predictRisk(newdata, long_fit_all, survival_fit_all, prediction_time = prediction_time,
@@ -890,6 +1000,10 @@ observedLongLogLik <- function(fit, data_survival, data_fit_all, time_variable,
   if (is_interval_censored(survival_fit_all)) {
     stop("observedLongLogLik() supports right-censored survival fits only.", call. = FALSE)
   }
+  if (!is.null(survival_fit_all$frailty)) {
+    stop("observedLongLogLik() does not support a survival sub-model with a frailty; a fitBJM() fit has $loglik.",
+         call. = FALSE)
+  }
   form <- survival_fit_all$form_marginal_surv
   y <- eval(form[[2]], data_survival, environment(form))
   event_time <- survival_time_variable(survival_fit_all)
@@ -958,6 +1072,16 @@ print.fitBJM <- function(x, digits = 4, ...) {
     cat(sprintf("  EM %s after %d iterations; observed-data log-likelihood %.2f (%d parameters)\n",
                 if (isTRUE(st$converged)) "converged" else "did NOT converge", st$iterations,
                 x$loglik, as.integer(x$n_parameters)))
+    frail <- x$survival_fit_all$frailty
+    if (!is.null(frail)) {
+      link <- x$long_fit_all$frailty_link
+      cat(sprintf("  Gamma frailty by `%s` in the survival sub-model, variance %s%s\n", frail$variable,
+                  format(signif(frail$theta, 3)),
+                  if (is.null(link)) "" else sprintf("; shared with the biomarker through `%s`", link$variable)))
+      if (!is.null(frail$posterior)) {
+        cat(sprintf("  Earlier episodes attached by updateFrailty() for %d patient(s)\n", nrow(frail$posterior)))
+      }
+    }
     cat("\nLongitudinal sub-model, fixed effects (maximum likelihood):\n")
     for (k in seq_along(x$long_fit_all$lfit)) {
       est <- marker_estimates(x$long_fit_all$lfit[[k]])
@@ -968,7 +1092,9 @@ print.fitBJM <- function(x, digits = 4, ...) {
       cat("\nEvent-type model:\n")
       print(signif(stats::coef(x$survival_fit_all$glm_fit), digits))
     }
-    cat("\npredict(x, newdata, prediction_time, horizon) makes dynamic predictions.\n")
+    cat("\npredict(x, newdata, prediction_time, horizon) makes dynamic predictions",
+        if (!is.null(frail)) "; updateFrailty(x, earlier_episodes) first attaches the patients' earlier episodes",
+        ".\n", sep = "")
     return(invisible(x))
   }
   cat("\nBackward joint model with imputed censored event times (fitBJM, stochastic EM)\n\n")

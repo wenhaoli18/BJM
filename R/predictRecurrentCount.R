@@ -50,9 +50,10 @@
 #' \code{\link{updateFrailty}} and the recurrent-events article, which also
 #' compares this with putting the observed gap history among the covariates.
 #'
-#' If the biomarker depends on the frailty too, fit the longitudinal
-#' sub-model with \code{longitudinalSub(..., frailty = survival_fit_all)}
-#' (see \code{\link{longitudinalSub}}). The first step then draws the open
+#' If the biomarker depends on the frailty too, put \code{frailty_score}
+#' among its covariates, in \code{\link{fitBJM}} or in
+#' \code{longitudinalSub(..., frailty = survival_fit_all)} (see
+#' \code{\link{longitudinalSub}}). The first step then draws the open
 #' episode's event time, its type and the patient's frailty jointly, from
 #' their distribution given the earlier episodes and the open episode's
 #' biomarkers, on the event-time grid \code{simulateTrajectory()} would use;

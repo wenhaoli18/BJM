@@ -10,6 +10,8 @@ censored_cells(
   r,
   tau,
   n_grid,
+  shape = NULL,
+  rate = NULL,
   n_tail = 10,
   tail_prob = 1e-04,
   max_multiple = 20
@@ -27,20 +29,33 @@ ordered by time.}
 
 \item{n_grid}{Largest number of cells in \eqn{(C, \tau]} within the table.}
 
+\item{shape, rate}{The frailty's distribution (\code{NULL} or \code{NA}:
+no frailty).}
+
 \item{n_tail}{Number of cells beyond the table's last time, when
 \code{tau} lies beyond it.}
 
 \item{tail_prob, max_multiple}{See Description.}
 }
 \value{
-A list with \code{t} and \code{p} (summing to 1).
+A list with \code{t} and \code{p} (summing to 1) and, with a
+frailty, \code{score} and \code{variance}: the mean and variance of the
+log frailty given that \eqn{T} falls in the cell (\code{NA} where they
+are the patient's own, given \eqn{T > C}; see
+\code{frailty_cell_moments()}). Given \eqn{T > \tau}, the frailty is
+gamma with shape \eqn{a} and rate \eqn{b + r (\Lambda_0(\tau) -
+  \Lambda_0(C))}. Averaged over the cells, they are the patient's own.
 }
 \description{
 The survival sub-model's distribution of \eqn{T} given
 \eqn{T > C}: its Breslow jumps in \eqn{(C, \tau]}, merged into at most
 \code{n_grid} cells of about equal probability (each at its
 probability-weighted mean time), and the probability beyond \eqn{\tau}
-at \eqn{\tau}.
+at \eqn{\tau}. Given \eqn{T > C}, \eqn{T} survives to \eqn{t} with
+probability \eqn{\exp(-r (\Lambda_0(t) - \Lambda_0(C)))}, or, averaged
+over a gamma frailty with \code{shape} \eqn{a} and \code{rate} \eqn{b}
+(the patient's frailty given all of their episodes, this one censored at
+\eqn{C}), \eqn{(1 + r (\Lambda_0(t) - \Lambda_0(C)) / b)^{-a}}.
 
 A cap beyond the last tabulated time (\code{event_time_cap} larger than
 the last follow-up, or \code{Inf}) leaves a stretch with no Breslow

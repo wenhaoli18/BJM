@@ -11,9 +11,10 @@ frailty_link_prepare(data_list, long_fit_all, survival_fit_all)
 }
 \description{
 For \code{predictRisk()} and \code{predictRecurrentCount()}:
-a longitudinal sub-model fit with \code{longitudinalSub(frailty = )} must
-be used with a survival sub-model that has the same frailty (grouping
-variable); a different variance \eqn{\theta} is warned about. Then the
+a longitudinal sub-model fit with \code{frailty_score} (by \code{fitBJM()}
+or \code{longitudinalSub(frailty = )}) must be used with a survival
+sub-model that has the same frailty (grouping variable); a different
+variance \eqn{\theta} is warned about. Then the
 frailty-score column of the prediction data is set to 0: the prediction
 integrates over the frailty instead.
 }

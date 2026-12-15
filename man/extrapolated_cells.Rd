@@ -6,6 +6,11 @@
 \usage{
 extrapolated_cells(S_rel, start, tau, n_tail, tail_prob, far)
 }
+\value{
+A list with each cell's time \code{t} and probability \code{p},
+and \code{S_lower} and \code{S_upper}, \code{S_rel} at its ends (0 at
+the end of a last cell that also holds the probability beyond).
+}
 \description{
 Helper for \code{censored_cells()}: \code{n_tail} cells of
 equal probability between \code{start} and \code{tau} under the

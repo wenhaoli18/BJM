@@ -9,7 +9,8 @@ updateFrailty(survival_fit_all, episode_history)
 \arguments{
 \item{survival_fit_all}{A survival sub-model from \code{\link{survivalSub}}
 with a gamma frailty term, e.g. \code{Surv(gap, event_any) ~ age + sex +
-  episode + frailty(id)}.}
+  episode + frailty(id)}; or a \code{\link{fitBJM}} fit with one, whose
+survival sub-model is then updated.}
 
 \item{episode_history}{The patients' earlier episodes, one row per episode,
 with the columns \code{form_marginal_surv} uses (the episode length and
@@ -21,7 +22,8 @@ attached before is replaced.}
 \code{survival_fit_all}, with each patient's frailty distribution
 in \code{$frailty$posterior} (columns \code{group}, \code{shape},
 \code{rate}, \code{n_episodes}, \code{n_events} and \code{mean}, the
-posterior mean of \eqn{Z_i}).
+posterior mean of \eqn{Z_i}). For a \code{fitBJM} fit, the fit, with
+that in its survival sub-model, ready for \code{predict()}.
 }
 \description{
 \strong{Experimental.} With recurrent events (see
@@ -43,9 +45,11 @@ is gamma distributed with shape \eqn{a_i = 1/\theta + D_i} and rate
 episodes that ended in an event and \eqn{H_i = \sum_j \Lambda_0(g_{ij})
 \exp(x_{ij}^\top \beta)} the cumulative hazard the patient was exposed to in
 them. \code{updateFrailty()} computes this distribution for every patient in
-\code{episode_history} and returns the survival sub-model with it attached.
-Passed to \code{\link{predictRisk}}, \code{\link{predictRecurrentCount}} or
-any other prediction function in place of \code{survival_fit_all}, it
+\code{episode_history} and returns the survival sub-model with it attached
+(or, given a \code{\link{fitBJM}} fit with a frailty, the fit, for
+\code{predict()}). Passed to \code{\link{predictRisk}},
+\code{\link{predictRecurrentCount}} or any other prediction function in
+place of \code{survival_fit_all}, it
 replaces the distribution of the open episode's length,
 \eqn{S(t \mid x) = \exp(-\Lambda_0(t) e^{x^\top \beta})}, by its average
 over the patient's frailty,
@@ -73,7 +77,8 @@ end in an event count as censored episodes, with a warning.
 
 Here the information about the frailty comes from the event times alone.
 If the biomarker also depends on the frailty -- frailer patients have
-different biomarker levels -- fit the longitudinal sub-model with
+different biomarker levels -- put \code{frailty_score} among the
+biomarker's covariates, in \code{\link{fitBJM}} or in
 \code{longitudinalSub(..., frailty = survival_fit_all)}, so that the
 biomarker shares the frailty (see \code{\link{longitudinalSub}}):
 \code{\link{predictRisk}} and \code{\link{predictRecurrentCount}} then

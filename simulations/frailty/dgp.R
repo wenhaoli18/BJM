@@ -1,5 +1,8 @@
 # Data-generating process copied from vignettes/articles/recurrent-events.Rmd
 # (BJM 0.3.2), with the frailty SD as an argument and the true frailty kept.
+# The gap's effect on the labs stops growing at 12 months, the longest
+# follow-up, as fitBJM() assumes beyond the last follow-up time (results
+# simulated before this cap: see README.md).
 # frailty_dist = "gamma": the gap hazard is multiplied by Z ~ gamma with mean 1
 # and variance `frailty_sd` (so frailty_sd plays theta), and `frailty` = log Z.
 # `link`: how much the biomarker's level rises per unit of the log frailty.
@@ -25,7 +28,8 @@ simulate_patient <- function(id, follow_up = c(6, 12), max_episodes = 12, frailt
     t <- c(start - stay_before * c(0.7, 0.3), start)
     j <- 1
     while (start + 0.5 * j < stop_time) { t <- c(t, start + 0.5 * j); j <- j + 1 }
-    mean_lab <- 5 + u0 + (-0.3 + u1) * (t - start) + 0.4 * gap - 0.5 * gap * (t - start) +
+    g <- min(gap, 12)              # a longer episode's labs look like those of one of 12 months
+    mean_lab <- 5 + u0 + (-0.3 + u1) * (t - start) + 0.4 * g - 0.5 * g * (t - start) +
       0.05 * age_c + 0.2 * sex
     labs[[k]] <- data.frame(id = id, t = t, biomarker = rnorm(length(t), mean_lab, 0.4))
 

@@ -30,10 +30,7 @@ longitudinalSubFrailty <- function(data_fit_all, long_sub_fixed, long_sub_random
                 "survivalSub(episode_data, Surv(gap, event_any) ~ age + episode + frailty(id), ...)."),
          call. = FALSE)
   }
-  if (is.null(frail$training)) {
-    stop(paste0("`frailty` does not hold its training patients' frailty distributions (it was fit by an ",
-                "older version of BJM): refit it with survivalSub()."), call. = FALSE)
-  }
+  frailty_link_assert_training(frail, "`frailty`")
   var <- frailty_link_variable
   fixed_list <- if (is.list(long_sub_fixed)) long_sub_fixed else list(long_sub_fixed)
   random_list <- if (is.list(long_sub_random)) long_sub_random else list(long_sub_random)
@@ -41,7 +38,7 @@ longitudinalSubFrailty <- function(data_fit_all, long_sub_fixed, long_sub_random
   assert_all_formulas(random_list, "long_sub_random")
   M <- length(fixed_list)
 
-  uses <- vapply(fixed_list, function(f) var %in% all.vars(f), logical(1))
+  uses <- frailty_link_uses(fixed_list, random_list)
   if (!any(uses)) {
     stop(sprintf(paste0(
       "With `frailty`, the biomarker depends on the patient's frailty through the covariate `%s`, ",
@@ -49,6 +46,75 @@ longitudinalSubFrailty <- function(data_fit_all, long_sub_fixed, long_sub_random
       "depends on the frailty, e.g. biomarker ~ time_in_episode + age + gap + %s."), var, var),
       call. = FALSE)
   }
+
+  bare <- !is.list(data_fit_all) || is.data.frame(data_fit_all)
+  data_list <- if (bare) list(data_fit_all) else data_fit_all
+  data_norm <- if (bare) rep(data_list, M) else data_list
+  if (length(data_norm) == M) {
+    types <- resolve_biomarker_type(biomarker_type, data_norm, fixed_list, M)
+    if (any(types != "continuous")) {
+      stop("A longitudinal sub-model sharing the frailty (`frailty`) supports continuous biomarkers only.",
+           call. = FALSE)
+    }
+  }
+
+  caller <- "longitudinalSub(frailty = )"
+  data_scored <- if (bare) {
+    frailty_link_add_score(data_fit_all, "data_fit_all", frail, caller)
+  } else {
+    lapply(seq_along(data_list), function(i)
+      frailty_link_add_score(data_list[[i]], sprintf("data_fit_all[[%d]]", i), frail, caller))
+  }
+
+  id <- as.character(nlme::splitFormula(random_list[[1]], "|")[[2]])[2]
+  biomarkers <- vapply(fixed_list, function(f) all.vars(f)[1], character(1))
+  data_scored_norm <- if (bare) rep(list(data_scored), M) else data_scored
+  units <- frailty_link_units(data_scored_norm, fixed_list, random_list, uses, frail, id)
+  ### a biomarker whose coefficient for the score the data cannot determine
+  ### is fit without the score; the other biomarkers keep it
+  refit_without <- function(drop, message) {
+    warning(message, call. = FALSE)
+    fixed_kept <- frailty_link_drop(fixed_list, drop)
+    if (!is.list(long_sub_fixed)) fixed_kept <- fixed_kept[[1]]
+    if (!any(uses & !drop)) return(longitudinalSub(data_fit_all, fixed_kept, long_sub_random, biomarker_type))
+    longitudinalSubFrailty(data_fit_all, fixed_kept, long_sub_random, biomarker_type, frailty)
+  }
+
+  flat <- frailty_link_flat(units, frail$theta)
+  if (any(flat)) return(refit_without(flat, frailty_link_flat_message(flat, biomarkers, frail$theta)))
+
+  fit <- longitudinalSub(data_scored, long_sub_fixed, long_sub_random, biomarker_type)
+  done <- frailty_link_correct(fit, units, uses, frail, biomarkers)
+  if (any(done$unsupported)) {
+    return(refit_without(done$unsupported,
+                         frailty_link_unsupported_message(done$unsupported, done$beta, biomarkers, frail$theta)))
+  }
+  done$fit
+}
+
+#' Helpers of a longitudinal sub-model that shares the frailty
+#'
+#' @description Internal steps of \code{longitudinalSubFrailty()}, also used
+#' by \code{\link{fitBJM}} for \code{frailty_score} in \code{long_sub_fixed}.
+#' \code{frailty_link_uses()} checks the formulas and says which biomarkers
+#' use the score; \code{frailty_link_add_score()} adds the column
+#' \code{frailty_score} (each row's patient's \eqn{E[\log Z_i]} given all of
+#' their episodes) to a data frame; \code{frailty_link_units()} gives each
+#' biomarker's grouping units with their patient's score and its error
+#' variance \eqn{\psi'(a_i)}; \code{frailty_link_flat()} flags, before the
+#' fit, the biomarkers over whose units the score hardly varies;
+#' \code{frailty_link_correct()} takes, after the fit, the score's error
+#' variance off the random intercepts and records the link, unless a
+#' biomarker's correction would take more than 99\% of its random intercept's
+#' variance (\code{unsupported}); \code{frailty_link_drop()} removes the
+#' score from the formulas of the biomarkers in \code{drop}.
+#' @param fixed_list,random_list Lists of formulas.
+#' @param frail The \code{$frailty} element of the survival sub-model.
+#' @param uses Which biomarkers use the score.
+#' @keywords internal
+frailty_link_uses <- function(fixed_list, random_list) {
+  var <- frailty_link_variable
+  uses <- vapply(fixed_list, function(f) var %in% all.vars(f), logical(1))
   for (m in which(uses)) {
     labels <- attr(stats::terms(fixed_list[[m]]), "term.labels")
     with_var <- labels[vapply(labels, function(l) var %in% all.vars(str2lang(l)), logical(1))]
@@ -70,99 +136,145 @@ longitudinalSubFrailty <- function(data_fit_all, long_sub_fixed, long_sub_random
       stop(sprintf("`%s` cannot be used in `long_sub_random[[%d]]`.", var, m), call. = FALSE)
     }
   }
+  uses
+}
 
-  bare <- !is.list(data_fit_all) || is.data.frame(data_fit_all)
-  data_list <- if (bare) list(data_fit_all) else data_fit_all
-  data_norm <- if (bare) rep(data_list, M) else data_list
-  if (length(data_norm) == M) {
-    types <- resolve_biomarker_type(biomarker_type, data_norm, fixed_list, M)
-    if (any(types != "continuous")) {
-      stop("A longitudinal sub-model sharing the frailty (`frailty`) supports continuous biomarkers only.",
-           call. = FALSE)
-    }
+#' @rdname frailty_link_uses
+#' @param label How to name the frailty's owner in the error.
+frailty_link_assert_training <- function(frail, label) {
+  if (is.null(frail$training)) {
+    stop(sprintf(paste0("%s does not hold its training patients' frailty distributions (it was fit by an ",
+                        "older version of BJM): refit it with survivalSub()."), label), call. = FALSE)
   }
+  invisible(TRUE)
+}
 
+#' @rdname frailty_link_uses
+#' @param d A data frame (anything else is returned as it is).
+#' @param caller The function that computes the score, for the errors.
+frailty_link_add_score <- function(d, label, frail, caller) {
+  var <- frailty_link_variable
+  if (!is.data.frame(d)) return(d)
+  if (var %in% names(d)) {
+    stop(sprintf(paste0(
+      "`%s` already has a `%s` column; %s computes it from the survival sub-model. Rename or drop ",
+      "that column."), label, var, caller), call. = FALSE)
+  }
+  if (!frail$variable %in% names(d)) {
+    stop(sprintf(paste0(
+      "`%s` has no `%s` column, which matches its rows to the patients of the survival sub-model's ",
+      "frailty(%s)."), label, frail$variable, frail$variable), call. = FALSE)
+  }
+  post <- frail$training
+  group <- id_label(d[[frail$variable]])
+  m <- match(group, post$group)
+  unknown <- unique(group[is.na(m) & !is.na(group)])
+  if (length(unknown) > 0) {
+    stop(sprintf(paste0(
+      "%d patient(s) in `%s` (e.g. %s) are not in the data the survival sub-model was fit on, so their ",
+      "frailty is unknown. Fit both sub-models on the same patients."),
+      length(unknown), label, paste(first_n(unknown, 3), collapse = ", ")), call. = FALSE)
+  }
+  d[[var]] <- (digamma(post$shape) - log(post$rate))[m]
+  d
+}
+
+#' @rdname frailty_link_uses
+#' @param data_norm One data frame per biomarker, with the score.
+#' @param id The grouping variable of the random effects.
+#' @param exclude Variables not needed for a row to count (the event time and
+#'   type, unknown for a censored subject).
+frailty_link_units <- function(data_norm, fixed_list, random_list, uses, frail, id, exclude = NULL) {
   post <- frail$training
   score <- digamma(post$shape) - log(post$rate)
-  add_score <- function(d, label) {
-    if (!is.data.frame(d)) return(d)
-    if (var %in% names(d)) {
-      stop(sprintf(paste0(
-        "`%s` already has a `%s` column; longitudinalSub(frailty = ) computes it from the survival ",
-        "sub-model. Rename or drop that column."), label, var), call. = FALSE)
-    }
-    if (!frail$variable %in% names(d)) {
-      stop(sprintf(paste0(
-        "`%s` has no `%s` column, which matches its rows to the patients of the survival sub-model's ",
-        "frailty(%s)."), label, frail$variable, frail$variable), call. = FALSE)
-    }
-    group <- id_label(d[[frail$variable]])
-    m <- match(group, post$group)
-    unknown <- unique(group[is.na(m) & !is.na(group)])
-    if (length(unknown) > 0) {
-      stop(sprintf(paste0(
-        "%d patient(s) in `%s` (e.g. %s) are not in the data the survival sub-model was fit on, so their ",
-        "frailty is unknown. Fit both sub-models on the same patients."),
-        length(unknown), label, paste(first_n(unknown, 3), collapse = ", ")), call. = FALSE)
-    }
-    d[[var]] <- score[m]
-    d
-  }
-  data_scored <- if (bare) {
-    add_score(data_fit_all, "data_fit_all")
-  } else {
-    lapply(seq_along(data_list), function(i) add_score(data_list[[i]], sprintf("data_fit_all[[%d]]", i)))
-  }
-
-  ### each biomarker's grouping units (the random intercept is theirs) with
-  ### their patient's score and its error variance, the variance of log Z
-  ### given all of the patient's episodes
-  id <- as.character(nlme::splitFormula(random_list[[1]], "|")[[2]])[2]
-  biomarkers <- vapply(fixed_list, function(f) all.vars(f)[1], character(1))
-  data_scored_norm <- if (bare) rep(list(data_scored), M) else data_scored
-  units <- lapply(seq_len(M), function(m) {
+  lapply(seq_along(fixed_list), function(m) {
     if (!uses[m]) return(NULL)
-    d <- data_scored_norm[[m]]
-    vars <- unique(c(model_vars(fixed_list[[m]], random_list[[m]]), frail$variable))
+    d <- data_norm[[m]]
+    vars <- unique(c(setdiff(model_vars(fixed_list[[m]], random_list[[m]]), exclude), frail$variable))
     d <- d[rowSums(is.na(d[intersect(vars, names(d))])) == 0, , drop = FALSE]
     first <- !duplicated(as.character(d[[id]]))
     k <- match(id_label(d[[frail$variable]][first]), post$group)
     data.frame(unit = as.character(d[[id]][first]), score = score[k], variance = trigamma(post$shape[k]))
   })
-  ### a biomarker whose coefficient for the score the data cannot determine
-  ### is fit without the score; the other biomarkers keep it
-  refit_without <- function(drop, why) {
-    warning(sprintf("%s %s fit without `%s`.", why, if (sum(drop) == 1) "It was" else "They were", var),
-            call. = FALSE)
-    fixed_kept <- fixed_list
-    fixed_kept[drop] <- lapply(fixed_kept[drop], function(f)
-      stats::update(f, stats::as.formula(paste(". ~ . -", var))))
-    if (!is.list(long_sub_fixed)) fixed_kept <- fixed_kept[[1]]
-    if (!any(uses & !drop)) return(longitudinalSub(data_fit_all, fixed_kept, long_sub_random, biomarker_type))
-    longitudinalSubFrailty(data_fit_all, fixed_kept, long_sub_random, biomarker_type, frailty)
-  }
-  named <- function(drop) paste(sprintf("`%s`", biomarkers[drop]), collapse = ", ")
+}
 
-  ### before the fit: the score must vary enough. Over N units its
-  ### coefficient's standard error is about sqrt(G / (N s^2)), s^2 the
-  ### score's variance and G the random intercept's; when N s^2 < theta, a
-  ### coefficient one standard error from 0 would put all of G on the frailty
-  ### (whose log has variance about theta), so the data cannot tell. This is
-  ### a frailty variance estimated near 0, where the score hardly varies (and
-  ### the fit can fail for want of it).
-  flat <- vapply(seq_len(M), function(m) {
-    u <- units[[m]]
-    !is.null(u) && !isTRUE(nrow(u) * stats::var(u$score) >= frail$theta)
-  }, logical(1))
-  if (any(flat)) {
-    return(refit_without(flat, sprintf(paste0(
-      "The survival sub-model's frailty (variance theta = %.3g) is too weak to tell how %s %s on it: ",
-      "the patients' expected log frailties (`%s`) hardly differ."),
-      frail$theta, named(flat), if (sum(flat) == 1) "depends" else "depend", var)))
-  }
+#' @rdname frailty_link_uses
+#' @param posterior The EM's posterior over each censored subject's cells
+#'   (\code{censored_em()}), with the log frailty's variance in each.
+#' @return \code{frailty_link_em_units()}: \code{units}, with a censored
+#'   subject's variance averaged over its posterior: given its event time,
+#'   the score is that of the cell (see \code{censored_cells()}).
+frailty_link_em_units <- function(units, posterior) {
+  if (is.null(posterior) || !"variance" %in% names(posterior)) return(units)
+  p <- posterior[!is.na(posterior$variance), , drop = FALSE]
+  if (nrow(p) == 0) return(units)
+  v <- tapply(p$weight * p$variance, p$id, sum) / tapply(p$weight, p$id, sum)
+  lapply(units, function(u) {
+    if (is.null(u)) return(u)
+    k <- match(u$unit, names(v))
+    u$variance[!is.na(k)] <- v[k[!is.na(k)]]
+    u
+  })
+}
 
-  fit <- longitudinalSub(data_scored, long_sub_fixed, long_sub_random, biomarker_type)
+#' @rdname frailty_link_uses
+#' @param units Output of \code{frailty_link_units()}.
+#' @param theta The frailty's variance.
+#' @details Before the fit, the score must vary enough. Over \eqn{N} units
+#'   its coefficient's standard error is about \eqn{\sqrt{G / (N s^2)}},
+#'   \eqn{s^2} the score's variance and \eqn{G} the random intercept's; when
+#'   \eqn{N s^2 < \theta}, a coefficient one standard error from 0 would put
+#'   all of \eqn{G} on the frailty (whose log has variance about
+#'   \eqn{\theta}), so the data cannot tell. This is a frailty variance
+#'   estimated near 0, where the score hardly varies (and the fit can fail for
+#'   want of it).
+frailty_link_flat <- function(units, theta) {
+  vapply(units, function(u) !is.null(u) && !isTRUE(nrow(u) * stats::var(u$score) >= theta), logical(1))
+}
 
+#' @rdname frailty_link_uses
+#' @param drop Which biomarkers to fit without the score.
+#' @param biomarkers The biomarkers' names.
+frailty_link_flat_message <- function(drop, biomarkers, theta) {
+  sprintf(paste0(
+    "The survival sub-model's frailty (variance theta = %.3g) is too weak to tell how %s %s on it: ",
+    "the patients' expected log frailties (`%s`) hardly differ. %s fit without `%s`."),
+    theta, frailty_link_named(drop, biomarkers), if (sum(drop) == 1) "depends" else "depend",
+    frailty_link_variable, if (sum(drop) == 1) "It was" else "They were", frailty_link_variable)
+}
+
+#' @rdname frailty_link_uses
+#' @param beta The score's coefficient for each biomarker.
+frailty_link_unsupported_message <- function(drop, beta, biomarkers, theta) {
+  sprintf(paste0(
+    "The frailty score's coefficient for %s (%s) would take more than 99%% of the random intercept's ",
+    "variance: the survival sub-model's frailty (variance theta = %.3g) is too weak to tell how the ",
+    "%s on it. %s fit without `%s`."),
+    frailty_link_named(drop, biomarkers), paste(signif(beta[drop], 3), collapse = ", "), theta,
+    if (sum(drop) == 1) "biomarker depends" else "biomarkers depend",
+    if (sum(drop) == 1) "It was" else "They were", frailty_link_variable)
+}
+
+#' @rdname frailty_link_uses
+frailty_link_named <- function(drop, biomarkers) paste(sprintf("`%s`", biomarkers[drop]), collapse = ", ")
+
+#' @rdname frailty_link_uses
+frailty_link_drop <- function(fixed_list, drop) {
+  fixed_list[drop] <- lapply(fixed_list[drop], function(f)
+    stats::update(f, stats::as.formula(paste(". ~ . -", frailty_link_variable))))
+  fixed_list
+}
+
+#' @rdname frailty_link_uses
+#' @param fit The \code{longitudinalSub.BJM} fit with the score among the
+#'   covariates.
+#' @return \code{frailty_link_correct()}: a list with \code{fit} (with the
+#'   corrected \code{Sigma_fit} and the element \code{frailty_link}; \code{NULL}
+#'   if some biomarker is \code{unsupported}), \code{unsupported} and
+#'   \code{beta}.
+frailty_link_correct <- function(fit, units, uses, frail, biomarkers) {
+  var <- frailty_link_variable
+  M <- length(fit$lfit)
   ### the score's error variance averaged over the grouping units
   lfit <- fit$lfit
   beta <- vapply(lfit, function(f) {
@@ -186,13 +298,7 @@ longitudinalSubFrailty <- function(data_fit_all, long_sub_fixed, long_sub_random
   ### episodes, and the level would say nothing more about the event time.
   share <- mean_variance * beta^2 / diag(Sigma)[intercept]
   unsupported <- uses & share > 0.99
-  if (any(unsupported)) {
-    return(refit_without(unsupported, sprintf(paste0(
-      "The frailty score's coefficient for %s (%s) would take more than 99%% of the random intercept's ",
-      "variance: the survival sub-model's frailty (variance theta = %.3g) is too weak to tell how the ",
-      "%s on it."), named(unsupported), paste(signif(beta[unsupported], 3), collapse = ", "), frail$theta,
-      if (sum(unsupported) == 1) "biomarker depends" else "biomarkers depend")))
-  }
+  if (any(unsupported)) return(list(fit = NULL, unsupported = unsupported, beta = beta))
 
   correction <- matrix(0, nrow(Sigma), ncol(Sigma))
   correction[intercept, intercept] <- mean_variance * tcrossprod(beta)
@@ -202,7 +308,7 @@ longitudinalSubFrailty <- function(data_fit_all, long_sub_fixed, long_sub_random
   fit$frailty_link <- list(variable = var, group = frail$variable, theta = frail$theta,
                            coefficients = beta, mean_variance = mean_variance,
                            correction = corrected$method, Sigma_uncorrected = Sigma)
-  fit
+  list(fit = fit, unsupported = unsupported, beta = beta)
 }
 
 #' Subtract the frailty score's variance from the random-effects covariance
@@ -238,9 +344,10 @@ frailty_corrected_sigma <- function(Sigma, correction) {
 #' Check that a frailty-linked longitudinal sub-model meets its survival sub-model
 #'
 #' @description For \code{predictRisk()} and \code{predictRecurrentCount()}:
-#' a longitudinal sub-model fit with \code{longitudinalSub(frailty = )} must
-#' be used with a survival sub-model that has the same frailty (grouping
-#' variable); a different variance \eqn{\theta} is warned about. Then the
+#' a longitudinal sub-model fit with \code{frailty_score} (by \code{fitBJM()}
+#' or \code{longitudinalSub(frailty = )}) must be used with a survival
+#' sub-model that has the same frailty (grouping variable); a different
+#' variance \eqn{\theta} is warned about. Then the
 #' frailty-score column of the prediction data is set to 0: the prediction
 #' integrates over the frailty instead.
 #' @return \code{data_list}, with the column set.
@@ -252,15 +359,16 @@ frailty_link_prepare <- function(data_list, long_fit_all, survival_fit_all) {
   if (is.null(frail) || !identical(frail$variable, link$group)) {
     stop(sprintf(paste0(
       "`long_fit_all` shares the frailty of a survival sub-model with frailty(%s) (it was fit with ",
-      "longitudinalSub(frailty = )), but `survival_fit_all` has %s. Pass that survival sub-model, ",
-      "through updateFrailty() with the patients' earlier episodes."),
+      "`frailty_score`, by fitBJM() or longitudinalSub(frailty = )), but `survival_fit_all` has %s. Pass ",
+      "that survival sub-model, through updateFrailty() with the patients' earlier episodes."),
       link$group, if (is.null(frail)) "no frailty term" else sprintf("frailty(%s)", frail$variable)),
       call. = FALSE)
   }
   if (abs(frail$theta - link$theta) > 1e-6 * max(1, link$theta)) {
     warning(sprintf(paste0(
       "`long_fit_all` was fit with the frailty of a survival sub-model with variance %.4g, but ",
-      "`survival_fit_all` has %.4g: fit them together, longitudinalSub(frailty = survival_fit_all)."),
+      "`survival_fit_all` has %.4g: fit them together, with fitBJM() or ",
+      "longitudinalSub(frailty = survival_fit_all)."),
       link$theta, frail$theta), call. = FALSE)
   }
   lapply(data_list, function(d) {
@@ -274,8 +382,9 @@ frailty_link_prepare <- function(data_list, long_fit_all, survival_fit_all) {
 assert_not_frailty_linked <- function(long_fit_all) {
   if (!is.null(long_fit_all$frailty_link)) {
     stop(paste0(
-      "`long_fit_all` shares the survival sub-model's frailty (it was fit with longitudinalSub(frailty = )); ",
-      "of the prediction functions, only predictRisk() and predictRecurrentCount() support such a fit."),
+      "`long_fit_all` shares the survival sub-model's frailty (it was fit with `frailty_score`); of the ",
+      "prediction functions, only predictRisk() and predictRecurrentCount() support such a fit (predict() ",
+      "with type = \"risk\" or \"recurrent_count\")."),
       call. = FALSE)
   }
   invisible(TRUE)

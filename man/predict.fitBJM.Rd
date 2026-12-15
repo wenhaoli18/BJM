@@ -117,8 +117,10 @@ in it, by simulating each patient forward, episode by episode.
 episode's start).}
 }
 The fit supplies the two sub-models, the visit-time variable and the
-event-time transformations, so they need not be passed again. The
-predictions are made by \code{\link{predictRisk}},
+event-time transformations, so they need not be passed again. A fit with
+a frailty (recurrent events) first goes through
+\code{\link{updateFrailty}} with the earlier episodes of the patients in
+\code{newdata}. The predictions are made by \code{\link{predictRisk}},
 \code{\link{predictLongitudinal}}, \code{\link{predictEventTime}} and
 \code{\link{predictRecurrentCount}}, which take the sub-models directly
 and whose pages give every option and the details of the computation.
