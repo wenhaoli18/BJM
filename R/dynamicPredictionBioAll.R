@@ -95,9 +95,11 @@ dynamicPredictionBioAll <- function(bio_i = NULL, data_predict_all, long_fit_all
                                 survival_trans_function)
   data_predict_all <- drop_after_prediction_time(data_predict_all, time_variable, prediction_time)
   data_predict_all <- align_ordinal_levels(data_predict_all, long_fit_all)
+  ### a patient without measurements of some biomarker, or of any, is
+  ### predicted from what they have (see drop_missing_longitudinal())
   data_predict_all <- drop_missing_longitudinal(data_predict_all, long_fit_all,
                                                outcome_variables(survival_fit_all),
-                                               survival_variable_all)
+                                               survival_variable_all, keep_unmeasured = TRUE)
 
   survival_variable = survival_time_variable(survival_fit_all)
   for (i in seq_along(data_predict_all)) {

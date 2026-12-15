@@ -10,7 +10,8 @@ drop_missing_longitudinal(
   survival_variable,
   survival_variable_all,
   no_measurement_ok = FALSE,
-  n_other = 0
+  n_other = 0,
+  keep_unmeasured = FALSE
 )
 }
 \value{
@@ -18,30 +19,47 @@ drop_missing_longitudinal(
 }
 \description{
 Shared helper for \code{predictRisk},
-\code{dynamicPredictionBio}, and \code{dynamicPredictionBioAll}: a
-patient's conditional density only involves the measurements actually
-observed, so for each biomarker, rows of its \code{data_predict_all}
-element with a missing response, or a missing covariate/time/ID used by
-that biomarker's \code{long_sub_fixed}/\code{long_sub_random} formulas,
-are removed. Previously such a row put an \code{NA} into the stacked
-outcome vector (or misaligned the design matrix) and made that patient's
-whole prediction \code{NA}. The outcome variables
-(\code{survival_variable}: the survival time and, with competing risks,
-the event type -- see \code{outcome_variables()}) and
-\code{survival_variable_all} are not checked: they are overwritten with
-each integration grid point / event type before use, and are unknown
-(typically \code{NA}) for a patient still at risk. The event type used
-to be checked, so with the event type in \code{long_sub_fixed} every
-at-risk patient was dropped. A patient left with no rows for some
-biomarker cannot be predicted; a warning names them, and it is an error
-if that leaves no patient at all.
+\code{dynamicPredictionBio}, \code{dynamicPredictionBioAll} and the
+fitting code: a patient's conditional density only involves the
+measurements actually observed, so for each biomarker, rows of its
+\code{data_predict_all} element with a missing response, or a missing
+covariate/time/ID used by that biomarker's
+\code{long_sub_fixed}/\code{long_sub_random} formulas, are removed.
+Previously such a row put an \code{NA} into the stacked outcome vector
+(or misaligned the design matrix) and made that patient's whole
+prediction \code{NA}. The outcome variables (\code{survival_variable}:
+the survival time and, with competing risks, the event type -- see
+\code{outcome_variables()}) and \code{survival_variable_all} are not
+checked: they are overwritten with each integration grid point / event
+type before use, and are unknown (typically \code{NA}) for a patient
+still at risk. The event type used to be checked, so with the event type
+in \code{long_sub_fixed} every at-risk patient was dropped.
 
-With \code{no_measurement_ok = TRUE} (\code{predictRisk()}), a patient
-left with no rows for \emph{any} biomarker is not reported: it is
-predicted from the survival sub-model alone (see
-\code{prepare_risk_data()}). It is then an error only if no patient has
-measurements of every biomarker, none is left without any measurement,
-and \code{n_other} (the patients without any row up to
-\code{prediction_time}, already removed) is 0.
+A patient left without any measurement of some biomarker, but with
+measurements of another, keeps one row of that biomarker's data, with
+its response set to \code{NA}: their last row whose covariates are
+complete (their last row if there is none). The densities skip it
+(\code{select_patient_longitudinal_data()}), so the prediction uses the
+biomarkers the patient has, the unmeasured biomarker's random effects
+integrated out by their joint distribution; the row carries the
+patient's covariates (those of the survival sub-model are read from
+\code{data_predict_all[[1]]}) and, in
+\code{select_patient_longitudinal_data_bio()}, those of a predicted
+measurement of that biomarker. Such a patient used to get no prediction.
+Rows keep their order, and running this on its own output returns the
+same data, as \code{"auto"} bandcount tuning does.
+
+A patient without a measurement of any biomarker is dropped and named in
+a warning, and so is one without any row in
+\code{data_predict_all[[1]]} (whose survival covariates are unknown). It
+is an error if that leaves no patient at all. With
+\code{no_measurement_ok = TRUE} (\code{predictRisk()}), a patient
+without a measurement of any biomarker is not reported: it is predicted
+from the survival sub-model alone (see \code{prepare_risk_data()}), and
+the error needs \code{n_other} (the patients without any row up to
+\code{prediction_time}, already removed) to be 0 as well. With
+\code{keep_unmeasured = TRUE} (\code{dynamicPredictionBio()}), such a
+patient keeps one row of each biomarker's data, as above, and the
+warning says that their prediction uses their covariates alone.
 }
 \keyword{internal}

@@ -34,12 +34,17 @@
 #' @param A Random-effects design matrix, \code{N x r}.
 #' @param D Random-effects covariance matrix, \code{r x r}.
 #' @param r_diag Residual variances, length \code{N}.
+#' With no observation at all (\code{N = 0}, a patient none of whose
+#' biomarkers was measured) the density is that of an empty vector, 1:
+#' \code{cov_logdens()} then returns 0.
+#'
 #' @param method \code{"auto"}, \code{"woodbury"} or \code{"dense"}.
 #' @return An object for \code{cov_logdens()}.
 #' @keywords internal
 cov_factor <- function(A, D, r_diag, method = c("auto", "woodbury", "dense")) {
   method <- match.arg(method)
   N <- nrow(A)
+  if (N == 0) return(list(method = "empty", N = 0L, logdet = 0))
   if (method == "auto") {
     method <- if (N >= 3 * ncol(A) && all(r_diag > 0)) "woodbury" else "dense"
   }
@@ -79,6 +84,7 @@ cov_factor <- function(A, D, r_diag, method = c("auto", "woodbury", "dense")) {
 #' @keywords internal
 cov_logdens <- function(fac, E) {
   E <- as.matrix(E)
+  if (fac$method == "empty") return(rep(0, ncol(E)))
   if (fac$method == "dense") {
     if (is.null(fac$dec)) {
       return(ifelse(colSums(E != 0) == 0, Inf, -Inf))

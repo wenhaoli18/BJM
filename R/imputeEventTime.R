@@ -404,10 +404,13 @@ imputeEventTime <- function(data_fit_all, long_fit_all, survival_fit_all, bounds
       out[j, ] <- if (is.finite(R)) stats::runif(n_draws, L, R) else L
       next
     }
-    # a biomarker without usable rows: f(Y | T) is left out, so T is drawn
-    # from the survival model alone (covariates read from another biomarker)
-    if (!all(has_rows)) data_j <- rep(data_j[which(has_rows)[1]], length(data_j))
-    tw <- subject_time_weights(data_j, all(has_rows), long_fit_all, survival_fit_all, L, R,
+    # f(Y | T) of the biomarkers the subject has measurements of (see
+    # select_patient_longitudinal_data()); the covariates are read from the
+    # first data frame, so a subject without a row there has T drawn from the
+    # survival model alone, with the covariates of another biomarker's rows
+    use_y <- has_rows[1]
+    if (!use_y) data_j <- rep(data_j[which(has_rows)[1]], length(data_j))
+    tw <- subject_time_weights(data_j, use_y, long_fit_all, survival_fit_all, L, R,
                                if (has_cr) bounds$D[j], time_variable, survival_variable_all,
                                survival_trans_function, n_grid, conditionalYT_fun, conditionalYDT_fun)
     # one column per event type the draw may take (both for a right-censored

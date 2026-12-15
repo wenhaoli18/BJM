@@ -96,11 +96,14 @@ conditionalYDT = function(data_predict_all, long_fit_all, survival_fit_all,
   mean_grid_1 <- mean_grid(1)
   mean_grid_0 <- mean_grid(0)
 
+  response_names <- longitudinal_response_names(long_fit_all)
   iii = 0
   for(num_i in patient_ids){
     iii = iii + 1
-    patient_data <- select_patient_longitudinal_data(data.long, num, num_i, n_longitudinal, time_variable)
-    if(is.null(patient_data)) next
+    ### the patient's measurements; a biomarker they have none of has no
+    ### rows (see select_patient_longitudinal_data())
+    patient_data <- select_patient_longitudinal_data(data.long, num, num_i, n_longitudinal, time_variable,
+                                                     response_names)
 
     design <- build_conditional_design(patient_data$rep_num_i_list, patient_data$data_num_i_list,
                                         lfit, Sigma, sigma.longitudinal, time_variable, n_longitudinal,
@@ -110,8 +113,7 @@ conditionalYDT = function(data_predict_all, long_fit_all, survival_fit_all,
     ### one column per grid point and event type; the log density uses the
     ### quadratic form with the patient's whole covariance, cross-biomarker
     ### terms included (see NEWS.md)
-    rows <- lapply(seq_len(n_longitudinal), function(i)
-      which(as.character(data.long[[data_index[i]]][[num]]) == as.character(num_i)))
+    rows <- patient_data$rows
     stack_mean <- function(grid) {
       do.call(rbind, lapply(seq_len(n_longitudinal), function(i) grid[[i]][rows[[i]], , drop = FALSE]))
     }

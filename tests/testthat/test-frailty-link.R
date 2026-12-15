@@ -345,3 +345,32 @@ test_that("a shared frailty needs its survival sub-model, and is refused where n
                "only predictRisk\\(\\) and predictRecurrentCount\\(\\)")
   expect_error(poolLongitudinalSub(list(lk$long_fit, lk$long_fit)), "cannot be pooled")
 })
+
+test_that("a patient without one biomarker gets the risk of the frailty-linked model of the others", {
+  ld <- lk$long_data
+  set.seed(5)
+  ld$bio2 <- 0.5 * ld$bio + rnorm(nrow(ld), 0, 0.3)
+  fit2 <- longitudinalSub(list(ld, ld),
+                          list(bio ~ time_in_episode + age + gap + gap:time_in_episode + frailty_score,
+                               bio2 ~ time_in_episode + age + gap + gap:time_in_episode + frailty_score),
+                          list(~ time_in_episode | episode_id, ~ time_in_episode | episode_id),
+                          frailty = lk$surv_fit)
+  ### the first biomarker's part of the model: its fit, block of Sigma_fit and
+  ### frailty coefficient
+  part <- fit2
+  for (field in c("lfit", "long_sub_fixed", "long_sub_random", "xlevels")) part[[field]] <- fit2[[field]][1]
+  part$Sigma_fit <- fit2$Sigma_fit[1:2, 1:2]
+  part$frailty_link$coefficients <- fit2$frailty_link$coefficients[1]
+  d <- lk$open[lk$open$id == 903, ]
+  no_bio2 <- d
+  no_bio2$bio2 <- NA
+  a <- do.call(predictRisk, c(list(no_bio2, fit2, lk$surv_history), risk_args, bandcount1 = 10, bandcount2 = 20))
+  b <- do.call(predictRisk, c(list(d, part, lk$surv_history), risk_args, bandcount1 = 10, bandcount2 = 20))
+  expect_equal(a$risk_prob_1, b$risk_prob_1, tolerance = 1e-10)
+  expect_equal(a$risk_prob_2, b$risk_prob_2, tolerance = 1e-10)
+  ### the recurrence counts too (the patient used to be skipped)
+  res <- predictRecurrentCount(no_bio2, fit2, lk$surv_history, prediction_time = 0.2, horizon = 4,
+                               time_variable = "time_in_episode", n_sim = 50, max_stages = 40,
+                               bandcount2 = 20, seed = 1)
+  expect_equal(nrow(res$summary), 1)
+})

@@ -40,8 +40,10 @@ density is tabulated on, shared by all patients predicted. Built in two
 passes:
 \enumerate{
 \item A coarse grid over a deliberately wide range -- 5 spans either
-side of the patients' observed values, the span being their range but
-at least the biomarker's SD in the training data -- with a step of the
+side of the patients' observed values (or, if none of them has a
+measurement of the biomarker, of the values it was fitted to), the span
+being their range but at least the biomarker's SD in the training
+data -- with a step of the
 biomarker's residual SD \eqn{\sigma}, at least 30 and at most 100
 points. A predicted future measurement includes its measurement error,
 so every predictive density has an SD of at least \eqn{\sigma}: within

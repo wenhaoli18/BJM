@@ -82,6 +82,27 @@ test_that("unlabeled transport runs, with and without competing risks", {
   expect_output(print(tr_cr), "unlabeled")
 })
 
+test_that("unlabeled transport skips a missing value and leaves out a patient with no measurement", {
+  fx <- setup_dp_fixture()
+  data(pbc3, envir = environment())
+  hist <- pbc3[pbc3$id %in% unique(pbc3$id)[1:30], ]
+  hist$years <- NA
+  ids <- unique(hist$id)
+  hist$serBilir[hist$id == ids[3]] <- NA
+  hist$albumin[hist$id == ids[3]] <- NA
+  hist$albumin[hist$id == ids[5]][1] <- NA
+  run <- function(h) transportBJM(fx$survival_fit_all, "unlabeled", data_predict_all = h,
+                                  long_fit_all = fx$long_fit_all, time_variable = "year",
+                                  survival_variable_all = fx$survival_variable_all,
+                                  survival_trans_function = fx$survival_trans_function, n_grid = 30)
+  ### patient 5 is used, from the measurements they have
+  expect_warning(tr <- run(hist), "^1 patient\\(s\\) without a usable measurement were left out")
+  expect_equal(tr$transport$n_target, 29)
+  expect_equal(tr$transport$alpha, run(hist[hist$id != ids[3], ])$transport$alpha)
+  hist$albumin <- NULL
+  expect_error(run(hist), "has no column `albumin`")
+})
+
 test_that("transportBJM() rejects unsupported input", {
   data(pbc3, envir = environment())
   first <- pbc3[!duplicated(pbc3$id), ]

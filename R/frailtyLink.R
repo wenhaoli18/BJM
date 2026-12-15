@@ -403,6 +403,7 @@ assert_not_frailty_linked <- function(long_fit_all) {
 #' @keywords internal
 cov_inner <- function(fac, a, E) {
   E <- as.matrix(E)
+  if (fac$method == "empty") return(rep(0, ncol(E)))
   if (fac$method == "dense") {
     if (is.null(fac$dec)) return(rep(NA_real_, ncol(E)))
     return(colSums(c(backsolve(fac$dec, a, transpose = TRUE)) * backsolve(fac$dec, E, transpose = TRUE)))
@@ -428,9 +429,9 @@ cov_inner <- function(fac, a, E) {
 #' @param event_type_variable \code{NULL} without competing risks, otherwise
 #'   the event type, whose values 0 and 1 give the list's two elements.
 #' @return A list with \code{l0} and \code{u}, each a list of one matrix per
-#'   event type (rows: \code{l_i}, columns: patients; \code{NA} for a
-#'   patient without measurements of every biomarker), \code{w} (one per
-#'   patient) and \code{patient_ids}.
+#'   event type (rows: \code{l_i}, columns: patients; from the biomarkers
+#'   the patient has measurements of), \code{w} (one per patient) and
+#'   \code{patient_ids}.
 #' @keywords internal
 linked_long_terms <- function(data_predict_all, long_fit_all, l_i, survival_variable, time_variable,
                               survival_variable_all, survival_trans_function, event_type_variable = NULL) {
@@ -443,7 +444,10 @@ linked_long_terms <- function(data_predict_all, long_fit_all, l_i, survival_vari
   data.long <- data_predict_all
   if (!is.list(data.long) || is.data.frame(data.long)) data.long <- rep(list(data.long), M)
   data_index <- if (length(data.long) == 1) rep(1, M) else seq_len(M)
-  patient_ids <- unique(as.character(data.long[[1]][[num]]))
+  ### every patient with a row of some biomarker (draw_open_linked() passes
+  ### only the measurements, so a patient may have none of the first)
+  patient_ids <- unique(unlist(lapply(data.long, function(d) as.character(d[[num]]))))
+  patient_ids <- patient_ids[!is.na(patient_ids)]
   n <- length(patient_ids)
   K <- length(l_i)
   types <- if (is.null(event_type_variable)) list(list()) else
@@ -460,13 +464,13 @@ linked_long_terms <- function(data_predict_all, long_fit_all, l_i, survival_vari
   }))
   l0 <- u <- rep(list(matrix(NA_real_, K, n)), length(types))
   w <- rep(NA_real_, n)
+  response_names <- longitudinal_response_names(long_fit_all)
   for (p in seq_len(n)) {
-    patient_data <- select_patient_longitudinal_data(data.long, num, patient_ids[p], M, time_variable)
-    if (is.null(patient_data)) next
+    patient_data <- select_patient_longitudinal_data(data.long, num, patient_ids[p], M, time_variable,
+                                                     response_names)
     design <- build_conditional_design(patient_data$rep_num_i_list, patient_data$data_num_i_list,
                                        lfit, Sigma, sigma_long, time_variable, M, long_fit_all$long_sub_random)
-    rows <- lapply(seq_len(M), function(i)
-      which(as.character(data.long[[data_index[i]]][[num]]) == patient_ids[p]))
+    rows <- patient_data$rows
     y <- rowSums(design$longitudinal_all_matrix)
     x <- rep(unname(link$coefficients), lengths(rows))
     w[p] <- cov_inner(design$cov_fac, x, x)
@@ -621,7 +625,7 @@ linked_setup <- function(data_predict_all, data_long, long_fit_all, survival_fit
   n_types <- if (has_cr) 2 else 1
   terms <- list(l0 = rep(list(matrix(0, K, n)), n_types), u = rep(list(matrix(0, K, n)), n_types),
                 w = rep(0, n))
-  if (!is.null(data_long) && nrow(data_long[[1]]) > 0) {
+  if (!is.null(data_long) && any(vapply(data_long, nrow, integer(1)) > 0)) {
     found <- linked_long_terms(data_long, long_fit_all, mids, survival_variable, time_variable,
                                survival_variable_all, survival_trans_function, event_type_variable)
     cols <- match(found$patient_ids, ids)
