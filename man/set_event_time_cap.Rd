@@ -5,7 +5,7 @@
 \alias{set_event_time_cap_glm}
 \title{Record an event-time cap on fitted sub-models}
 \usage{
-set_event_time_cap(long_fit_all, tau)
+set_event_time_cap(long_fit_all, tau, backward = NULL, time_variable = NULL)
 
 set_event_time_cap_glm(survival_fit_all, tau)
 }
@@ -13,6 +13,12 @@ set_event_time_cap_glm(survival_fit_all, tau)
 \item{long_fit_all}{A \code{longitudinalSub()} fit.}
 
 \item{tau}{The cap (nothing is recorded when it is infinite).}
+
+\item{backward}{For each biomarker, whether its backward-time terms see
+the backward time capped at \code{tau} (see
+\code{capped_model_frame()}); \code{NULL} for none.}
+
+\item{time_variable}{The measurement-time variable.}
 
 \item{survival_fit_all}{A \code{survivalSub()} fit.}
 }

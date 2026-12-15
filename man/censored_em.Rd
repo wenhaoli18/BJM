@@ -22,7 +22,8 @@ censored_em(
   n_grid,
   max_iter,
   tol,
-  start_fit
+  start_fit,
+  time_variable = NULL
 )
 }
 \arguments{
@@ -59,6 +60,12 @@ log-likelihood taken as convergence.}
 
 \item{start_fit}{A \code{longitudinalSub()} fit with the same formulas,
 used for the design (terms, contrasts) and as the starting value.}
+
+\item{time_variable}{Name of the measurement-time column. Biomarkers whose
+formula has backward-time terms (see \code{backward_time_variables()})
+see the backward time capped at \code{tau} rather than the event time,
+and a censored subject's states then run up to \code{tau} plus its last
+measurement time.}
 }
 \value{
 A list with \code{long_fit_all}, \code{survival_fit_all},

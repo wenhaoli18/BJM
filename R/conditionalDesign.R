@@ -254,7 +254,9 @@ fixed_mean_grid <- function(data_i, lfit_i, xlev_i, l_i, survival_variable,
   out <- matrix(NA_real_, n, K)
   if (n == 0 || K == 0) return(out)
   ### a fit that holds the event-time effect constant beyond a cap (see
-  ### fitBJM()'s event_time_cap) is evaluated at min(t, cap)
+  ### fitBJM()'s event_time_cap) is evaluated at min(t, cap); its
+  ### backward-time terms at u = min(t - s, cap)
+  l_raw <- l_i
   l_i <- cap_event_time(l_i, lfit_i$event_time_cap)
   trans <- lapply(seq_along(survival_variable_all), function(surv_i)
     vapply(l_i, function(l) apply_survival_trans(survival_trans_function[[surv_i]], l, surv_i),
@@ -268,7 +270,9 @@ fixed_mean_grid <- function(data_i, lfit_i, xlev_i, l_i, survival_variable,
     for (surv_i in seq_along(survival_variable_all)) {
       stacked[[survival_variable_all[[surv_i]]]] <- rep(trans[[surv_i]][ks], each = n)
     }
-    mf <- model.frame(lfit_i$terms, stacked, xlev = xlev_i, na.action = stats::na.pass)
+    ### backward-time terms see u = t - s capped at the cap instead
+    mf <- capped_model_frame(lfit_i$terms, stacked, rep(l_raw[ks], each = n), lfit_i, survival_variable,
+                             xlev = xlev_i)
     X <- model.matrix(lfit_i$terms, mf, contrasts.arg = lfit_i$contrasts)
     out[, ks] <- matrix(X %*% beta, n, length(ks))
   }
@@ -288,6 +292,77 @@ fixed_mean_grid <- function(data_i, lfit_i, xlev_i, l_i, survival_variable,
 #' @keywords internal
 cap_event_time <- function(l_i, cap) {
   if (is.null(cap) || !is.finite(cap)) l_i else pmin(l_i, cap)
+}
+
+#' Variables of a formula that are functions of the backward time
+#'
+#' @description A variable (a column of the model frame, such as
+#' \code{I(exp(-(years - year)/2))} or \code{I(abs(years - year - 2))} from
+#' \code{\link{backwardTimeBasis}}) whose expression uses both the
+#' event-time variable and the measurement-time variable is taken to be a
+#' function of the backward time \eqn{u = T - s}. An interaction of an
+#' event-time term with a measurement-time term (\code{year:years}) is not:
+#' each of its variables uses only one of the two.
+#' @param terms_i A \code{terms} object (or formula).
+#' @param survival_variable Name of the event-time variable.
+#' @param time_variable Name of the measurement-time variable.
+#' @return Indices into the variables of \code{terms_i} (the columns of its
+#'   model frame), possibly empty.
+#' @keywords internal
+backward_time_variables <- function(terms_i, survival_variable, time_variable) {
+  if (is.null(time_variable)) return(integer(0))
+  vars <- as.list(attr(stats::terms(terms_i), "variables"))[-1]
+  which(vapply(vars, function(v) all(c(survival_variable, time_variable) %in% all.vars(v)), logical(1)))
+}
+
+#' Does a formula use the event time other than through the backward time?
+#'
+#' @description \code{TRUE} when a variable of \code{formula_i} uses the
+#' event-time variable directly without the measurement-time variable (as
+#' in \code{years} or \code{log(years)}). The \code{survival_variable_all}
+#' columns are separate columns and do not count.
+#' @inheritParams backward_time_variables
+#' @return A logical.
+#' @keywords internal
+uses_event_time_directly <- function(terms_i, survival_variable, time_variable) {
+  vars <- as.list(attr(stats::terms(terms_i), "variables"))[-1]
+  any(vapply(vars, function(v) {
+    av <- all.vars(v)
+    survival_variable %in% av && !(time_variable %in% av)
+  }, logical(1)))
+}
+
+#' Model frame with the event time held at the cap
+#'
+#' @description The model frame of \code{terms_i} on \code{data}, whose
+#' event-time column (and \code{survival_variable_all} columns) already hold
+#' the capped event time \eqn{\min(t, \tau)}. When the fit records a
+#' measurement-time variable \code{lfit_i$event_time_cap_backward}, the
+#' columns that are functions of the backward time \eqn{u = t - s} (see
+#' \code{backward_time_variables()}) are instead evaluated at
+#' \eqn{\min(t, s + \tau)}, i.e. with \eqn{u} capped at \eqn{\tau}: an
+#' event \eqn{T > \tau} keeps the backward-time pattern of the
+#' trajectory up to a backward time \eqn{\tau} rather than having
+#' \eqn{T - s} shrunk to \eqn{\tau - s}.
+#' @param terms_i The fit's terms (or formula).
+#' @param data Rows, with the capped event time filled in.
+#' @param t The uncapped event time of each row.
+#' @param lfit_i The fit (its \code{event_time_cap} and
+#'   \code{event_time_cap_backward}).
+#' @param ... Passed to \code{model.frame()} (\code{xlev}).
+#' @return A model frame.
+#' @keywords internal
+capped_model_frame <- function(terms_i, data, t, lfit_i, survival_variable, ...) {
+  mf <- model.frame(terms_i, data, na.action = stats::na.pass, ...)
+  cap <- lfit_i$event_time_cap
+  tv <- lfit_i$event_time_cap_backward
+  if (is.null(cap) || !is.finite(cap) || is.null(tv)) return(mf)
+  idx <- backward_time_variables(terms_i, survival_variable, tv)
+  if (length(idx) == 0) return(mf)
+  data[[survival_variable]] <- pmin(t, data[[tv]] + cap)
+  mf_u <- model.frame(terms_i, data, na.action = stats::na.pass, ...)
+  mf[idx] <- mf_u[idx]
+  mf
 }
 
 #' Check that a longitudinal sub-model uses the event time

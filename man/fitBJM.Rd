@@ -68,7 +68,9 @@ columns, as in \code{\link{predictRisk}} (\code{NULL} if none).}
 
 \item{event_time_cap}{Event times beyond it enter the sub-models at it (see
 Description); by default the survival sub-model's last follow-up time.
-\code{Inf} for no cap.}
+\code{Inf} for no cap. A cap beyond the last follow-up (or \code{Inf})
+makes the fit integrate over the survival sub-model's extrapolated tail
+up to the cap, so the fit then depends on that extrapolation.}
 
 \item{n_burnin}{\code{method = "sem"}: stochastic-EM iterations before fits are saved. The chain
 starts from the fit on the subjects with an event, the one that
@@ -253,6 +255,26 @@ the denominator's integral beyond \eqn{\tau} is \eqn{f(Y \mid \tau)
 S(\tau)}. Without the cap (\code{event_time_cap = Inf}) the event-time
 effect of \code{long_sub_fixed} is extrapolated there instead, and a
 term linear in \eqn{T} can drift.
+
+A term in the backward time \eqn{u = T - s} (a term whose expression
+uses both the event time and \code{time_variable}, such as
+\code{I(exp(-(years - year)/2))} or those of
+\code{\link{backwardTimeBasis}}) has its own follow-up: backward times
+up to \eqn{\tau} are observed at every visit time \eqn{s}. Such a term
+is evaluated at \eqn{\min(T - s, \tau)}, not at \eqn{\min(T, \tau) - s},
+which would place every censored subject's visits at most \eqn{\tau - s}
+before the event and so make their late visits look close to it. The
+biomarker's mean then still changes with \eqn{T} up to \eqn{s + \tau}, so
+the survival sub-model's extrapolated tail on \eqn{(\tau, \tau + s]}
+enters the fit (a censored subject's EM states run up to \eqn{\tau}
+plus its last visit time) and predictions within the follow-up. Terms in
+\eqn{T} alone (\code{I(exp(-years/3))}, \code{log(years)}, and
+interactions such as \code{year:years}) are held at \eqn{\min(T, \tau)}.
+With \code{method = "sem"}, whose \code{nlme::lme()} fits see a single
+event-time column, a formula that uses the event time both directly and
+through the backward time keeps \eqn{\min(T, \tau)} for every term (with
+a message); write the direct terms through \code{survival_variable_all}
+to avoid this.
 
 \strong{How well it works.} In simulations from a joint model in which the
 biomarker drives the hazard (so that the backward model's

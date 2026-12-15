@@ -503,6 +503,134 @@ test_that("fitBJM(method = 'em') increases the observed-data likelihood and hold
   expect_true(any(grepl("converged", printed)))
 })
 
+test_that("censored_cells() keeps the probability beyond the last follow-up for a larger cap", {
+  d <- sim_right_censored(n = 150, seed = 3)
+  cox <- survival::coxph(Surv(Tobs, status) ~ x, d$surv, ties = "breslow")
+  cbh <- survival::basehaz(cox, centered = FALSE)[, c("hazard", "time")]
+  tau <- max(cbh$time)
+  C <- 4
+  S <- function(t) exp(-(BJM:::cumulative_baseline_at(cbh, t) - BJM:::cumulative_baseline_at(cbh, C)))
+  beyond <- S(tau)
+  expect_gt(beyond, 0.2)
+  # the default cap: unchanged, the probability beyond tau sits at tau
+  at_tau <- BJM:::censored_cells(cbh, C, 1, tau, 40)
+  expect_equal(sum(at_tau$p), 1)
+  expect_equal(at_tau$p[at_tau$t == tau], beyond, tolerance = 1e-10)
+  for (cap in c(tau + 3, 2 * tau, Inf)) {
+    cells <- BJM:::censored_cells(cbh, C, 1, cap, 40)
+    expect_equal(sum(cells$p), 1)
+    expect_true(all(cells$t > C & cells$t <= cap))
+    # it used to drop the stretch (tau, cap] and renormalize: with cap = Inf,
+    # every censored subject was placed before tau
+    expect_equal(sum(cells$p[cells$t > tau]), beyond, tolerance = 1e-8)
+    if (is.finite(cap)) expect_equal(cells$p[cells$t == cap], S(cap), tolerance = 1e-8)
+  }
+  # a subject censored after the last jump still gets the extrapolated tail
+  late <- BJM:::censored_cells(cbh, tau - 1e-6, 1, Inf, 40)
+  expect_equal(sum(late$p), 1)
+  expect_true(all(late$t > tau - 1e-6))
+  expect_gt(length(late$t), 1)
+})
+
+test_that("fitBJM(method = 'em', event_time_cap = Inf) agrees with the stochastic EM", {
+  skip_on_cran()
+  # follow-up ends at 6 while most event times lie beyond it; the event-time
+  # effect is bounded, so it is well defined there
+  d <- sim_right_censored(n = 150, seed = 13)
+  form <- y ~ year + I(exp(-Tobs / 3)) + x
+  em <- suppressWarnings(fitBJM(d$surv, d$long, Surv(Tobs, status) ~ x, form, ~ 1 | id, "year",
+                                event_time_cap = Inf))
+  expect_true(em$settings$converged)
+  expect_equal(em$settings$event_time_cap, Inf)
+  tau <- max(d$surv$Tobs)
+  post <- em$posterior
+  expect_equal(as.vector(tapply(post$weight, post$id, sum)), rep(1, sum(d$surv$status == 0)),
+               tolerance = 1e-8)
+  # posterior mass beyond the follow-up, which the EM used to drop
+  expect_gt(sum(post$weight[post$t > tau]) / sum(d$surv$status == 0), 0.3)
+  sem <- suppressWarnings(fitBJM(d$surv, d$long, Surv(Tobs, status) ~ x, form, ~ 1 | id, "year",
+                                 method = "sem", event_time_cap = Inf, n_burnin = 5,
+                                 n_imputations = 10, n_grid = 30, seed = 1))
+  se <- sqrt(diag(em$long_fit_all$lfit[[1]]$varFix))
+  expect_true(all(abs(em$long_fit_all$lfit[[1]]$coefficients$fixed -
+                        sem$long_fit_all$lfit[[1]]$coefficients$fixed) < se))
+})
+
+# As sim_right_censored(), with the biomarker depending on the backward time
+# u = T - s: it rises as the event approaches.
+sim_backward <- function(n = 150, seed = 7) {
+  set.seed(seed)
+  x <- stats::rnorm(n)
+  T <- (-log(stats::runif(n)) / (0.05 * exp(0.5 * x)))^(1 / 1.5)
+  C <- pmin(stats::runif(n, 3, 6), 6)
+  surv <- data.frame(id = seq_len(n), x = x, Tobs = pmin(T, C), status = as.numeric(T <= C))
+  long <- do.call(rbind, lapply(seq_len(n), function(i) {
+    v <- seq(0, surv$Tobs[i], by = 0.5)
+    data.frame(id = i, year = v, x = x[i], Tobs = surv$Tobs[i], status = surv$status[i],
+               y = 1 + 0.1 * v + 2 * exp(-(T[i] - v) / 2) + 0.4 * x[i] + stats::rnorm(1, 0, 0.5) +
+                 stats::rnorm(length(v), 0, 0.3))
+  }))
+  list(surv = surv, long = long)
+}
+
+test_that("backward_time_variables() finds the terms in T - s, not interactions", {
+  f <- y ~ year + x + I(exp(-(Tobs - year) / 2)) + I(exp(-Tobs / 3)) + year:I(Tobs^2) + log(Tobs)
+  expect_equal(BJM:::backward_time_variables(f, "Tobs", "year"), 4L)
+  expect_true(BJM:::uses_event_time_directly(f, "Tobs", "year"))
+  expect_false(BJM:::uses_event_time_directly(y ~ year + I(abs(Tobs - year - 1)), "Tobs", "year"))
+  expect_length(BJM:::backward_time_variables(y ~ year + I(exp(-Tobs / 3)), "Tobs", "year"), 0)
+  expect_length(BJM:::backward_time_variables(f, "Tobs", NULL), 0)
+})
+
+test_that("event_time_cap caps the backward time T - s, not T, in backward-time terms", {
+  skip_on_cran()
+  d <- sim_backward()
+  form <- y ~ year + x + I(exp(-(Tobs - year) / 2)) + I(exp(-Tobs / 3))
+  em <- suppressWarnings(fitBJM(d$surv, d$long, Surv(Tobs, status) ~ x, form, ~ 1 | id, "year"))
+  expect_true(em$settings$converged)
+  tau <- em$settings$event_time_cap
+  lf <- em$long_fit_all$lfit[[1]]
+  expect_equal(lf$event_time_cap, tau)
+  expect_equal(lf$event_time_cap_backward, "year")
+  beta <- lf$coefficients$fixed
+  # by hand: the backward-time term at min(T - s, tau), the T-only one at min(T, tau)
+  h <- d$long[d$long$id == d$surv$id[d$surv$status == 0][1], ]
+  grid <- c(tau / 2, tau, tau + 1, tau + max(h$year), tau + max(h$year) + 5)
+  mu <- BJM:::fixed_mean_grid(h, lf, NULL, grid, "Tobs", NULL, NULL)
+  by_hand <- sapply(grid, function(t) {
+    beta[1] + beta[2] * h$year + beta[3] * h$x + beta[4] * exp(-pmin(t - h$year, tau) / 2) +
+      beta[5] * exp(-min(t, tau) / 3)
+  })
+  expect_equal(unname(mu), unname(by_hand), tolerance = 1e-10)
+  # it still changes beyond tau, and stops once T - s exceeds tau for every visit
+  expect_true(any(abs(mu[, 3] - mu[, 2]) > 1e-6))
+  expect_equal(mu[, 4], mu[, 5])
+  # a censored subject's states run up to tau plus its last visit
+  post <- em$posterior
+  expect_equal(as.vector(tapply(post$weight, post$id, sum)), rep(1, sum(d$surv$status == 0)),
+               tolerance = 1e-8)
+  s_last <- tapply(d$long$year, d$long$id, max)[as.character(post$id)]
+  expect_true(all(post$t <= tau + s_last + 1e-8))
+  expect_true(any(post$t > tau + 1e-8))
+  # the stochastic EM fills min(T, s + tau) when the formula uses T only
+  # through the backward time, and agrees with the exact EM
+  form_b <- y ~ year + x + I(exp(-(Tobs - year) / 2))
+  em_b <- suppressWarnings(fitBJM(d$surv, d$long, Surv(Tobs, status) ~ x, form_b, ~ 1 | id, "year"))
+  sem_b <- suppressWarnings(fitBJM(d$surv, d$long, Surv(Tobs, status) ~ x, form_b, ~ 1 | id, "year",
+                                   method = "sem", n_burnin = 5, n_imputations = 10, n_grid = 30, seed = 1))
+  expect_equal(sem_b$long_fit_all$lfit[[1]]$event_time_cap_backward, "year")
+  se <- sqrt(diag(em_b$long_fit_all$lfit[[1]]$varFix))
+  expect_true(all(abs(em_b$long_fit_all$lfit[[1]]$coefficients$fixed -
+                        sem_b$long_fit_all$lfit[[1]]$coefficients$fixed) < se))
+  # with T also used directly, "sem" cannot cap the two differently: it says so
+  # and keeps min(T, tau) for every term, which prediction then matches
+  expect_message(sem <- suppressWarnings(fitBJM(d$surv, d$long, Surv(Tobs, status) ~ x, form, ~ 1 | id, "year",
+                                                method = "sem", n_burnin = 1, n_imputations = 1, n_grid = 15,
+                                                seed = 1)),
+                 "both directly and through the backward time")
+  expect_null(sem$long_fit_all$lfit[[1]]$event_time_cap_backward)
+})
+
 test_that("fitBJM(method = 'em') takes subjects with no measurement of a biomarker", {
   skip_on_cran()
   d <- sim_right_censored(n = 100, seed = 3)

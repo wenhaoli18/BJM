@@ -101,6 +101,37 @@ test_that("a censored episode's cells carry the log frailty given the event time
   expect_equal(censored_cells(cbh, C = 6, r = r, tau = 5, n_grid = 100, shape = a, rate = b)$score, NA_real_)
 })
 
+test_that("the cells beyond the last follow-up average over the frailty too", {
+  cbh <- data.frame(hazard = cumsum(rep(0.1, 30)), time = seq(0.2, 6, by = 0.2))
+  r <- 1.3; a <- 2.5; b <- 3
+  H <- function(t) cumulative_baseline_at(cbh, t)
+  for (cap in c(9, Inf)) {                       # a cap beyond the table's last time (6), or none
+    x <- censored_cells(cbh, C = 1, r = r, tau = cap, n_grid = 100, shape = a, rate = b)
+    expect_equal(sum(x$p), 1)
+    ### the probability beyond the last follow-up is kept, under the frailty
+    beyond <- x$t > 6
+    expect_gt(sum(beyond), 1)
+    expect_equal(sum(x$p[beyond]), frailty_survival(r * (H(6) - H(1)), a, b), tolerance = 1e-10)
+    ### averaged over the cells, the patient's own
+    m <- sum(x$p * x$score)
+    expect_equal(m, digamma(a) - log(b), tolerance = 1e-10)
+    expect_equal(sum(x$p * (x$variance + (x$score - m)^2)), trigamma(a), tolerance = 1e-10)
+    ### a later end, a more robust patient
+    expect_true(all(diff(x$score) < 0))
+  }
+  ### a finite cap: survived to it
+  x <- censored_cells(cbh, C = 1, r = r, tau = 9, n_grid = 100, shape = a, rate = b)
+  K <- length(x$t)
+  expect_equal(x$t[K], 9)
+  expect_equal(x$score[K], digamma(a) - log(b + r * (H(9) - H(1))))
+  expect_equal(x$variance[K], trigamma(a))
+  ### no cap: the last cell holds everything beyond its start, so its variance is the gamma's
+  x <- censored_cells(cbh, C = 1, r = r, tau = Inf, n_grid = 100, shape = a, rate = b)
+  expect_equal(x$variance[length(x$t)], trigamma(a))
+  ### without a frailty, the cells are those of the survival sub-model alone
+  expect_null(censored_cells(cbh, C = 1, r = r, tau = 9, n_grid = 100)$score)
+})
+
 test_that("fitBJM() fits a survival sub-model with a frailty and takes each patient's training frailty", {
   skip_on_cran()
   fit <- fit_frailty()
@@ -167,6 +198,20 @@ test_that("frailty_score in fitBJM() shares the frailty with the biomarker", {
   expect_equal(link$Sigma_uncorrected[1, 1] - fit$long_fit_all$Sigma_fit[1, 1],
                link$mean_variance * unname(link$coefficients)^2)
   expect_output(print(fit), "shared with the biomarker through `frailty_score`")
+})
+
+test_that("with a cap beyond the follow-up, the open episodes reach past it under the frailty", {
+  skip_on_cran()
+  tau <- max(fd$episodes$gap)
+  fit <- fit_frailty(update(LONG_FORM, . ~ . + frailty_score), event_time_cap = tau + 3)
+  expect_true(fit$settings$converged)
+  post <- fit$posterior
+  beyond <- post$t > tau
+  expect_gt(sum(post$weight[beyond]), 0)
+  expect_equal(max(post$t), tau + 3)
+  expect_true(all(is.finite(post$score[beyond])))
+  expect_true(all(post$variance[beyond] >= 0))
+  expect_equal(fit$long_fit_all$frailty_link$correction, "exact")
 })
 
 test_that("predict() on a frailty fit after updateFrailty() is the sub-models' prediction", {

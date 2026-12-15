@@ -325,12 +325,16 @@ copula_mean_grid <- function(i, data_i, long_fit_all, l_i, survival_variable, su
   n <- nrow(data_i)
   K <- length(l_i)
   for (name in names(fixed_values)) data_i[[name]] <- fixed_values[[name]]
+  ### the event time held at the fit's cap, as in fixed_mean_grid()
+  l_raw <- l_i
+  l_i <- cap_event_time(l_i, lfit_i$event_time_cap)
   if (length(unsafe_formula_calls(formula_i, c("poly", "ns", "bs", "factor", "scale", "cut"))) > 0) {
     out <- matrix(NA_real_, n, K)
     for (k in seq_len(K)) {
       d <- set_survival_columns(data_i, survival_variable, l_i[k], survival_variable_all,
                                 survival_trans_function)
-      X <- model.matrix(formula_i, d)[, names(beta), drop = FALSE]
+      mf <- capped_model_frame(formula_i, d, rep(l_raw[k], n), lfit_i, survival_variable)
+      X <- model.matrix(formula_i, mf)[, names(beta), drop = FALSE]
       mu <- c(X %*% beta)
       out[, k] <- c(mu, rep(NA_real_, n - length(mu)))
     }
@@ -344,7 +348,7 @@ copula_mean_grid <- function(i, data_i, long_fit_all, l_i, survival_variable, su
   for (surv_i in seq_along(survival_variable_all)) {
     stacked[[survival_variable_all[[surv_i]]]] <- rep(trans[[surv_i]], each = n)
   }
-  mf <- model.frame(formula_i, stacked, na.action = stats::na.pass)
+  mf <- capped_model_frame(formula_i, stacked, rep(l_raw, each = n), lfit_i, survival_variable)
   X <- model.matrix(formula_i, mf)[, names(beta), drop = FALSE]
   matrix(X %*% beta, n, K)
 }
