@@ -311,6 +311,16 @@ test_that("an ordinal fit whose Hessian is not positive definite still pools its
   # positive definite", which used to abort the whole pooling call
   fits[[2]]$lfit[[2]]$Hessian <- -fits[[2]]$lfit[[2]]$Hessian
   expect_error(stats::vcov(fits[[2]]$lfit[[2]]), "not positive definite")
+  # what needs no standard errors (fitBJM()'s stochastic-EM trace and
+  # printout) takes the estimates without vcov(); print() and summary() of
+  # the fit show them without standard errors
+  bad <- fits[[2]]$lfit[[2]]
+  expect_silent(est <- BJM:::marker_point_estimates(bad))
+  expect_equal(est, c(bad$alpha, bad$beta))
+  expect_identical(BJM:::marker_coef_names(bad), names(est))
+  expect_output(print(fits[[2]]), "Standard errors unavailable: .*not positive definite")
+  # (ordinal's own summary.clmm(), whose objects summary() returns, warns too)
+  expect_warning(expect_output(summary(fits[[2]]), "Standard errors unavailable"), "not defined")
 
   expect_warning(pooled <- poolLongitudinalSub(fits), "Could not compute standard errors")
 

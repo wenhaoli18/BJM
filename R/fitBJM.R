@@ -654,7 +654,7 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
     }
     long_fit_all <- new_fit
     if (refit_event_type) survival_fit_all <- refit_glm(T_new, D_new)
-    trace[[it]] <- c(unlist(lapply(long_fit_all$lfit, function(f) marker_estimates(f)$estimate)),
+    trace[[it]] <- c(unlist(lapply(long_fit_all$lfit, marker_point_estimates)),
                      if (refit_event_type) stats::setNames(stats::coef(survival_fit_all$glm_fit),
                                                            paste0("cr.", names(stats::coef(survival_fit_all$glm_fit)))))
     k <- saved_index(it)
@@ -1115,7 +1115,7 @@ print.fitBJM <- function(x, digits = 4, ...) {
   } else {
     cat(sprintf("\nLongitudinal sub-model (%s), fixed effects:\n",
                 if (identical(st$n_censored, 0)) "one fit" else "one imputation"))
-    for (k in seq_along(x$long_fit_all$lfit)) print(signif(marker_estimates(x$long_fit_all$lfit[[k]])$estimate, digits))
+    for (k in seq_along(x$long_fit_all$lfit)) print(signif(marker_point_estimates(x$long_fit_all$lfit[[k]]), digits))
   }
   cat("\npredict(x, newdata, prediction_time, horizon) makes dynamic predictions",
       if (!is.null(x$trace)) "; x$trace shows whether the chain has settled", ".\n", sep = "")
