@@ -23,9 +23,10 @@ reference:
   - longitudinalSub
 
 - title: More prediction
-  desc: Simulate whole future trajectories and event times, and build event-time bases for the longitudinal formulas.
+  desc: Simulate whole future trajectories and event times, score the next follow-up visit (when to measure, and which biomarkers), and build event-time bases for the longitudinal formulas.
   contents:
   - simulateTrajectory
+  - nextVisitValue
   - backwardTimeBasis
 
 - title: Censored subjects and long-term prediction (experimental)
