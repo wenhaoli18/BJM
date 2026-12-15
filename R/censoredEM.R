@@ -44,6 +44,11 @@
 #'   log-likelihood taken as convergence.
 #' @param start_fit A \code{longitudinalSub()} fit with the same formulas,
 #'   used for the design (terms, contrasts) and as the starting value.
+#' @param time_variable Name of the measurement-time column. Biomarkers whose
+#'   formula has backward-time terms (see \code{backward_time_variables()})
+#'   see the backward time capped at \code{tau} rather than the event time,
+#'   and a censored subject's states then run up to \code{tau} plus its last
+#'   measurement time.
 #' @return A list with \code{long_fit_all}, \code{survival_fit_all},
 #'   \code{loglik}, \code{n_parameters}, \code{iterations},
 #'   \code{converged}, \code{trace} (the log-likelihood by iteration),
@@ -53,12 +58,28 @@
 censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_fixed, long_sub_random,
                         survival_fit_all, event_time, event_type, refit_event_type,
                         survival_variable_all, survival_trans_function, tau, n_grid,
-                        max_iter, tol, start_fit) {
+                        max_iter, tol, start_fit, time_variable = NULL) {
   M <- length(long_sub_fixed)
   has_cr <- !is.null(event_type)
   ids <- as.character(data_survival[[id]])
   n <- length(ids)
   d_obs <- if (has_cr) data_survival[[event_type]] else rep(NA_real_, n)
+
+  ## biomarkers with backward-time terms see u = T - s capped at tau (see
+  ## capped_model_frame()): beyond tau their mean still changes with T up to
+  ## T = s + tau, so a censored subject's states then run up to tau plus
+  ## the subject's last measurement time
+  backward <- vapply(seq_len(M), function(m)
+    is.finite(tau) && length(backward_time_variables(start_fit$lfit[[m]]$terms, event_time, time_variable)) > 0,
+    logical(1))
+  s_last <- rep(0, n)
+  for (m in which(backward)) {
+    d <- data_fit_all[[m]]
+    s_m <- tapply(d[[time_variable]], factor(as.character(d[[id]]), levels = ids), max, na.rm = TRUE)
+    s_m[!is.finite(s_m)] <- 0
+    s_last <- pmax(s_last, as.numeric(s_m))
+  }
+  tau_state <- if (any(backward)) tau + pmax(s_last, 0) else rep(tau, n)
 
   ## ---- states: (subject, event time capped at tau, event type) ----
   lp <- survival_lp(survival_fit_all, data_survival)
@@ -67,12 +88,12 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
   states <- vector("list", n)
   for (i in seq_len(n)) {
     if (status[i] == 1) {
-      states[[i]] <- data.frame(subj = i, t = min(time[i], tau), logp = 0, d = d_obs[i])
+      states[[i]] <- data.frame(subj = i, t = min(time[i], tau_state[i]), logp = 0, d = d_obs[i])
       next
     }
     cbh <- if (is.null(strata)) cbh_all else cbh_all[cbh_all$strata == strata[i], , drop = FALSE]
     cbh <- cbh[order(cbh$time), c("hazard", "time")]
-    cells <- censored_cells(cbh, time[i], exp(lp[i]), tau, n_grid)
+    cells <- censored_cells(cbh, time[i], exp(lp[i]), tau_state[i], n_grid)
     states[[i]] <- if (has_cr) {
       data.frame(subj = i, t = rep(cells$t, 2), logp = rep(log(cells$p), 2), d = rep(c(0, 1), each = length(cells$t)))
     } else {
@@ -94,7 +115,7 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
     ### the event-type model sees the time capped at its cr_time_cap, as at
     ### prediction: the censored subjects' states beyond it do not tilt the
     ### time effect within the follow-up
-    sd[[event_time]] <- cap_event_type_time(st$t, survival_fit_all)
+    sd[[event_time]] <- cap_event_type_time(cap_event_time(st$t, tau), survival_fit_all)
     sd[[event_type]] <- st$d
     rhs_cr <- stats::delete.response(stats::terms(glm_fit))
     Xg <- model.matrix(rhs_cr, model.frame(rhs_cr, sd, na.action = stats::na.pass, xlev = glm_fit$xlevels))
@@ -111,6 +132,8 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
   q_off <- 0
   for (m in seq_len(M)) {
     lf <- start_fit$lfit[[m]]
+    lf$event_time_cap <- tau
+    lf$event_time_cap_backward <- if (backward[m]) time_variable
     d <- data_fit_all[[m]]
     vars <- setdiff(model_vars(long_sub_fixed[[m]], long_sub_random[[m]]),
                     c(event_time, event_type, unlist(survival_variable_all)))
@@ -123,15 +146,16 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
     rep_idx <- unlist(state_of_subj[si], use.names = FALSE)
     row_of <- rep(seq_len(nrow(d)), n_states_subj[si])
     big <- d[row_of, , drop = FALSE]
-    big[[event_time]] <- st$t[rep_idx]
+    t_capped <- cap_event_time(st$t, tau)
+    big[[event_time]] <- t_capped[rep_idx]
     for (k in seq_along(survival_variable_all)) {
-      ut <- unique(st$t)
+      ut <- unique(t_capped)
       tv <- vapply(ut, function(l) apply_survival_trans(survival_trans_function[[k]], l, k), numeric(1))
-      big[[survival_variable_all[[k]]]] <- tv[match(st$t[rep_idx], ut)]
+      big[[survival_variable_all[[k]]]] <- tv[match(t_capped[rep_idx], ut)]
     }
     if (has_cr) big[[event_type]] <- st$d[rep_idx]
     xlev <- if (!is.null(start_fit$xlevels)) start_fit$xlevels[[m]] else NULL
-    X <- model.matrix(lf$terms, model.frame(lf$terms, big, xlev = xlev, na.action = stats::na.pass),
+    X <- model.matrix(lf$terms, capped_model_frame(lf$terms, big, st$t[rep_idx], lf, event_time, xlev = xlev),
                       contrasts.arg = lf$contrasts)
     if (anyNA(X)) {
       stop(sprintf("Biomarker %d: the fixed-effects design has missing values at some event times.", m),
@@ -324,6 +348,7 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
     long_fit_all$lfit[[m]]$coefficients$fixed[] <- blk[[m]]$beta
     long_fit_all$lfit[[m]]$sigma <- sqrt(blk[[m]]$sigma2)
     long_fit_all$lfit[[m]]$event_time_cap <- tau
+    long_fit_all$lfit[[m]]$event_time_cap_backward <- if (backward[m]) time_variable
     if (!is.null(var_fix[[m]])) {
       vf <- var_fix[[m]]
       dimnames(vf) <- list(names(blk[[m]]$beta), names(blk[[m]]$beta))

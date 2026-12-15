@@ -354,6 +354,30 @@
   as `method = "sem"` does (1.96 and 0.12). The default cap (the last
   follow-up) is not affected.
 
+* `fitBJM()`'s `event_time_cap` now caps the backward time `u = T - s`,
+  not `T`, in terms that use both the event time and `time_variable`
+  (such as `I(exp(-(years - year) / 2))` or the terms of
+  `backwardTimeBasis()`): they are evaluated at `min(T - s, tau)` rather
+  than `min(T, tau) - s`. Capping `T` placed every censored subject's visit
+  at time `s` at most `tau - s` before the event, so late visits of
+  subjects who survive long beyond the follow-up looked close to their
+  event. Terms in `T` alone (and interactions such as `year:years`) are
+  still held at `min(T, tau)`. With backward-time terms a censored
+  subject's EM states now run up to `tau` plus its last visit time, so the
+  survival sub-model's extrapolated tail on `(tau, tau + s]` enters the fit
+  and predictions within the follow-up. `method = "sem"` fills
+  `min(T, s + tau)` when the formula uses the event time only through the
+  backward time; when it also uses it directly, it keeps `min(T, tau)` for
+  every term, with a message. The ordinal biomarkers' means now honor the
+  cap too (they ignored it). In the simulation above (true visit-time slope
+  0.10, follow-up 4 years, 8 replications), the default cap estimated the
+  slope at -0.07 and now at 0.13; from landmark 3 the calibration slope of
+  the risk by year 3.5 went from 1.84 to 0.90 and the AUC by year 6 from
+  0.73 to 0.81 (0.82 for the uncapped fit with the true tail). Risks by
+  year 3.5 changed by less than 0.001 between the package's tail and the
+  true one. Beyond the follow-up the bias from the extrapolated baseline
+  (-0.06 to -0.19 at years 6-12) is unchanged.
+
 * `riskPlot()` with competing risks and the default `bio_i = NULL` (the
   risks without a biomarker) returned a plot that failed when drawn
   ("object 'scale_prob' not found"). Its help page said `NULL` draws the

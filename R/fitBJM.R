@@ -80,6 +80,26 @@
 #' effect of \code{long_sub_fixed} is extrapolated there instead, and a
 #' term linear in \eqn{T} can drift.
 #'
+#' A term in the backward time \eqn{u = T - s} (a term whose expression
+#' uses both the event time and \code{time_variable}, such as
+#' \code{I(exp(-(years - year)/2))} or those of
+#' \code{\link{backwardTimeBasis}}) has its own follow-up: backward times
+#' up to \eqn{\tau} are observed at every visit time \eqn{s}. Such a term
+#' is evaluated at \eqn{\min(T - s, \tau)}, not at \eqn{\min(T, \tau) - s},
+#' which would place every censored subject's visits at most \eqn{\tau - s}
+#' before the event and so make their late visits look close to it. The
+#' biomarker's mean then still changes with \eqn{T} up to \eqn{s + \tau}, so
+#' the survival sub-model's extrapolated tail on \eqn{(\tau, \tau + s]}
+#' enters the fit (a censored subject's EM states run up to \eqn{\tau}
+#' plus its last visit time) and predictions within the follow-up. Terms in
+#' \eqn{T} alone (\code{I(exp(-years/3))}, \code{log(years)}, and
+#' interactions such as \code{year:years}) are held at \eqn{\min(T, \tau)}.
+#' With \code{method = "sem"}, whose \code{nlme::lme()} fits see a single
+#' event-time column, a formula that uses the event time both directly and
+#' through the backward time keeps \eqn{\min(T, \tau)} for every term (with
+#' a message); write the direct terms through \code{survival_variable_all}
+#' to avoid this.
+#'
 #' \strong{How well it works.} In simulations from a joint model in which the
 #' biomarker drives the hazard (so that the backward model's
 #' \eqn{f(Y \mid T)} is only an approximation), with 60% of 500 subjects
@@ -363,9 +383,32 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
   # first draw
   if (has_cr) data_cens <- lapply(data_cens, function(d) { d[[event_type]] <- rep(0, nrow(d)); d })
 
+  ### backward-time terms see u = T - s capped at tau (see
+  ### capped_model_frame()). nlme::lme() sees one event-time column, so with
+  ### "sem" that column carries min(T, s + tau) for a biomarker whose formula
+  ### uses the event time only through the backward time (and the
+  ### survival_variable_all columns, which hold min(T, tau)); one that also
+  ### uses it directly keeps min(T, tau) for every term.
+  sem_backward <- vapply(seq_len(M), function(m) {
+    if (!is.finite(tau) || length(backward_time_variables(long_sub_fixed[[m]], event_time, time_variable)) == 0) {
+      return(FALSE)
+    }
+    direct <- uses_event_time_directly(long_sub_fixed[[m]], event_time, time_variable) ||
+      uses_event_time_directly(nlme::splitFormula(long_sub_random[[m]], "|")[[1]], event_time, time_variable)
+    if (direct && method == "sem") {
+      message(sprintf(paste0("Biomarker %d: its formula uses the event time both directly and through the ",
+                             "backward time, so with method = \"sem\" its backward-time terms see min(T, tau) - s ",
+                             "rather than min(T - s, tau); method = \"em\" caps the backward time itself."), m))
+    }
+    !direct
+  }, logical(1))
   fill_cens <- function(T_values, D_values) {
     filled <- fill_event_time(data_cens, id, cap_event_time(T_values, tau), event_time,
                               survival_variable_all, survival_trans_function)
+    for (m in which(sem_backward)) {
+      T_row <- unname(T_values[as.character(filled[[m]][[id]])])
+      filled[[m]][[event_time]] <- pmin(T_row, filled[[m]][[time_variable]] + tau)
+    }
     if (has_cr) filled <- lapply(filled, function(d) {
       d[[event_type]] <- unname(D_values[as.character(d[[id]])])
       d
@@ -379,7 +422,7 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
                                warning = function(w) {
                                  if (quiet && grepl("Sigma_fit", conditionMessage(w))) invokeRestart("muffleWarning")
                                })
-    set_event_time_cap(fit, tau)
+    set_event_time_cap(fit, tau, if (method == "sem") sem_backward, time_variable)
   }
   # start from the usual fit on the events; with few events it can be
   # singular, so then start from everyone, the censored placed one median
@@ -417,7 +460,8 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
     em <- censored_em(ds, data_all, id, y[keep, "time"], status[keep], long_sub_fixed, long_sub_random,
                       if (has_cr) set_event_time_cap_glm(survival_fit_all, tau) else survival_fit_all,
                       event_time, event_type, refit_event_type, survival_variable_all,
-                      survival_trans_function, tau, n_grid, max_iter, tol, long_fit_all)
+                      survival_trans_function, tau, n_grid, max_iter, tol, long_fit_all,
+                      time_variable = time_variable)
     if (!em$converged) {
       cond_D <- kappa(em$long_fit_all$Sigma_fit, exact = TRUE)
       warning(sprintf(paste0("The EM did not converge in %d iterations (max_iter); the last fit is returned.%s"),
@@ -529,7 +573,7 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
   }
   pooled <- if (n_imputations > 1) poolLongitudinalSub(long_fit_all_list)
   combined <- if (n_imputations > 1) pooled$long_fit_all else long_fit_all_list[[1]]
-  combined <- set_event_time_cap(combined, tau)
+  combined <- set_event_time_cap(combined, tau, sem_backward, time_variable)
   combined$imputed_censored <- TRUE
   survival_fit_pooled <- pool_event_type_fit(survival_fit_all_list)
   if (refit_event_type) {
@@ -957,11 +1001,18 @@ print.fitBJM <- function(x, digits = 4, ...) {
 #' @param long_fit_all A \code{longitudinalSub()} fit.
 #' @param survival_fit_all A \code{survivalSub()} fit.
 #' @param tau The cap (nothing is recorded when it is infinite).
+#' @param backward For each biomarker, whether its backward-time terms see
+#'   the backward time capped at \code{tau} (see
+#'   \code{capped_model_frame()}); \code{NULL} for none.
+#' @param time_variable The measurement-time variable.
 #' @return The fit, with the cap recorded.
 #' @keywords internal
-set_event_time_cap <- function(long_fit_all, tau) {
+set_event_time_cap <- function(long_fit_all, tau, backward = NULL, time_variable = NULL) {
   if (!is.finite(tau)) return(long_fit_all)
-  for (m in seq_along(long_fit_all$lfit)) long_fit_all$lfit[[m]]$event_time_cap <- tau
+  for (m in seq_along(long_fit_all$lfit)) {
+    long_fit_all$lfit[[m]]$event_time_cap <- tau
+    long_fit_all$lfit[[m]]$event_time_cap_backward <- if (isTRUE(backward[m])) time_variable
+  }
   long_fit_all$event_time_cap <- tau
   long_fit_all
 }
