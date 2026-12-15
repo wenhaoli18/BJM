@@ -44,6 +44,11 @@
 #'   log-likelihood taken as convergence.
 #' @param start_fit A \code{longitudinalSub()} fit with the same formulas,
 #'   used for the design (terms, contrasts) and as the starting value.
+#' @param time_variable Name of the measurement-time column. Biomarkers whose
+#'   formula has backward-time terms (see \code{backward_time_variables()})
+#'   see the backward time capped at \code{tau} rather than the event time,
+#'   and a censored subject's states then run up to \code{tau} plus its last
+#'   measurement time.
 #' @return A list with \code{long_fit_all}, \code{survival_fit_all},
 #'   \code{loglik}, \code{n_parameters}, \code{iterations},
 #'   \code{converged}, \code{trace} (the log-likelihood by iteration),
@@ -53,12 +58,28 @@
 censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_fixed, long_sub_random,
                         survival_fit_all, event_time, event_type, refit_event_type,
                         survival_variable_all, survival_trans_function, tau, n_grid,
-                        max_iter, tol, start_fit) {
+                        max_iter, tol, start_fit, time_variable = NULL) {
   M <- length(long_sub_fixed)
   has_cr <- !is.null(event_type)
   ids <- as.character(data_survival[[id]])
   n <- length(ids)
   d_obs <- if (has_cr) data_survival[[event_type]] else rep(NA_real_, n)
+
+  ## biomarkers with backward-time terms see u = T - s capped at tau (see
+  ## capped_model_frame()): beyond tau their mean still changes with T up to
+  ## T = s + tau, so a censored subject's states then run up to tau plus
+  ## the subject's last measurement time
+  backward <- vapply(seq_len(M), function(m)
+    is.finite(tau) && length(backward_time_variables(start_fit$lfit[[m]]$terms, event_time, time_variable)) > 0,
+    logical(1))
+  s_last <- rep(0, n)
+  for (m in which(backward)) {
+    d <- data_fit_all[[m]]
+    s_m <- tapply(d[[time_variable]], factor(as.character(d[[id]]), levels = ids), max, na.rm = TRUE)
+    s_m[!is.finite(s_m)] <- 0
+    s_last <- pmax(s_last, as.numeric(s_m))
+  }
+  tau_state <- if (any(backward)) tau + pmax(s_last, 0) else rep(tau, n)
 
   ## ---- states: (subject, event time capped at tau, event type) ----
   lp <- survival_lp(survival_fit_all, data_survival)
@@ -67,12 +88,12 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
   states <- vector("list", n)
   for (i in seq_len(n)) {
     if (status[i] == 1) {
-      states[[i]] <- data.frame(subj = i, t = min(time[i], tau), logp = 0, d = d_obs[i])
+      states[[i]] <- data.frame(subj = i, t = min(time[i], tau_state[i]), logp = 0, d = d_obs[i])
       next
     }
     cbh <- if (is.null(strata)) cbh_all else cbh_all[cbh_all$strata == strata[i], , drop = FALSE]
     cbh <- cbh[order(cbh$time), c("hazard", "time")]
-    cells <- censored_cells(cbh, time[i], exp(lp[i]), tau, n_grid)
+    cells <- censored_cells(cbh, time[i], exp(lp[i]), tau_state[i], n_grid)
     states[[i]] <- if (has_cr) {
       data.frame(subj = i, t = rep(cells$t, 2), logp = rep(log(cells$p), 2), d = rep(c(0, 1), each = length(cells$t)))
     } else {
@@ -94,7 +115,7 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
     ### the event-type model sees the time capped at its cr_time_cap, as at
     ### prediction: the censored subjects' states beyond it do not tilt the
     ### time effect within the follow-up
-    sd[[event_time]] <- cap_event_type_time(st$t, survival_fit_all)
+    sd[[event_time]] <- cap_event_type_time(cap_event_time(st$t, tau), survival_fit_all)
     sd[[event_type]] <- st$d
     rhs_cr <- stats::delete.response(stats::terms(glm_fit))
     Xg <- model.matrix(rhs_cr, model.frame(rhs_cr, sd, na.action = stats::na.pass, xlev = glm_fit$xlevels))
@@ -111,6 +132,8 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
   q_off <- 0
   for (m in seq_len(M)) {
     lf <- start_fit$lfit[[m]]
+    lf$event_time_cap <- tau
+    lf$event_time_cap_backward <- if (backward[m]) time_variable
     d <- data_fit_all[[m]]
     vars <- setdiff(model_vars(long_sub_fixed[[m]], long_sub_random[[m]]),
                     c(event_time, event_type, unlist(survival_variable_all)))
@@ -123,15 +146,16 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
     rep_idx <- unlist(state_of_subj[si], use.names = FALSE)
     row_of <- rep(seq_len(nrow(d)), n_states_subj[si])
     big <- d[row_of, , drop = FALSE]
-    big[[event_time]] <- st$t[rep_idx]
+    t_capped <- cap_event_time(st$t, tau)
+    big[[event_time]] <- t_capped[rep_idx]
     for (k in seq_along(survival_variable_all)) {
-      ut <- unique(st$t)
+      ut <- unique(t_capped)
       tv <- vapply(ut, function(l) apply_survival_trans(survival_trans_function[[k]], l, k), numeric(1))
-      big[[survival_variable_all[[k]]]] <- tv[match(st$t[rep_idx], ut)]
+      big[[survival_variable_all[[k]]]] <- tv[match(t_capped[rep_idx], ut)]
     }
     if (has_cr) big[[event_type]] <- st$d[rep_idx]
     xlev <- if (!is.null(start_fit$xlevels)) start_fit$xlevels[[m]] else NULL
-    X <- model.matrix(lf$terms, model.frame(lf$terms, big, xlev = xlev, na.action = stats::na.pass),
+    X <- model.matrix(lf$terms, capped_model_frame(lf$terms, big, st$t[rep_idx], lf, event_time, xlev = xlev),
                       contrasts.arg = lf$contrasts)
     if (anyNA(X)) {
       stop(sprintf("Biomarker %d: the fixed-effects design has missing values at some event times.", m),
@@ -324,6 +348,7 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
     long_fit_all$lfit[[m]]$coefficients$fixed[] <- blk[[m]]$beta
     long_fit_all$lfit[[m]]$sigma <- sqrt(blk[[m]]$sigma2)
     long_fit_all$lfit[[m]]$event_time_cap <- tau
+    long_fit_all$lfit[[m]]$event_time_cap_backward <- if (backward[m]) time_variable
     if (!is.null(var_fix[[m]])) {
       vf <- var_fix[[m]]
       dimnames(vf) <- list(names(blk[[m]]$beta), names(blk[[m]]$beta))
@@ -437,34 +462,90 @@ censored_em_diagnostics <- function(blk, E, w, st_subj, n, ids, status) {
 #' \code{n_grid} cells of about equal probability (each at its
 #' probability-weighted mean time), and the probability beyond \eqn{\tau}
 #' at \eqn{\tau}.
+#'
+#' A cap beyond the last tabulated time (\code{event_time_cap} larger than
+#' the last follow-up, or \code{Inf}) leaves a stretch with no Breslow
+#' jumps, where the baseline is extrapolated (\code{cumulative_baseline_at()}).
+#' Its probability is spread over \code{n_tail} cells of equal probability;
+#' with \code{tau = Inf} they reach out to where the conditional survival
+#' falls below \code{tail_prob} (at most \code{max_multiple} times the last
+#' time), the rest going to the last cell. Earlier this stretch got no cell:
+#' its probability was dropped and the rest renormalized, and with
+#' \code{tau = Inf} (where \eqn{S(\tau) = 0}) every censored subject was
+#' placed in \eqn{(C, \tau]}.
 #' @param cbh Baseline cumulative hazard (columns \code{hazard}, \code{time}),
 #'   ordered by time.
 #' @param C Censoring time.
 #' @param r Relative hazard, \eqn{\exp(\eta)}.
 #' @param tau The event-time cap.
-#' @param n_grid Largest number of cells in \eqn{(C, \tau]}.
+#' @param n_grid Largest number of cells in \eqn{(C, \tau]} within the table.
+#' @param n_tail Number of cells beyond the table's last time, when
+#'   \code{tau} lies beyond it.
+#' @param tail_prob,max_multiple See Description.
 #' @return A list with \code{t} and \code{p} (summing to 1).
 #' @keywords internal
-censored_cells <- function(cbh, C, r, tau, n_grid) {
+censored_cells <- function(cbh, C, r, tau, n_grid, n_tail = 10, tail_prob = 1e-4, max_multiple = 20) {
   if (!is.finite(r)) return(list(t = max(C, tau), p = 1))
   if (C >= tau) return(list(t = tau, p = 1))
-  jumps <- cbh$time[c(cbh$hazard[1] > 0, diff(cbh$hazard) > 0)]
-  tk <- jumps[jumps > C & jumps <= tau]
+  t_last <- max(cbh$time)
   H_C <- cumulative_baseline_at(cbh, C)
-  if (length(tk) == 0) return(list(t = tau, p = 1))
-  Sk <- exp(-(cumulative_baseline_at(cbh, tk) - H_C) * r)
-  pk <- c(1, Sk[-length(Sk)]) - Sk
-  p_tail <- exp(-(cumulative_baseline_at(cbh, tau) - H_C) * r)
-  if (length(tk) > n_grid) {
-    cell <- pmin(n_grid, 1 + floor(cumsum(pk) / sum(pk) * n_grid - 1e-9))
-    tk <- as.numeric(tapply(tk * pk, cell, sum) / tapply(pk, cell, sum))
-    pk <- as.numeric(tapply(pk, cell, sum))
+  S_rel <- function(t) exp(-(cumulative_baseline_at(cbh, t) - H_C) * r)
+  jumps <- cbh$time[c(cbh$hazard[1] > 0, diff(cbh$hazard) > 0)]
+  tk <- jumps[jumps > C & jumps <= min(tau, t_last)]
+  pk <- numeric(0)
+  if (length(tk) > 0) {
+    Sk <- S_rel(tk)
+    pk <- c(1, Sk[-length(Sk)]) - Sk
+    if (length(tk) > n_grid) {
+      cell <- pmin(n_grid, 1 + floor(cumsum(pk) / sum(pk) * n_grid - 1e-9))
+      tk <- as.numeric(tapply(tk * pk, cell, sum) / tapply(pk, cell, sum))
+      pk <- as.numeric(tapply(pk, cell, sum))
+    }
   }
-  t <- c(tk, tau)
-  p <- c(pk, p_tail)
+  ### the stretch past the table, up to the cap: the extrapolated baseline
+  if (tau > t_last) {
+    tail <- extrapolated_cells(S_rel, max(C, t_last), tau, n_tail, tail_prob, max_multiple * t_last)
+    tk <- c(tk, tail$t)
+    pk <- c(pk, tail$p)
+  } else if (length(tk) == 0) {
+    return(list(t = tau, p = 1))
+  }
+  t <- c(tk, if (is.finite(tau)) tau)
+  p <- c(pk, if (is.finite(tau)) S_rel(tau))
   keep <- p > 0
-  if (!any(keep)) return(list(t = tau, p = 1))
+  if (!any(keep)) return(list(t = min(tau, max(C, t_last)), p = 1))
   list(t = t[keep], p = p[keep] / sum(p[keep]))
+}
+
+#' Cells of equal probability where the baseline is extrapolated
+#'
+#' @description Helper for \code{censored_cells()}: \code{n_tail} cells of
+#' equal probability between \code{start} and \code{tau} under the
+#' conditional survival \code{S_rel}, each at its midpoint. With
+#' \code{tau = Inf} the cells end where \code{S_rel} falls below
+#' \code{tail_prob} times its value at \code{start} (or at \code{far}), and
+#' the probability beyond goes to the last cell.
+#' @keywords internal
+extrapolated_cells <- function(S_rel, start, tau, n_tail, tail_prob, far) {
+  end <- if (is.finite(tau)) tau else {
+    fine <- seq(start, max(far, start * (1 + 1e-6)), length.out = 4001)
+    hit <- which(S_rel(fine) <= tail_prob * S_rel(start))
+    if (length(hit) > 0) fine[hit[1]] else fine[length(fine)]
+  }
+  fine <- seq(start, end, length.out = 4001)
+  S_fine <- S_rel(fine)
+  levels <- seq(S_fine[1], S_fine[length(S_fine)], length.out = n_tail + 1)
+  distinct <- !duplicated(S_fine)
+  edges <- if (sum(distinct) > 1) {
+    stats::approx(rev(S_fine[distinct]), rev(fine[distinct]), xout = levels, ties = "ordered")$y
+  } else {
+    seq(start, end, length.out = n_tail + 1)
+  }
+  edges[1] <- start
+  edges[length(edges)] <- end
+  p <- -diff(levels)
+  if (!is.finite(tau)) p[n_tail] <- p[n_tail] + S_fine[length(S_fine)]
+  list(t = (edges[-1] + edges[-length(edges)]) / 2, p = p)
 }
 
 #' Observed information of the fixed effects after the EM
