@@ -10,10 +10,13 @@ times the survival model's probability of each grid interval
 an interval is drawn with those weights and \\T\\ uniformly within it. A
 right-censored subject (\\R = \infty\\) uses the same equal-probability
 grid from \\L\\ out to the survival model's tail as
-[`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md).
-A subject with \\L = R\\ keeps \\T = L\\. With competing risks, a
-subject whose event type `D` is `NA` (right-censored) has \\(T, D)\\
-drawn jointly from \\f(Y \mid T, D) P(D \mid T) f(T)\\. Used by
+[`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md),
+with its open last cell: a draw there is set to the cell's lower edge,
+where its density was evaluated (for a fit with an event-time cap, every
+event time in the cell enters the sub-models as that one does). A
+subject with \\L = R\\ keeps \\T = L\\. With competing risks, a subject
+whose event type `D` is `NA` (right-censored) has \\(T, D)\\ drawn
+jointly from \\f(Y \mid T, D) P(D \mid T) f(T)\\. Used by
 [`fitIntervalBJM`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)
 and [`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md).
 

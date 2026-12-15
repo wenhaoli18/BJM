@@ -404,10 +404,10 @@ risk <- predictRisk(
 )
 risk$risk_prob_1 # P(next event within horizon is a recurrence)
 #>    9999:2 
-#> 0.2978591 
+#> 0.2978473 
 risk$risk_prob_2 # P(next event within horizon is the terminal event)
 #>    9999:2 
-#> 0.2763965 
+#> 0.2763856 
 
 ## the number of recurrences over the next 3 time units
 predictRecurrentCount(
@@ -416,11 +416,11 @@ predictRecurrentCount(
   n_sim = 100, seed = 1
 )
 #> Predicted recurrences in (0.7, 3.7], 1 patient(s), 100 simulated paths each
-#> mean expected count 0.450; P(>=1) 0.370; P(>=2) 0.070; P(death) 0.860
+#> mean expected count 0.460; P(>=1) 0.370; P(>=2) 0.070; P(death) 0.850
 #> 
 #>  episode_id mean_count p_count_0 p_count_1 p_count_2 p_count_3plus p_ge1 p_ge2
-#>      9999:2       0.45      0.63       0.3      0.06          0.01  0.37  0.07
+#>      9999:2       0.46      0.63       0.3      0.05          0.02  0.37  0.07
 #>  p_death
-#>     0.86
+#>     0.85
 # }
 ```

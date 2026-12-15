@@ -8,8 +8,9 @@ integrates – tabulated on the cells of
 [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)'s
 grids: \\(V, s\]\\
 ([`interval_gap_grid()`](https://wenhaoli18.github.io/BJM/reference/interval_gap_grid.md))
-and \\(s, upper\]\\
-([`prepare_infinity_grid()`](https://wenhaoli18.github.io/BJM/reference/prepare_infinity_grid.md)).
+and \\(s, \infty)\\
+([`prepare_infinity_grid()`](https://wenhaoli18.github.io/BJM/reference/prepare_infinity_grid.md),
+whose last cell is open).
 
 ## Usage
 
@@ -53,4 +54,4 @@ event_time_posterior(
 ## Value
 
 A named list (patient ids) of lists with `edges` (cell boundaries, from
-\\V\\) and `mass` (cells x event types, summing to 1).
+\\V\\, the last `Inf`) and `mass` (cells x event types, summing to 1).

@@ -343,7 +343,7 @@ list of results.</p>
 <span></span>
 <span><span class="va">bio_pred</span><span class="op">$</span><span class="va">Y_predict</span></span>
 <span><span class="co">#&gt;        2 </span></span>
-<span><span class="co">#&gt; 1.066177</span></span></code></pre></div>
+<span><span class="co">#&gt; 1.066169</span></span></code></pre></div>
 <p><code>Y_predict</code> is the MAP (most likely) predicted value;
 <code>Y_density</code>/<code>Y_all</code> give the full predicted
 density over a grid of candidate values, which is what
@@ -503,11 +503,11 @@ confirm the results barely move.</p>
 <span>                        bandcount1 <span class="op">=</span> <span class="fl">20</span>, bandcount2 <span class="op">=</span> <span class="fl">40</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">risk_default</span><span class="op">$</span><span class="va">risk_prob_1</span> <span class="op">-</span> <span class="va">risk_doubled</span><span class="op">$</span><span class="va">risk_prob_1</span><span class="op">)</span></span>
-<span><span class="co">#&gt;            2 </span></span>
-<span><span class="co">#&gt; 0.0001073157</span></span>
+<span><span class="co">#&gt;           2 </span></span>
+<span><span class="co">#&gt; 0.000107301</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">risk_default</span><span class="op">$</span><span class="va">risk_prob_2</span> <span class="op">-</span> <span class="va">risk_doubled</span><span class="op">$</span><span class="va">risk_prob_2</span><span class="op">)</span></span>
 <span><span class="co">#&gt;            2 </span></span>
-<span><span class="co">#&gt; 4.786928e-06</span></span></code></pre></div>
+<span><span class="co">#&gt; 4.786276e-06</span></span></code></pre></div>
 <p>If doubling the <code>bandcount*</code> values changes the result by
 more than you can tolerate, keep doubling until it doesn’t; if it barely
 changes anything (as above), the smaller, cheaper value is fine to use.

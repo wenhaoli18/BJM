@@ -12,7 +12,13 @@ most of the grid where there is almost no mass and converge more slowly
 as bandcount2 grows. The first interval starts exactly at
 prediction_time; the previous equally spaced grid started half an
 interval earlier, counting mass from before the prediction time. Each
-grid point is its interval's midpoint."><meta property="og:description" content="Shared helper for predictRisk and
+grid point is its interval's midpoint.
+After those intervals comes one more, open cell, from upper_bound
+to infinity, holding the rest of the survival probability, \(S(u \mid
+x)\) with \(u\) = upper_bound, at the grid point \(u\) (see
+integration_upper_bound(): exact for a fit with an event-time cap).
+It used to be left out, so every integral over the grid stopped at
+\(u\)."><meta property="og:description" content="Shared helper for predictRisk and
 dynamicPredictionBio: builds the numerical-integration grid from
 prediction_time out to upper_bound, and evaluates the
 marginal survival function S(T) over it.
@@ -25,7 +31,13 @@ most of the grid where there is almost no mass and converge more slowly
 as bandcount2 grows. The first interval starts exactly at
 prediction_time; the previous equally spaced grid started half an
 interval earlier, counting mass from before the prediction time. Each
-grid point is its interval's midpoint."></head><body>
+grid point is its interval's midpoint.
+After those intervals comes one more, open cell, from upper_bound
+to infinity, holding the rest of the survival probability, \(S(u \mid
+x)\) with \(u\) = upper_bound, at the grid point \(u\) (see
+integration_upper_bound(): exact for a fit with an event-time cap).
+It used to be left out, so every integral over the grid stopped at
+\(u\)."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -95,6 +107,12 @@ as <code>bandcount2</code> grows. The first interval starts exactly at
 <code>prediction_time</code>; the previous equally spaced grid started half an
 interval earlier, counting mass from before the prediction time. Each
 grid point is its interval's midpoint.</p>
+<p>After those intervals comes one more, open cell, from <code>upper_bound</code>
+to infinity, holding the rest of the survival probability, \(S(u \mid
+x)\) with \(u\) = <code>upper_bound</code>, at the grid point \(u\) (see
+<code><a href="integration_upper_bound.html">integration_upper_bound()</a></code>: exact for a fit with an event-time cap).
+It used to be left out, so every integral over the grid stopped at
+\(u\).</p>
     </div>
 
     <div class="section level2">
@@ -111,9 +129,10 @@ grid point is its interval's midpoint.</p>
 
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A list with <code>predict.time.infinity</code> (the grid points),
-<code>predict.time.infinity.1</code> (the interval edges), and
-<code>S_T_all_infinity</code>.</p>
+    <p>A list with <code>predict.time.infinity</code> (the grid points, one per
+cell), <code>predict.time.infinity.1</code> (the cell edges, the last one
+<code>Inf</code>), and <code>S_T_all_infinity</code> (each cell's survival
+probability, one column per patient).</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

@@ -167,7 +167,11 @@ survival probability, with an extra edge at `max_event_time`): an
 interval is drawn with its posterior probability, the model is evaluated
 at its midpoint, and the event time reported is uniform within it, so
 that summaries of the drawn event times (e.g. the share before a given
-time) are not biased by rounding to the midpoints.
+time) are not biased by rounding to the midpoints. The grid ends with an
+open interval holding the rest of the survival probability (see
+[`predictRisk`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md));
+an event time drawn there lies beyond the last edge, and is drawn from
+the survival sub-model given that when `max_event_time` is later still.
 
 Past the last follow-up time of the data
 [`survivalSub()`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)

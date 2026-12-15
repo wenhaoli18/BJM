@@ -4,12 +4,14 @@ distribution of \(T\) (and event type) given their history up to the
 landmark \(s\) and \(T &amp;gt; V\), their last visit – the same quantity
 predictRisk() integrates – tabulated on the cells of
 predictRisk()'s grids: \((V, s]\) (interval_gap_grid())
-and \((s, upper]\) (prepare_infinity_grid())."><meta property="og:description" content="For the model-based performance measures: each patient's
+and \((s, \infty)\) (prepare_infinity_grid(), whose last cell
+is open)."><meta property="og:description" content="For the model-based performance measures: each patient's
 distribution of \(T\) (and event type) given their history up to the
 landmark \(s\) and \(T &amp;gt; V\), their last visit – the same quantity
 predictRisk() integrates – tabulated on the cells of
 predictRisk()'s grids: \((V, s]\) (interval_gap_grid())
-and \((s, upper]\) (prepare_infinity_grid())."></head><body>
+and \((s, \infty)\) (prepare_infinity_grid(), whose last cell
+is open)."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -70,7 +72,8 @@ distribution of \(T\) (and event type) given their history up to the
 landmark \(s\) and \(T &gt; V\), their last visit – the same quantity
 <code><a href="predictRisk.html">predictRisk()</a></code> integrates – tabulated on the cells of
 <code><a href="predictRisk.html">predictRisk()</a></code>'s grids: \((V, s]\) (<code><a href="interval_gap_grid.html">interval_gap_grid()</a></code>)
-and \((s, upper]\) (<code><a href="prepare_infinity_grid.html">prepare_infinity_grid()</a></code>).</p>
+and \((s, \infty)\) (<code><a href="prepare_infinity_grid.html">prepare_infinity_grid()</a></code>, whose last cell
+is open).</p>
     </div>
 
     <div class="section level2">
@@ -116,8 +119,8 @@ and \((s, upper]\) (<code><a href="prepare_infinity_grid.html">prepare_infinity_
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A named list (patient ids) of lists with <code>edges</code> (cell
-boundaries, from \(V\)) and <code>mass</code> (cells x event types,
-summing to 1).</p>
+boundaries, from \(V\), the last <code>Inf</code>) and <code>mass</code> (cells
+x event types, summing to 1).</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

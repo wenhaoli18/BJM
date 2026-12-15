@@ -448,6 +448,6 @@ observedLongLogLik(fit, pbc3_surv, pbc3, time_variable = "year")
 #> [1] -1358.626
 observedLongLogLik(list(long_fit_all = usual, survival_fit_all = fit$survival_fit_all),
                    pbc3_surv, pbc3, time_variable = "year")
-#> [1] -1573.894
+#> [1] -1573.908
 # }
 ```

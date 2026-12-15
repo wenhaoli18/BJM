@@ -22,8 +22,21 @@ Beyond the last time in the data
 [`survivalSub()`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)
 was fit on, the baseline hazard is an extrapolation; if it is so flat
 that the tail criterion is not met by `max_multiple` times that last
-time, the bound is capped there, with a warning if some patient's
-conditional survival at the cap is still above `warn_prob`.
+time, the bound is capped there. The probability beyond the bound is not
+dropped:
+[`prepare_infinity_grid()`](https://wenhaoli18.github.io/BJM/reference/prepare_infinity_grid.md)
+gives it one more, open cell, evaluated at the bound. That is exact when
+the sub-models hold the event time at a cap
+([`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)'s
+`event_time_cap`) that the bound is past (see
+[`event_time_flat_after()`](https://wenhaoli18.github.io/BJM/reference/event_time_flat_after.md);
+the cap on the bound is raised to it), as \\f(Y \mid T)\\ and \\P(D \mid
+T)\\ no longer change with \\T\\ there. Without such a cap it is an
+approximation, and a warning says so when some patient's conditional
+survival at the bound is above `warn_prob`. The mass used to be dropped
+instead, which inflated the risk (and shrank the denominator of every
+other prediction on the grid) whenever the cap bound, e.g. by a factor
+of 1.25 for a fit on one year of follow-up in which 64\\
 
 ## Usage
 
@@ -76,8 +89,9 @@ integration_upper_bound(
 
 - warn_prob:
 
-  Warn when the cap leaves more than this conditional survival
-  probability unintegrated for some patient.
+  Warn when, without an event-time cap in the sub-models, the bound
+  leaves more than this conditional survival probability to the open
+  cell beyond it for some patient.
 
 ## Value
 

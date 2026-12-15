@@ -51,7 +51,10 @@ linked_masses(setup)
 
 - lower, upper:
 
-  The intervals' edges.
+  The intervals' edges; an upper edge of `Inf` is the open cell beyond
+  the grid (see
+  [`prepare_infinity_grid()`](https://wenhaoli18.github.io/BJM/reference/prepare_infinity_grid.md)),
+  evaluated at its lower edge.
 
 - prediction_time:
 

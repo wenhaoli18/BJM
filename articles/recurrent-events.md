@@ -311,16 +311,16 @@ count <- predict(fit, newdata = open, prediction_time = 0, horizon = 6, type = "
                  stay_lengths = stay_lengths, n_sim = 400, max_stages = 30, seed = 1)
 count
 #> Predicted recurrences in (0, 6], 3 patient(s), 400 simulated paths each
-#> mean expected count 1.600; P(>=1) 0.723; P(>=2) 0.429; P(death) 0.793
+#> mean expected count 1.569; P(>=1) 0.723; P(>=2) 0.427; P(death) 0.784
 #> 
 #>  episode_id mean_count p_count_0 p_count_1 p_count_2 p_count_3plus p_ge1 p_ge2
-#>      9001:1       1.75     0.253     0.278     0.160         0.310 0.748 0.470
-#>      9002:1       1.51     0.280     0.312     0.177         0.230 0.720 0.407
-#>      9003:2       1.53     0.297     0.292     0.188         0.223 0.703 0.410
+#>      9001:1       1.67     0.253     0.292     0.177         0.278 0.748 0.455
+#>      9002:1       1.50     0.280     0.297     0.195         0.228 0.720 0.422
+#>      9003:2       1.54     0.297     0.297     0.165         0.240 0.703 0.405
 #>  p_death
-#>    0.792
-#>    0.675
-#>    0.912
+#>    0.762
+#>    0.695
+#>    0.895
 ```
 
 The simulated mortality here is far higher than in real heart failure,
@@ -511,13 +511,13 @@ count_shared <- predict(shared_now, newdata = open, prediction_time = 0, horizon
                         n_sim = 400, max_stages = 30, seed = 1)
 count_shared$summary
 #>   episode_id mean_count p_count_0 p_count_1 p_count_2 p_count_3plus  p_ge1
-#> 1     9001:1     1.7000    0.2525    0.2675    0.2300         0.250 0.7475
-#> 2     9002:1     1.6150    0.2725    0.2650    0.2225         0.240 0.7275
-#> 3     9003:2     1.5375    0.3150    0.2425    0.2075         0.235 0.6850
+#> 1     9001:1     1.7925    0.2525    0.2600    0.1625        0.3250 0.7475
+#> 2     9002:1     1.6225    0.2775    0.2425    0.2500        0.2300 0.7225
+#> 3     9003:2     1.5350    0.3100    0.2675    0.1900        0.2325 0.6900
 #>    p_ge2 p_death
-#> 1 0.4800  0.7900
-#> 2 0.4625  0.6600
-#> 3 0.4425  0.8725
+#> 1 0.4875  0.7825
+#> 2 0.4800  0.6525
+#> 3 0.4225  0.8800
 ```
 
 The predictions now average over each patient’s frailty given both the

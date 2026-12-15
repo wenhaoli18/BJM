@@ -57,6 +57,7 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/calibration_groups_interval.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/cap_event_time.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/capped_model_frame.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/cell_points.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/censored_cells.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/censored_em.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/censored_em_diagnostics.html</loc></url>
@@ -104,12 +105,14 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/density_mode.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/diffusion_beta_schedule.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/diffusion_impute.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/draw_beyond_grid.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/draw_open_linked.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/drop_after_prediction_time.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/drop_missing_longitudinal.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/dynamicPredictionBio.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/dynamicPredictionBioAll.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/equal_mass_edges.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/event_time_flat_after.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/event_time_posterior.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/event_time_vline.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/exp_shifted.html</loc></url>
@@ -163,6 +166,7 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/longitudinalSubVar.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/longitudinalSubVarCopula.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/marginalT.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/marginal_survival.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/marker_estimates.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/max_relative_diff.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/miwae_forward.html</loc></url>

@@ -15,6 +15,13 @@ interval starts exactly at `prediction_time`; the previous equally
 spaced grid started half an interval earlier, counting mass from before
 the prediction time. Each grid point is its interval's midpoint.
 
+After those intervals comes one more, open cell, from `upper_bound` to
+infinity, holding the rest of the survival probability, \\S(u \mid x)\\
+with \\u\\ = `upper_bound`, at the grid point \\u\\ (see
+[`integration_upper_bound()`](https://wenhaoli18.github.io/BJM/reference/integration_upper_bound.md):
+exact for a fit with an event-time cap). It used to be left out, so
+every integral over the grid stopped at \\u\\.
+
 ## Usage
 
 ``` r
@@ -30,5 +37,7 @@ prepare_infinity_grid(
 
 ## Value
 
-A list with `predict.time.infinity` (the grid points),
-`predict.time.infinity.1` (the interval edges), and `S_T_all_infinity`.
+A list with `predict.time.infinity` (the grid points, one per cell),
+`predict.time.infinity.1` (the cell edges, the last one `Inf`), and
+`S_T_all_infinity` (each cell's survival probability, one column per
+patient).

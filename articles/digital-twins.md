@@ -95,8 +95,8 @@ futures <- twins[!duplicated(twins[c("landmark", "sim")]), ]
 aggregate(cbind(risk_3_years = event == 1 & event_time <= landmark + 3) ~ landmark,
           data = futures, FUN = mean)
 #>   landmark risk_3_years
-#> 1        1        0.036
-#> 2        3        0.094
+#> 1        1        0.038
+#> 2        3        0.090
 #> 3        5        0.212
 ```
 
@@ -213,7 +213,7 @@ cbind(as_measured = tapply(as_measured$serBilir, as_measured$year, median, na.rm
       older_from_7 = tapply(older_from_7$serBilir, older_from_7$year, median, na.rm = TRUE))
 #>    as_measured older_from_7
 #> 5    0.9703154    0.9703154
-#> 6    1.1620656    1.1620656
+#> 6    1.1615837    1.1615837
 #> 7    1.3585430    1.2417884
 #> 8    1.4929270    1.3761724
 #> 9    1.7230068    1.6062522
@@ -247,7 +247,7 @@ aggregate(cbind(death_5_years = event == 1 & status4 == 0 & event_time <= 5,
                 event_free_14_years = event == 0) ~ id,
           data = virtual_futures, FUN = mean)
 #>       id death_5_years transplant_5_years event_free_14_years
-#> 1 age 40         0.158              0.107               0.421
+#> 1 age 40         0.158              0.111               0.420
 #> 2 age 70         0.420              0.002               0.208
 ```
 
@@ -323,7 +323,7 @@ prognosis <- aggregate(cbind(twin_serBilir = serBilir) ~ id, data = trial_twins,
 trial <- merge(visit_2y, prognosis, by = "id")
 
 cor(trial$twin_serBilir, trial$serBilir_2y)
-#> [1] 0.8132816
+#> [1] 0.8131838
 ```
 
 The treatment effect on bilirubin at year 2, without and with the twin’s
@@ -337,13 +337,13 @@ rbind(unadjusted = coef(summary(unadjusted))["drugD-penicil", ],
       twin_adjusted = coef(summary(adjusted))["drugD-penicil", ])
 #>                  Estimate Std. Error    t value  Pr(>|t|)
 #> unadjusted    -0.03056175 0.15509068 -0.1970573 0.8439663
-#> twin_adjusted -0.07850924 0.09033125 -0.8691260 0.3857385
+#> twin_adjusted -0.07877796 0.09035181 -0.8719024 0.3842253
 
 # sample size the unadjusted analysis would need for the same precision,
 # relative to the trial's
 (coef(summary(unadjusted))["drugD-penicil", "Std. Error"] /
    coef(summary(adjusted))["drugD-penicil", "Std. Error"])^2
-#> [1] 2.947782
+#> [1] 2.946441
 ```
 
 Both analyses agree that D-penicillamine has no clear effect on

@@ -3,10 +3,10 @@
 \\\log \[f(Y \mid T, D) P(D \mid T) P(T \in \text{cell})\]\\ on a grid
 of cells tiling \\(L, R\]\\, or \\(L, \infty)\\ for \\R = \infty\\ (the
 equal-probability grid of
-[`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)).
-Without competing risks there is one column; with them one column per
-event type in `types` – the known one, or both when `D` is `NA`. Shared
-by
+[`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md),
+whose last cell is open and evaluated at its lower edge). Without
+competing risks there is one column; with them one column per event type
+in `types` – the known one, or both when `D` is `NA`. Shared by
 [`imputeEventTime()`](https://wenhaoli18.github.io/BJM/reference/imputeEventTime.md)
 and
 [`observedLongLogLik()`](https://wenhaoli18.github.io/BJM/reference/observedLongLogLik.md).

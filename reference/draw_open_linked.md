@@ -9,8 +9,10 @@ open episode's biomarkers (see
 [`linked_setup()`](https://wenhaoli18.github.io/BJM/reference/linked_setup.md)),
 on the event-time grid
 [`simulateTrajectory()`](https://wenhaoli18.github.io/BJM/reference/simulateTrajectory.md)
-uses (event time uniform within its interval). The later episodes are
-then drawn given that frailty.
+uses (event time uniform within its interval; for the open cell beyond
+the grid, from the survival sub-model given the frailty, see
+[`draw_beyond_grid()`](https://wenhaoli18.github.io/BJM/reference/draw_beyond_grid.md)).
+The later episodes are then drawn given that frailty.
 
 ## Usage
 

@@ -7,7 +7,10 @@ times the survival model's probability of each grid interval
 (marginalT()); an interval is drawn with those weights and
 \(T\) uniformly within it. A right-censored subject (\(R = \infty\))
 uses the same equal-probability grid from \(L\) out to the survival
-model's tail as predictRisk(). A subject with \(L = R\) keeps
+model's tail as predictRisk(), with its open last cell: a draw
+there is set to the cell's lower edge, where its density was evaluated
+(for a fit with an event-time cap, every event time in the cell enters
+the sub-models as that one does). A subject with \(L = R\) keeps
 \(T = L\). With competing risks, a subject whose event type D
 is NA (right-censored) has \((T, D)\) drawn jointly from
 \(f(Y \mid T, D) P(D \mid T) f(T)\). Used by
@@ -19,7 +22,10 @@ times the survival model's probability of each grid interval
 (marginalT()); an interval is drawn with those weights and
 \(T\) uniformly within it. A right-censored subject (\(R = \infty\))
 uses the same equal-probability grid from \(L\) out to the survival
-model's tail as predictRisk(). A subject with \(L = R\) keeps
+model's tail as predictRisk(), with its open last cell: a draw
+there is set to the cell's lower edge, where its density was evaluated
+(for a fit with an event-time cap, every event time in the cell enters
+the sub-models as that one does). A subject with \(L = R\) keeps
 \(T = L\). With competing risks, a subject whose event type D
 is NA (right-censored) has \((T, D)\) drawn jointly from
 \(f(Y \mid T, D) P(D \mid T) f(T)\). Used by
@@ -87,7 +93,10 @@ times the survival model's probability of each grid interval
 (<code><a href="marginalT.html">marginalT()</a></code>); an interval is drawn with those weights and
 \(T\) uniformly within it. A right-censored subject (\(R = \infty\))
 uses the same equal-probability grid from \(L\) out to the survival
-model's tail as <code><a href="predictRisk.html">predictRisk()</a></code>. A subject with \(L = R\) keeps
+model's tail as <code><a href="predictRisk.html">predictRisk()</a></code>, with its open last cell: a draw
+there is set to the cell's lower edge, where its density was evaluated
+(for a fit with an event-time cap, every event time in the cell enters
+the sub-models as that one does). A subject with \(L = R\) keeps
 \(T = L\). With competing risks, a subject whose event type <code>D</code>
 is <code>NA</code> (right-censored) has \((T, D)\) drawn jointly from
 \(f(Y \mid T, D) P(D \mid T) f(T)\). Used by

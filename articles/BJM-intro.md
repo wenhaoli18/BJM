@@ -256,7 +256,7 @@ bio_pred <- predict(fit, newdata = history, prediction_time = 5, horizon = 1,
 
 bio_pred$Y_predict
 #>        2 
-#> 1.066177
+#> 1.066169
 ```
 
 `Y_predict` is the MAP (most likely) predicted value;
@@ -433,11 +433,11 @@ risk_doubled <- predict(fit, newdata = history, prediction_time = 5, horizon = 1
                         bandcount1 = 20, bandcount2 = 40)
 
 abs(risk_default$risk_prob_1 - risk_doubled$risk_prob_1)
-#>            2 
-#> 0.0001073157
+#>           2 
+#> 0.000107301
 abs(risk_default$risk_prob_2 - risk_doubled$risk_prob_2)
 #>            2 
-#> 4.786928e-06
+#> 4.786276e-06
 ```
 
 If doubling the `bandcount*` values changes the result by more than you
