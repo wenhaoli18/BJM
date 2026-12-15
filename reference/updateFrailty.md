@@ -20,7 +20,10 @@ ended in an event and \\H_i = \sum_j \Lambda_0(g\_{ij})
 \exp(x\_{ij}^\top \beta)\\ the cumulative hazard the patient was exposed
 to in them. `updateFrailty()` computes this distribution for every
 patient in `episode_history` and returns the survival sub-model with it
-attached. Passed to
+attached (or, given a
+[`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) fit
+with a frailty, the fit, for
+[`predict()`](https://rdrr.io/r/stats/predict.html)). Passed to
 [`predictRisk`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md),
 [`predictRecurrentCount`](https://wenhaoli18.github.io/BJM/reference/predictRecurrentCount.md)
 or any other prediction function in place of `survival_fit_all`, it
@@ -47,7 +50,9 @@ updateFrailty(survival_fit_all, episode_history)
   A survival sub-model from
   [`survivalSub`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)
   with a gamma frailty term, e.g.
-  `Surv(gap, event_any) ~ age + sex + episode + frailty(id)`.
+  `Surv(gap, event_any) ~ age + sex + episode + frailty(id)`; or a
+  [`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) fit
+  with one, whose survival sub-model is then updated.
 
 - episode_history:
 
@@ -62,7 +67,9 @@ updateFrailty(survival_fit_all, episode_history)
 
 `survival_fit_all`, with each patient's frailty distribution in
 `$frailty$posterior` (columns `group`, `shape`, `rate`, `n_episodes`,
-`n_events` and `mean`, the posterior mean of \\Z_i\\).
+`n_events` and `mean`, the posterior mean of \\Z_i\\). For a `fitBJM`
+fit, the fit, with that in its survival sub-model, ready for
+[`predict()`](https://rdrr.io/r/stats/predict.html).
 
 ## Details
 
@@ -86,7 +93,9 @@ with a warning.
 
 Here the information about the frailty comes from the event times alone.
 If the biomarker also depends on the frailty – frailer patients have
-different biomarker levels – fit the longitudinal sub-model with
+different biomarker levels – put `frailty_score` among the biomarker's
+covariates, in
+[`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) or in
 `longitudinalSub(..., frailty = survival_fit_all)`, so that the
 biomarker shares the frailty (see
 [`longitudinalSub`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)):

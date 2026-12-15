@@ -105,6 +105,10 @@ longitudinalSub(
   the biomarkers share, for recurrent episodes from
   [`buildRecurrentEpisodes`](https://wenhaoli18.github.io/BJM/reference/buildRecurrentEpisodes.md).
   See the section below.
+  [`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) fits
+  the same model to every episode, the ones still open at the end of
+  follow-up included, with the frailty in `form_marginal_surv` and
+  `frailty_score` in `long_sub_fixed`.
 
 ## Value
 

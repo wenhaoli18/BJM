@@ -10,7 +10,18 @@ C\\. The cells are the survival sub-model's own support – the Breslow
 jump times in \\(C, \tau\]\\, merged into at most `n_grid` cells of
 about equal mass – plus one cell for \\T \> \tau\\, in which the event
 time enters the sub-models at \\\tau\\ (see `event_time_cap` in
-[`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)).
+[`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)). With
+a gamma frailty in the survival sub-model, \\p_k\\ averages over the
+patient's frailty given all of their episodes (see
+[`censored_frailty_params()`](https://wenhaoli18.github.io/BJM/reference/censored_frailty_params.md));
+with `frailty_score` among a biomarker's covariates, the censored
+subject's score in cell \\k\\ is the patient's expected log frailty
+given that the episode ends there (see
+[`censored_cells()`](https://wenhaoli18.github.io/BJM/reference/censored_cells.md)),
+and `posterior` holds it and the log frailty's variance there, whose
+average over the posterior
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) takes
+off the random intercept's variance.
 
 With the biomarkers Gaussian given \\T\\, the random effects integrate
 out in closed form and the E-step is exact: each state's posterior
@@ -125,4 +136,6 @@ censored_em(
 A list with `long_fit_all`, `survival_fit_all`, `loglik`,
 `n_parameters`, `iterations`, `converged`, `trace` (the log-likelihood
 by iteration), `n_states` and `posterior` (each censored subject's
-posterior over the states).
+posterior over the states, with each state's `score` and `variance` of
+the log frailty; `NA` without a frailty, or where they are the patient's
+own).

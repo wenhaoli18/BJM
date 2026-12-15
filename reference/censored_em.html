@@ -10,7 +10,15 @@ and a censored subject
 support – the Breslow jump times in \((C, \tau]\), merged into at most
 n_grid cells of about equal mass – plus one cell for
 \(T &amp;gt; \tau\), in which the event time enters the sub-models at
-\(\tau\) (see event_time_cap in fitBJM).
+\(\tau\) (see event_time_cap in fitBJM). With a
+gamma frailty in the survival sub-model, \(p_k\) averages over the
+patient's frailty given all of their episodes (see
+censored_frailty_params()); with frailty_score among a
+biomarker's covariates, the censored subject's score in cell \(k\) is
+the patient's expected log frailty given that the episode ends there (see
+censored_cells()), and posterior holds it and the log
+frailty's variance there, whose average over the posterior
+fitBJM() takes off the random intercept's variance.
 With the biomarkers Gaussian given \(T\), the random effects integrate
 out in closed form and the E-step is exact: each state's posterior
 weight, and the random effects' posterior mean and covariance given the
@@ -30,7 +38,15 @@ and a censored subject
 support – the Breslow jump times in \((C, \tau]\), merged into at most
 n_grid cells of about equal mass – plus one cell for
 \(T &amp;gt; \tau\), in which the event time enters the sub-models at
-\(\tau\) (see event_time_cap in fitBJM).
+\(\tau\) (see event_time_cap in fitBJM). With a
+gamma frailty in the survival sub-model, \(p_k\) averages over the
+patient's frailty given all of their episodes (see
+censored_frailty_params()); with frailty_score among a
+biomarker's covariates, the censored subject's score in cell \(k\) is
+the patient's expected log frailty given that the episode ends there (see
+censored_cells()), and posterior holds it and the log
+frailty's variance there, whose average over the posterior
+fitBJM() takes off the random intercept's variance.
 With the biomarkers Gaussian given \(T\), the random effects integrate
 out in closed form and the E-step is exact: each state's posterior
 weight, and the random effects' posterior mean and covariance given the
@@ -106,7 +122,15 @@ and a censored subject
 support – the Breslow jump times in \((C, \tau]\), merged into at most
 <code>n_grid</code> cells of about equal mass – plus one cell for
 \(T &gt; \tau\), in which the event time enters the sub-models at
-\(\tau\) (see <code>event_time_cap</code> in <code><a href="fitBJM.html">fitBJM</a></code>).</p>
+\(\tau\) (see <code>event_time_cap</code> in <code><a href="fitBJM.html">fitBJM</a></code>). With a
+gamma frailty in the survival sub-model, \(p_k\) averages over the
+patient's frailty given all of their episodes (see
+<code><a href="censored_frailty_params.html">censored_frailty_params()</a></code>); with <code>frailty_score</code> among a
+biomarker's covariates, the censored subject's score in cell \(k\) is
+the patient's expected log frailty given that the episode ends there (see
+<code><a href="censored_cells.html">censored_cells()</a></code>), and <code>posterior</code> holds it and the log
+frailty's variance there, whose average over the posterior
+<code><a href="fitBJM.html">fitBJM()</a></code> takes off the random intercept's variance.</p>
 <p>With the biomarkers Gaussian given \(T\), the random effects integrate
 out in closed form and the E-step is exact: each state's posterior
 weight, and the random effects' posterior mean and covariance given the
@@ -221,7 +245,9 @@ measurement time.</p></dd>
 <code>loglik</code>, <code>n_parameters</code>, <code>iterations</code>,
 <code>converged</code>, <code>trace</code> (the log-likelihood by iteration),
 <code>n_states</code> and <code>posterior</code> (each censored subject's
-posterior over the states).</p>
+posterior over the states, with each state's <code>score</code> and
+<code>variance</code> of the log frailty; <code>NA</code> without a frailty, or
+where they are the patient's own).</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

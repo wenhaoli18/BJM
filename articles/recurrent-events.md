@@ -49,8 +49,8 @@ example data; skip to the next section if you have your own.
 
 # One patient: time-to-readmission and type depend on age, sex, the number of
 # previous readmissions and a patient-level frailty; a biomarker's trajectory
-# in each episode depends on how long that episode lasts. Times are in months
-# since the first (index) discharge.
+# in each episode depends on how long that episode lasts, up to 12 months.
+# Times are in months since the first (index) discharge.
 simulate_patient <- function(id, follow_up = c(6, 12), max_episodes = 12) {
   age <- rnorm(1, 70, 8); sex <- rbinom(1, 1, 0.5); age_c <- (age - 70) / 10
   frailty <- rnorm(1, 0, 0.5)
@@ -73,7 +73,8 @@ simulate_patient <- function(id, follow_up = c(6, 12), max_episodes = 12) {
     t <- c(start - stay_before * c(0.7, 0.3), start)
     j <- 1
     while (start + 0.5 * j < stop_time) { t <- c(t, start + 0.5 * j); j <- j + 1 }
-    mean_lab <- 5 + u0 + (-0.3 + u1) * (t - start) + 0.4 * gap - 0.5 * gap * (t - start) +
+    g <- min(gap, 12)              # a longer episode's labs look like those of one of 12 months
+    mean_lab <- 5 + u0 + (-0.3 + u1) * (t - start) + 0.4 * g - 0.5 * g * (t - start) +
       0.05 * age_c + 0.2 * sex
     labs[[k]] <- data.frame(id = id, t = t, biomarker = rnorm(length(t), mean_lab, 0.4))
 
@@ -191,7 +192,14 @@ episode number as a covariate, and the event-type model which kind of
 event ended the episode. The biomarker model is fit on every episode:
 one that was still open at the end of follow-up enters with its unknown
 `gap` averaged over the survival sub-model’s distribution of it, as for
-a censored patient with `pbc3`.
+a censored patient with `pbc3`. No episode is seen to end after the last
+follow-up time (here about 12 months), so nothing in the data says what
+the labs of a longer one look like:
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) takes
+them to look like those of an episode ending then (see “Beyond the
+follow-up” in
+[`?fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)), as
+they do in the example data.
 
 One choice matters: **group the biomarker model’s random effects by
 episode (`episode_id`), not by patient (`id`)**. A patient’s biomarker
@@ -274,9 +282,9 @@ labs up to then.
 risk <- predict(fit, newdata = open, prediction_time = 0, horizon = 1)
 round(data.frame(readmission = risk$risk_prob_1, death = risk$risk_prob_2), 3)
 #>        readmission death
-#> 9001:1       0.393 0.103
-#> 9002:1       0.324 0.067
-#> 9003:2       0.492 0.165
+#> 9001:1       0.406 0.107
+#> 9002:1       0.326 0.068
+#> 9003:2       0.505 0.169
 ```
 
 These are the probabilities that the *next* event happens within a month
@@ -294,11 +302,7 @@ covariates, with the episode number advanced (and, with a frailty term,
 given the patient’s frailty: see
 [below](#a-frailty-in-the-survival-sub-model)). BJM has no model of how
 long a stay lasts, so you supply observed stay lengths, which are
-resampled. [`predict()`](https://rdrr.io/r/stats/predict.html) does this
-with
-[`predictRecurrentCount()`](https://wenhaoli18.github.io/BJM/reference/predictRecurrentCount.md),
-which also takes the two sub-models, as in the sections on a frailty
-below.
+resampled.
 
 ``` r
 
@@ -307,16 +311,16 @@ count <- predict(fit, newdata = open, prediction_time = 0, horizon = 6, type = "
                  stay_lengths = stay_lengths, n_sim = 400, max_stages = 30, seed = 1)
 count
 #> Predicted recurrences in (0, 6], 3 patient(s), 400 simulated paths each
-#> mean expected count 1.613; P(>=1) 0.733; P(>=2) 0.432; P(death) 0.784
+#> mean expected count 1.600; P(>=1) 0.723; P(>=2) 0.429; P(death) 0.793
 #> 
 #>  episode_id mean_count p_count_0 p_count_1 p_count_2 p_count_3plus p_ge1 p_ge2
-#>      9001:1       1.73     0.253     0.285     0.147         0.315 0.748 0.463
-#>      9002:1       1.53     0.275     0.310     0.175         0.240 0.725 0.415
-#>      9003:2       1.57     0.275     0.305     0.185         0.235 0.725 0.420
+#>      9001:1       1.75     0.253     0.278     0.160         0.310 0.748 0.470
+#>      9002:1       1.51     0.280     0.312     0.177         0.230 0.720 0.407
+#>      9003:2       1.53     0.297     0.292     0.188         0.223 0.703 0.410
 #>  p_death
-#>    0.782
-#>    0.677
-#>    0.892
+#>    0.792
+#>    0.675
+#>    0.912
 ```
 
 The simulated mortality here is far higher than in real heart failure,
@@ -376,73 +380,68 @@ low for those predicted to recur least.
 
 ### A frailty in the survival sub-model
 
-[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) does
-not take a frailty yet, so this section and the next fit the two
-sub-models one at a time, with
-[`survivalSub()`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)
-and
-[`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md),
-and pass them to the prediction functions. The biomarker model is then
-fit on the episodes that ended in an event, as in the simulations below.
-Give the episodes of each patient a shared gamma frailty, `frailty(id)`:
+Give the episodes of each patient a shared gamma frailty, `frailty(id)`,
+in the survival sub-model:
 
 ``` r
 
-surv_frail <- survivalSub(built$episode_data,
-                          Surv(gap, event_any) ~ age + sex + episode + frailty(id),
-                          event_type ~ gap + age + sex + episode)
-surv_frail$frailty$theta   # the variance of the frailty
+fit_frail <- fitBJM(built$episode_data, built$long_data,
+                    form_marginal_surv = Surv(gap, event_any) ~ age + sex + episode + frailty(id),
+                    form_conditional_cr = event_type ~ gap + age + sex + episode,
+                    long_sub_fixed = biomarker ~ time_in_episode + age + sex + gap + gap:time_in_episode,
+                    long_sub_random = ~ time_in_episode | episode_id,
+                    time_variable = "time_in_episode")
+fit_frail$survival_fit_all$frailty$theta   # the variance of the frailty
 #> [1] 0.08943597
-
-long_fit <- longitudinalSub(built$long_data[built$long_data$event_any == 1, ],
-                            biomarker ~ time_in_episode + age + sex + gap + gap:time_in_episode,
-                            ~ time_in_episode | episode_id)
 ```
 
-The coefficients are now those of a patient with a given frailty. To
-predict, the model also needs what each patient’s earlier episodes were:
-a patient whose earlier gaps were short is probably frail.
+The coefficients are now those of a patient with a given frailty. An
+episode still open at the end of follow-up has its unknown `gap`
+averaged over the gaps of *its patient*: given all of the patient’s
+episodes, a patient whose other gaps were short is probably frail, and
+the open episode probably ends soon.
+
+To predict, the model also needs what each patient’s earlier episodes
+were.
 [`updateFrailty()`](https://wenhaoli18.github.io/BJM/reference/updateFrailty.md)
 turns the earlier episodes into each patient’s frailty distribution and
-attaches it to the survival sub-model, which then goes into the
-prediction functions as before. Pass only the episodes *before* the open
-one:
+attaches it to the fit, which then goes into
+[`predict()`](https://rdrr.io/r/stats/predict.html) as before. Pass only
+the episodes *before* the open one:
 
 ``` r
 
 earlier <- now$episode_data[now$episode_data$event_any == 1, ]
-surv_now <- updateFrailty(surv_frail, earlier)
-surv_now$frailty$posterior
+fit_now <- updateFrailty(fit_frail, earlier)
+fit_now$survival_fit_all$frailty$posterior
 #>   group    shape     rate n_episodes n_events     mean
 #> 1  9003 12.18118 11.77021          1        1 1.034917
 
-count_frail <- predictRecurrentCount(open, long_fit, surv_now, prediction_time = 0, horizon = 6,
-                                     time_variable = "time_in_episode", stay_lengths = stay_lengths,
-                                     n_sim = 400, max_stages = 30, seed = 1)
+count_frail <- predict(fit_now, newdata = open, prediction_time = 0, horizon = 6, type = "recurrent_count",
+                       stay_lengths = stay_lengths, n_sim = 400, max_stages = 30, seed = 1)
 count_frail$summary
 #>   episode_id mean_count p_count_0 p_count_1 p_count_2 p_count_3plus  p_ge1
-#> 1     9001:1     1.7525    0.2600    0.2375    0.2200        0.2825 0.7400
-#> 2     9002:1     1.6000    0.2775    0.2675    0.2375        0.2175 0.7225
-#> 3     9003:2     1.6525    0.2925    0.2725    0.1775        0.2575 0.7075
+#> 1     9001:1      1.765    0.2575    0.2350    0.2375         0.270 0.7425
+#> 2     9002:1      1.555    0.2775    0.2925    0.1850         0.245 0.7225
+#> 3     9003:2      1.650    0.2800    0.2775    0.1825         0.260 0.7200
 #>    p_ge2 p_death
-#> 1 0.5025  0.7825
-#> 2 0.4550  0.6550
-#> 3 0.4350  0.9150
+#> 1 0.5075  0.7725
+#> 2 0.4300  0.6600
+#> 3 0.4425  0.9075
 ```
 
-[`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
-takes `surv_now` in the same way. The two patients at their first
-discharge have no earlier episodes and are given the population’s
-frailty distribution. In the count prediction each simulated path draws
-the patient’s frailty – given their earlier episodes and the length
-drawn for the current one – and keeps it for the later episodes, so a
-path that starts with a short gap tends to continue with short ones.
-Leave
+`predict(fit_now, newdata = open, prediction_time = 0, horizon = 1)`
+gives the risks of the next event in the same way. The two patients at
+their first discharge have no earlier episodes and are given the
+population’s frailty distribution. In the count prediction each
+simulated path draws the patient’s frailty – given their earlier
+episodes and the length drawn for the current one – and keeps it for the
+later episodes, so a path that starts with a short gap tends to continue
+with short ones. Leave
 [`survival::basehaz()`](https://rdrr.io/pkg/survival/man/basehaz.html)
 alone with such a fit: it leaves the frailties out of the baseline
-hazard, which
-[`survivalSub()`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)
-puts back in (`surv_frail$frailty$cum_basehaz`).
+hazard, which BJM puts back in
+(`fit_frail$survival_fit_all$frailty$cum_basehaz`).
 
 ### The same frailty in the biomarker
 
@@ -453,27 +452,33 @@ the labs given that length alone, so the prediction functions read a
 frail patient’s high labs as a sign of a long episode, against what
 their short earlier gaps say; their predicted risks of the next event
 come out too moderate. Give the longitudinal sub-model the same frailty:
-put `frailty_score` among its covariates, and pass the survival
-sub-model as `frailty`.
+put `frailty_score` among its covariates.
 
 ``` r
 
-long_frail <- longitudinalSub(built$long_data[built$long_data$event_any == 1, ],
-                              biomarker ~ time_in_episode + age + sex + gap + gap:time_in_episode +
-                                frailty_score,
-                              ~ time_in_episode | episode_id, frailty = surv_frail)
-long_frail$frailty_link$coefficients   # the biomarker's shift per unit of log frailty
+fit_shared <- fitBJM(built$episode_data, built$long_data,
+                     form_marginal_surv = Surv(gap, event_any) ~ age + sex + episode + frailty(id),
+                     form_conditional_cr = event_type ~ gap + age + sex + episode,
+                     long_sub_fixed = biomarker ~ time_in_episode + age + sex + gap + gap:time_in_episode +
+                       frailty_score,
+                     long_sub_random = ~ time_in_episode | episode_id,
+                     time_variable = "time_in_episode")
+fit_shared$long_fit_all$frailty_link$coefficients   # the biomarker's shift per unit of log frailty
 #> biomarker 
-#>  2.076583
+#>  2.072868
 ```
 
 The biomarker’s mean now moves with the patient’s log frailty, the
 frailty of the survival sub-model. `frailty_score` is not a column of
 your data.
-[`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
-adds it: each training patient’s expected log frailty given all their
-episodes. It then corrects the random intercept’s variance for the error
-of that estimate (`long_frail$frailty_link`).
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) adds
+it: each training patient’s expected log frailty given all their
+episodes. For an episode still open, that depends on when it ends, and
+the EM averages over that too: a patient whose open episode ends soon is
+probably frail.
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) then
+corrects the random intercept’s variance for the error of the estimate
+(`fit_shared$long_fit_all$frailty_link`).
 
 The coefficient is per unit of the fitted log frailty, so it goes with
 the frailty’s variance, and with 300 patients both are rough. Here they
@@ -481,73 +486,69 @@ came out at 2.1 and 0.09; the simulation shifts the biomarker by 0.8 per
 unit of log frailty, and fits to 2,000 such patients put the variance at
 0.14-0.31. In 11 of 12 simulated data sets of 300 patients like these,
 the coefficient came out between 0.4 and 1.4, the higher the lower the
-variance. In the 12th it came out at 25, with a variance near 0, and
-[`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
-left `frailty_score` out, with a warning: the data could not determine
-its coefficient. Even so, the frailty in both sub-models compared with
-the other versions much as with 2,000 patients (see the simulation
-below).
+variance. In the 12th it came out at 26, with a variance near 0, and
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) left
+`frailty_score` out, with a warning: the data could not determine its
+coefficient. Even so, the frailty in both sub-models compared with the
+other versions much as with 2,000 patients (see the simulation below).
 
-The prediction functions take the fit as before, with the survival
-sub-model from
-[`updateFrailty()`](https://wenhaoli18.github.io/BJM/reference/updateFrailty.md);
-it must come from the same `surv_frail`:
+[`predict()`](https://rdrr.io/r/stats/predict.html) takes the fit as
+before, after
+[`updateFrailty()`](https://wenhaoli18.github.io/BJM/reference/updateFrailty.md):
 
 ``` r
 
-risk_shared <- predictRisk(open, long_frail, surv_now, prediction_time = 0, horizon = 1,
-                           time_variable = "time_in_episode",
-                           survival_variable_all = list(), survival_trans_function = list())
+shared_now <- updateFrailty(fit_shared, earlier)
+risk_shared <- predict(shared_now, newdata = open, prediction_time = 0, horizon = 1)
 round(data.frame(readmission = risk_shared$risk_prob_1, death = risk_shared$risk_prob_2), 3)
 #>        readmission death
-#> 9001:1       0.422 0.111
+#> 9001:1       0.418 0.110
 #> 9002:1       0.326 0.068
-#> 9003:2       0.508 0.170
+#> 9003:2       0.506 0.169
 
-count_shared <- predictRecurrentCount(open, long_frail, surv_now, prediction_time = 0, horizon = 6,
-                                      time_variable = "time_in_episode", stay_lengths = stay_lengths,
-                                      n_sim = 400, max_stages = 30, seed = 1)
+count_shared <- predict(shared_now, newdata = open, prediction_time = 0, horizon = 6,
+                        type = "recurrent_count", stay_lengths = stay_lengths,
+                        n_sim = 400, max_stages = 30, seed = 1)
 count_shared$summary
 #>   episode_id mean_count p_count_0 p_count_1 p_count_2 p_count_3plus  p_ge1
-#> 1     9001:1     1.6325    0.2700    0.2775    0.1875        0.2650 0.7300
-#> 2     9002:1     1.7125    0.2650    0.2575    0.1925        0.2850 0.7350
-#> 3     9003:2     1.2750    0.3575    0.2875    0.1875        0.1675 0.6425
+#> 1     9001:1     1.7000    0.2525    0.2675    0.2300         0.250 0.7475
+#> 2     9002:1     1.6150    0.2725    0.2650    0.2225         0.240 0.7275
+#> 3     9003:2     1.5375    0.3150    0.2425    0.2075         0.235 0.6850
 #>    p_ge2 p_death
-#> 1 0.4525  0.7925
-#> 2 0.4775  0.6350
-#> 3 0.3550  0.8675
+#> 1 0.4800  0.7900
+#> 2 0.4625  0.6600
+#> 3 0.4425  0.8725
 ```
 
-They now average over each patient’s frailty given both the earlier
-episodes and the labs of the open one. In the count prediction, the open
-episode’s length and the frailty are drawn together, so what the labs
-say about the frailty also reaches the later episodes. So far only
-[`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
-and
-[`predictRecurrentCount()`](https://wenhaoli18.github.io/BJM/reference/predictRecurrentCount.md)
-take such a fit, and only for continuous biomarkers; the other
-prediction functions refuse it.
+The predictions now average over each patient’s frailty given both the
+earlier episodes and the labs of the open one. In the count prediction,
+the open episode’s length and the frailty are drawn together, so what
+the labs say about the frailty also reaches the later episodes. For such
+a fit [`predict()`](https://rdrr.io/r/stats/predict.html) gives these
+two types, the risk and the count, and refuses `"longitudinal"` and
+`"event_time_distribution"`; a frailty also needs continuous biomarkers.
 
 ### How well these work: a simulation
 
 The simulation was like the example, but with a stronger frailty
-(standard deviation 1 instead of 0.5). The sub-models were fit to 2,000
-patients, and predictions made for 2,000 new patients at their 2nd and
-3rd discharges. The table gives the mean over 12 repetitions, at the 2nd
-/ 3rd discharge. The last column put each patient’s true frailty in both
-sub-models, which no real analysis can do. It shows how well a model can
-do here.
+(standard deviation 1 instead of 0.5).
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) fit
+each version to 2,000 patients, and predictions were made for 2,000 new
+patients at their 2nd and 3rd discharges. The table gives the mean over
+12 repetitions, at the 2nd / 3rd discharge. The last column put each
+patient’s true frailty in both sub-models, which no real analysis can
+do. It shows how well a model can do here.
 
 |  | no frailty | `frailty(id)` | `frailty(id)` and `frailty_score` | true frailty known |
 |----|----|----|----|----|
 | Coefficient of age (truth 0.03 per year) | 0.017 | 0.029 | 0.029 | 0.030 |
 | Coefficient of sex (truth 0.3) | 0.18 | 0.32 | 0.32 | 0.31 |
 | Coefficient of `episode` (truth 0.25) | 0.34 | 0.24 | 0.24 | 0.25 |
-| Readmissions in 6 months: calibration slope of the expected count | 0.85 / 0.95 | 0.94 / 1.08 | 0.96 / 1.02 | 0.98 / 0.98 |
-| … AUC, 2 or more readmissions | 0.59 / 0.57 | 0.62 / 0.61 | 0.64 / 0.61 | 0.72 / 0.66 |
-| … AUC, death | 0.70 / 0.69 | 0.73 / 0.77 | 0.76 / 0.79 | 0.84 / 0.87 |
-| Readmission within a month ([`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)): calibration slope | 0.84 / 0.90 | 1.15 / 1.37 | 0.96 / 1.02 | 0.99 / 1.00 |
-| … AUC | 0.67 / 0.62 | 0.71 / 0.69 | 0.71 / 0.70 | 0.84 / 0.79 |
+| Readmissions in 6 months: calibration slope of the expected count | 0.82 / 0.91 | 0.92 / 1.07 | 0.94 / 0.99 | 0.98 / 0.98 |
+| … AUC, 2 or more readmissions | 0.59 / 0.57 | 0.62 / 0.61 | 0.64 / 0.61 | 0.72 / 0.65 |
+| … AUC, death | 0.69 / 0.68 | 0.73 / 0.77 | 0.76 / 0.78 | 0.84 / 0.87 |
+| Readmission within a month: calibration slope | 0.77 / 0.80 | 1.06 / 1.31 | 0.88 / 0.94 | 0.99 / 0.99 |
+| … AUC | 0.66 / 0.62 | 0.71 / 0.69 | 0.71 / 0.69 | 0.84 / 0.79 |
 
 The slopes of the expected count are corrected for the Monte Carlo noise
 of the 200 paths simulated per patient. With about 800 patients at the
@@ -556,55 +557,61 @@ of the 200 paths simulated per patient. With about 800 patients at the
 
 - **Coefficients.** Without the frailty, the coefficients of age and sex
   were about 40% too small and the effect of `episode` a third too
-  large. With it they were within 6% of the truth, although the
+  large. With it they were within 7% of the truth, although the
   simulated frailty is log-normal rather than gamma.
 - **The frailty in the survival sub-model only.** The expected counts
   were better calibrated at the 2nd discharge (paired difference in the
-  slope 0.09, standard error 0.01) and about as well at the 3rd. But the
-  next-event risks were spread too little (slope 1.15 / 1.37), for the
+  slope 0.10, standard error 0.01) and about as well at the 3rd. But the
+  next-event risks were spread too little (slope 1.06 / 1.31), for the
   reason given above.
-- **The frailty in both sub-models.** Both kinds of prediction were
-  about as well calibrated as with the true frailty known: 0.96 / 1.02
-  for the next event and for the expected count. The AUCs were at least
-  as good as those of the other versions.
+- **The frailty in both sub-models.** The expected counts were about as
+  well calibrated as with the true frailty known (0.94 / 0.99). The
+  next-event risks were much better calibrated than with `frailty(id)`
+  alone, but now spread a little too much (0.88 / 0.94, against 0.99 /
+  0.99 with the true frailty). That came from fitting the open episodes
+  too, with this log-normal frailty: fit to the episodes that ended only
+  (with `longitudinalSub(frailty = )`), the same model gave 0.96 / 1.02.
+  With a gamma frailty, the one `frailty(id)` fits, both ways were about
+  as well calibrated as with the true frailty (see below). The AUCs were
+  at least as good as those of the other versions.
 
 The four were also compared in other settings, 12 repetitions each, at
 the 2nd / 3rd discharge:
 
 - **The example’s milder frailty** (standard deviation 0.5). The
   calibration slope of the expected count was 0.92 / 0.87 without a
-  frailty term, 0.90 / 0.89 with `frailty(id)`, 0.96 / 0.93 with the
-  frailty in both sub-models and 1.00 / 0.97 with the true frailty. For
-  the next event all four were close (0.90-0.99), the frailty in both
-  sub-models at 0.95 / 0.93.
+  frailty term, 0.90 / 0.89 with `frailty(id)`, 0.98 / 0.91 with the
+  frailty in both sub-models and 1.00 / 0.96 with the true frailty. For
+  the next event all four were close (0.88-0.98), the frailty in both
+  sub-models at 0.94 / 0.91.
 - **A gamma frailty** (variance 0.7), the distribution `frailty(id)`
   assumes. With the frailty in both sub-models the expected counts were
-  as well calibrated as with the true frailty (0.97 / 1.04 for both),
-  and the next event about as well (0.94 / 0.95, against 0.97 / 0.97);
-  `frailty(id)` alone again spread the next-event risks too little (1.05
-  / 1.13).
+  as well calibrated as with the true frailty (0.96 / 1.02, against 0.96
+  / 1.04), and the next event about as well (0.94 / 0.95, against 0.96 /
+  0.97); `frailty(id)` alone again spread the next-event risks too
+  little (1.07 / 1.15).
 - **A biomarker that does not depend on the frailty**, with either
-  frailty. The coefficient of `frailty_score` came out near 0 (-0.03 to
+  frailty. The coefficient of `frailty_score` came out near 0 (-0.02 to
   0.10), and the predictions were those of `frailty(id)` alone (slopes
-  within 0.01).
+  within 0.02).
 - **No frailty.** The frailty’s variance came out near 0 (at most
   0.0024). In half of the repetitions
-  [`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
   then left `frailty_score` out, with a warning, as the data cannot
   determine its coefficient. In the others the coefficient was
-  meaningless (-4.5 to 3.4) but did no harm: all versions predicted
+  meaningless (-4.8 to 3.6) but did little harm: all versions predicted
   alike, and well (slopes 0.95-1.02).
 - **Fewer patients to fit** (300, as in the example). Every version’s
   slopes were a little lower, from the noise in its estimates, but the
   versions compared as with 2,000 patients. With the stronger frailty,
-  the next-event slope was 1.09 / 1.31 with `frailty(id)` and 0.91 /
-  1.00 with the frailty in both sub-models, and the expected count’s
-  0.87 / 1.00 and 0.91 / 0.93 (0.78 / 0.79 without a frailty term). With
+  the next-event slope was 0.99 / 1.24 with `frailty(id)` and 0.83 /
+  0.92 with the frailty in both sub-models, and the expected count’s
+  0.85 / 0.97 and 0.89 / 0.93 (0.76 / 0.77 without a frailty term). With
   the example’s frailty, the expected count’s slope at the 2nd discharge
-  was 0.93 with both sub-models, against 0.88 for the others.
+  was 0.92 with both sub-models, against 0.87-0.88 for the others.
 
 No version comes close to the true frailty in discrimination: the AUC
-for death was 0.76-0.79 at best, against 0.84-0.87. A few earlier gaps
+for death was 0.76-0.78 at best, against 0.84-0.87. A few earlier gaps
 and one episode’s labs say only so much about a patient’s frailty.
 Whatever you fit, check the calibration of what you predict on data the
 model was not fit to.
@@ -630,29 +637,29 @@ add_gap_history <- function(ev) {   # one patient's rows of `events`, in time or
 events <- do.call(rbind, lapply(split(events, events$id), add_gap_history))
 ```
 
-then add `first + mean_log_gap` to both formulas of
-[`survivalSub()`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md),
-and build the prediction data the same way (the last, open row gets the
-mean over all the patient’s earlier gaps). In the count prediction leave
-them at their observed values for the later episodes – the default
-`next_covariates` changes only `episode`. Replacing them with the gaps
-simulated on each path was tried, and was no better: the observed gaps
-are what carries the information about the patient.
+then add `first + mean_log_gap` to both survival formulas of
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+(`form_marginal_surv` and `form_conditional_cr`), and build the
+prediction data the same way (the last, open row gets the mean over all
+the patient’s earlier gaps). In the count prediction leave them at their
+observed values for the later episodes – the default `next_covariates`
+changes only `episode`. Replacing them with the gaps simulated on each
+path was tried, and was no better: the observed gaps are what carries
+the information about the patient.
 
-In the first 6 repetitions of the simulation above, the gap history in
-the survival sub-model predicted about as well as `frailty(id)` there.
-The calibration slopes of the expected count were 0.90 / 1.15 against
-0.93 / 1.09, and its next-event risks too were spread too little (1.15 /
-1.45 against 1.22 / 1.49). Put also among the longitudinal sub-model’s
-covariates (`biomarker ~ time_in_episode + ... + first + mean_log_gap`),
-it brought the next-event slope to 0.97 / 1.26, but made the expected
-counts more extreme (0.83 / 1.06). The frailty in both sub-models gave
-1.03 / 1.09 and 0.94 / 0.99 in those repetitions. The gap history does
-not fix the coefficients either: those of age and sex were still about
-45% too small. It stands in for the frailty in the prediction only. At
-the first discharge there is no history to use; only the frailty in both
-sub-models then learns anything about the patient’s frailty, from the
-labs.
+In the simulation above, the gap history in the survival sub-model
+predicted about as well as `frailty(id)` there. The calibration slopes
+of the expected count were 0.91 / 1.13 against 0.92 / 1.07, and its
+next-event risks too were spread too little (1.01 / 1.22 against 1.06 /
+1.31). Put also among the longitudinal sub-model’s covariates
+(`biomarker ~ time_in_episode + ... + first + mean_log_gap`), it brought
+the next-event slope to 0.88 / 1.11, but made the expected counts more
+extreme (0.84 / 1.02). The frailty in both sub-models gave 0.88 / 0.94
+and 0.94 / 0.99. The gap history does not fix the coefficients either:
+those of age and sex were still 45-48% too small. It stands in for the
+frailty in the prediction only. At the first discharge there is no
+history to use; only the frailty in both sub-models then learns anything
+about the patient’s frailty, from the labs.
 
 ## What this assumes, and what it has been checked against
 
@@ -687,8 +694,9 @@ labs.
   them, the predicted probabilities of the next event and the expected
   counts were close to the truth, and ranked patients better than
   logistic and Poisson regressions on the last lab value. A frailty that
-  the survival sub-model leaves out weakened the next-event predictions
-  (calibration slopes fell from about 0.95 to 0.75-0.90) and biased its
+  the survival sub-model leaves out made the next-event predictions too
+  extreme (in the simulation above, calibration slopes of 0.77 / 0.80
+  with the strong frailty, against 0.95 / 1.02 with none) and biased its
   coefficients; see the section above for what `frailty(id)`,
   `frailty_score` and the gap history recover. A joint frailty model
   from the `frailtypack` package, which uses event history but no

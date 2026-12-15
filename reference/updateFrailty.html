@@ -17,9 +17,11 @@ is gamma distributed with shape \(a_i = 1/\theta + D_i\) and rate
 episodes that ended in an event and \(H_i = \sum_j \Lambda_0(g_{ij})
 \exp(x_{ij}^\top \beta)\) the cumulative hazard the patient was exposed to in
 them. updateFrailty() computes this distribution for every patient in
-episode_history and returns the survival sub-model with it attached.
-Passed to predictRisk, predictRecurrentCount or
-any other prediction function in place of survival_fit_all, it
+episode_history and returns the survival sub-model with it attached
+(or, given a fitBJM fit with a frailty, the fit, for
+predict()). Passed to predictRisk,
+predictRecurrentCount or any other prediction function in
+place of survival_fit_all, it
 replaces the distribution of the open episode's length,
 \(S(t \mid x) = \exp(-\Lambda_0(t) e^{x^\top \beta})\), by its average
 over the patient's frailty,
@@ -45,9 +47,11 @@ is gamma distributed with shape \(a_i = 1/\theta + D_i\) and rate
 episodes that ended in an event and \(H_i = \sum_j \Lambda_0(g_{ij})
 \exp(x_{ij}^\top \beta)\) the cumulative hazard the patient was exposed to in
 them. updateFrailty() computes this distribution for every patient in
-episode_history and returns the survival sub-model with it attached.
-Passed to predictRisk, predictRecurrentCount or
-any other prediction function in place of survival_fit_all, it
+episode_history and returns the survival sub-model with it attached
+(or, given a fitBJM fit with a frailty, the fit, for
+predict()). Passed to predictRisk,
+predictRecurrentCount or any other prediction function in
+place of survival_fit_all, it
 replaces the distribution of the open episode's length,
 \(S(t \mid x) = \exp(-\Lambda_0(t) e^{x^\top \beta})\), by its average
 over the patient's frailty,
@@ -129,9 +133,11 @@ is gamma distributed with shape \(a_i = 1/\theta + D_i\) and rate
 episodes that ended in an event and \(H_i = \sum_j \Lambda_0(g_{ij})
 \exp(x_{ij}^\top \beta)\) the cumulative hazard the patient was exposed to in
 them. <code>updateFrailty()</code> computes this distribution for every patient in
-<code>episode_history</code> and returns the survival sub-model with it attached.
-Passed to <code><a href="predictRisk.html">predictRisk</a></code>, <code><a href="predictRecurrentCount.html">predictRecurrentCount</a></code> or
-any other prediction function in place of <code>survival_fit_all</code>, it
+<code>episode_history</code> and returns the survival sub-model with it attached
+(or, given a <code><a href="fitBJM.html">fitBJM</a></code> fit with a frailty, the fit, for
+<code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>). Passed to <code><a href="predictRisk.html">predictRisk</a></code>,
+<code><a href="predictRecurrentCount.html">predictRecurrentCount</a></code> or any other prediction function in
+place of <code>survival_fit_all</code>, it
 replaces the distribution of the open episode's length,
 \(S(t \mid x) = \exp(-\Lambda_0(t) e^{x^\top \beta})\), by its average
 over the patient's frailty,
@@ -154,7 +160,8 @@ distribution of the frailty (\(a_i = b_i = 1/\theta\)).</p>
 <dl><dt id="arg-survival-fit-all">survival_fit_all<a class="anchor" aria-label="anchor" href="#arg-survival-fit-all"></a></dt>
 <dd><p>A survival sub-model from <code><a href="survivalSub.html">survivalSub</a></code>
 with a gamma frailty term, e.g. <code>Surv(gap, event_any) ~ age + sex +
-  episode + frailty(id)</code>.</p></dd>
+  episode + frailty(id)</code>; or a <code><a href="fitBJM.html">fitBJM</a></code> fit with one, whose
+survival sub-model is then updated.</p></dd>
 
 
 <dt id="arg-episode-history">episode_history<a class="anchor" aria-label="anchor" href="#arg-episode-history"></a></dt>
@@ -170,7 +177,8 @@ attached before is replaced.</p></dd>
     <p><code>survival_fit_all</code>, with each patient's frailty distribution
 in <code>$frailty$posterior</code> (columns <code>group</code>, <code>shape</code>,
 <code>rate</code>, <code>n_episodes</code>, <code>n_events</code> and <code>mean</code>, the
-posterior mean of \(Z_i\)).</p>
+posterior mean of \(Z_i\)). For a <code>fitBJM</code> fit, the fit, with
+that in its survival sub-model, ready for <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -189,7 +197,8 @@ counting it again would count that time twice. Rows whose episode did not
 end in an event count as censored episodes, with a warning.</p>
 <p>Here the information about the frailty comes from the event times alone.
 If the biomarker also depends on the frailty – frailer patients have
-different biomarker levels – fit the longitudinal sub-model with
+different biomarker levels – put <code>frailty_score</code> among the
+biomarker's covariates, in <code><a href="fitBJM.html">fitBJM</a></code> or in
 <code>longitudinalSub(..., frailty = survival_fit_all)</code>, so that the
 biomarker shares the frailty (see <code><a href="longitudinalSub.html">longitudinalSub</a></code>):
 <code><a href="predictRisk.html">predictRisk</a></code> and <code><a href="predictRecurrentCount.html">predictRecurrentCount</a></code> then

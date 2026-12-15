@@ -61,6 +61,28 @@ biomarker_type, survival_fit_all, refit_event_type,
 max_iter and tol do not apply, and n_burnin,
 n_imputations and n_thin take fitIntervalBJM()'s
 defaults unless given.
+Recurrent events with a frailty. On the episodes of
+buildRecurrentEpisodes, form_marginal_surv can have a
+gamma frailty, Surv(gap, event_any) ~ covariates + frailty(id), for
+patients who differ in how often they recur (see updateFrailty).
+The subjects are still the episodes, so group the random effects by
+episode (e.g. ~ time_in_episode | episode_id); the frailty links
+a patient's episodes. A censored (open) episode's length beyond its
+censoring time is then averaged over its patient's frailty given all of
+their episodes: a patient whose other gaps were short is expected to recur
+sooner. With frailty_score among the covariates of a biomarker in
+long_sub_fixed, the biomarker shares the frailty, as with
+longitudinalSub(frailty = ) (see longitudinalSub):
+fitBJM() adds the column (each patient's expected log frailty given
+all of their episodes) and takes the score's error variance off the random
+intercept's, with the same two checks that the data can determine its
+coefficient. For a censored episode, the score is that given each length
+the EM averages over: a patient whose open episode ends soon is probably
+frail. To predict, pass the fit
+through updateFrailty with the earlier episodes of the
+patients to predict for. With frailty_score, predict()
+supports type = &quot;risk&quot; and &quot;recurrent_count&quot;. A frailty
+needs method = &quot;em&quot; and continuous biomarkers.
 Beyond the follow-up. Nothing in the data says how
 \(f(Y \mid T)\) or \(P(D \mid T)\) change with \(T\) beyond the last
 follow-up time \(\tau\): an event time there enters both sub-models at
@@ -185,6 +207,28 @@ biomarker_type, survival_fit_all, refit_event_type,
 max_iter and tol do not apply, and n_burnin,
 n_imputations and n_thin take fitIntervalBJM()'s
 defaults unless given.
+Recurrent events with a frailty. On the episodes of
+buildRecurrentEpisodes, form_marginal_surv can have a
+gamma frailty, Surv(gap, event_any) ~ covariates + frailty(id), for
+patients who differ in how often they recur (see updateFrailty).
+The subjects are still the episodes, so group the random effects by
+episode (e.g. ~ time_in_episode | episode_id); the frailty links
+a patient's episodes. A censored (open) episode's length beyond its
+censoring time is then averaged over its patient's frailty given all of
+their episodes: a patient whose other gaps were short is expected to recur
+sooner. With frailty_score among the covariates of a biomarker in
+long_sub_fixed, the biomarker shares the frailty, as with
+longitudinalSub(frailty = ) (see longitudinalSub):
+fitBJM() adds the column (each patient's expected log frailty given
+all of their episodes) and takes the score's error variance off the random
+intercept's, with the same two checks that the data can determine its
+coefficient. For a censored episode, the score is that given each length
+the EM averages over: a patient whose open episode ends soon is probably
+frail. To predict, pass the fit
+through updateFrailty with the earlier episodes of the
+patients to predict for. With frailty_score, predict()
+supports type = &quot;risk&quot; and &quot;recurrent_count&quot;. A frailty
+needs method = &quot;em&quot; and continuous biomarkers.
 Beyond the follow-up. Nothing in the data says how
 \(f(Y \mid T)\) or \(P(D \mid T)\) change with \(T\) beyond the last
 follow-up time \(\tau\): an event time there enters both sub-models at
@@ -365,6 +409,28 @@ longitudinal fit (see <code>include_right_censored</code>). It then needs
 <code>max_iter</code> and <code>tol</code> do not apply, and <code>n_burnin</code>,
 <code>n_imputations</code> and <code>n_thin</code> take <code><a href="fitIntervalBJM.html">fitIntervalBJM()</a></code>'s
 defaults unless given.</p>
+<p><strong>Recurrent events with a frailty.</strong> On the episodes of
+<code><a href="buildRecurrentEpisodes.html">buildRecurrentEpisodes</a></code>, <code>form_marginal_surv</code> can have a
+gamma frailty, <code>Surv(gap, event_any) ~ covariates + frailty(id)</code>, for
+patients who differ in how often they recur (see <code><a href="updateFrailty.html">updateFrailty</a></code>).
+The subjects are still the episodes, so group the random effects by
+episode (e.g. <code>~ time_in_episode | episode_id</code>); the frailty links
+a patient's episodes. A censored (open) episode's length beyond its
+censoring time is then averaged over its patient's frailty given all of
+their episodes: a patient whose other gaps were short is expected to recur
+sooner. With <code>frailty_score</code> among the covariates of a biomarker in
+<code>long_sub_fixed</code>, the biomarker shares the frailty, as with
+<code>longitudinalSub(frailty = )</code> (see <code><a href="longitudinalSub.html">longitudinalSub</a></code>):
+<code>fitBJM()</code> adds the column (each patient's expected log frailty given
+all of their episodes) and takes the score's error variance off the random
+intercept's, with the same two checks that the data can determine its
+coefficient. For a censored episode, the score is that given each length
+the EM averages over: a patient whose open episode ends soon is probably
+frail. To predict, pass the fit
+through <code><a href="updateFrailty.html">updateFrailty</a></code> with the earlier episodes of the
+patients to predict for. With <code>frailty_score</code>, <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>
+supports <code>type = "risk"</code> and <code>"recurrent_count"</code>. A frailty
+needs <code>method = "em"</code> and continuous biomarkers.</p>
 <p><strong>Beyond the follow-up.</strong> Nothing in the data says how
 \(f(Y \mid T)\) or \(P(D \mid T)\) change with \(T\) beyond the last
 follow-up time \(\tau\): an event time there enters both sub-models at
@@ -467,7 +533,8 @@ with a tail borrowed from an external cohort with longer follow-up
 
 <dl><dt id="arg-data-survival">data_survival<a class="anchor" aria-label="anchor" href="#arg-data-survival"></a></dt>
 <dd><p>One row per subject: event or censoring time, event
-indicator, the survival covariates and the subject id.</p></dd>
+indicator, the survival covariates and the subject id (the grouping
+variable of <code>long_sub_random</code>; for recurrent events, the episode).</p></dd>
 
 
 <dt id="arg-data-fit-all">data_fit_all<a class="anchor" aria-label="anchor" href="#arg-data-fit-all"></a></dt>
@@ -485,13 +552,16 @@ event-time column, the event-type column and the columns named in
 the optional event-type model. The event-time variable of
 <code>form_marginal_surv</code> must be the one used in <code>long_sub_fixed</code>.
 <code>Surv(L, R, type = "interval2") ~ covariates</code> for interval-censored
-event times (see Description).</p></dd>
+event times, and <code>+ frailty(id)</code> for a gamma frailty with recurrent
+events (see Description).</p></dd>
 
 
 <dt id="arg-long-sub-fixed-long-sub-random-biomarker-type">long_sub_fixed, long_sub_random, biomarker_type<a class="anchor" aria-label="anchor" href="#arg-long-sub-fixed-long-sub-random-biomarker-type"></a></dt>
 <dd><p>As in
 <code><a href="longitudinalSub.html">longitudinalSub</a></code> (<code>biomarker_type</code> for ordinal
-biomarkers).</p></dd>
+biomarkers). With a frailty in <code>form_marginal_surv</code>,
+<code>frailty_score</code> among a biomarker's covariates shares it with the
+biomarker (see Description).</p></dd>
 
 
 <dt id="arg-time-variable">time_variable<a class="anchor" aria-label="anchor" href="#arg-time-variable"></a></dt>
@@ -601,9 +671,13 @@ one-element lists), <code>loglik</code> (the observed-data log-likelihood: the
 longitudinal sub-model and, with competing risks, the event-type model),
 <code>n_parameters</code>, <code>trace</code> (the log-likelihood by iteration),
 <code>posterior</code> (each censored subject's posterior over its event-time
-cells and event types), <code>settings</code>, and <code>time_variable</code>,
+cells and event types; with a frailty, also the log frailty's mean,
+<code>score</code>, and <code>variance</code> given each cell), <code>settings</code>, and
+<code>time_variable</code>,
 <code>survival_variable_all</code> and <code>survival_trans_function</code> (for
-<code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>). With <code>method = "sem"</code>, a list with
+<code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>). With <code>frailty_score</code>, <code>long_fit_all</code> has
+the element <code>frailty_link</code>, as from
+<code>longitudinalSub(frailty = )</code>. With <code>method = "sem"</code>, a list with
 <code>survival_fit_all</code> (with competing risks and
 <code>refit_event_type</code>, its event-type coefficients averaged over the
 imputations; <code>survival_fit_all_list</code> has one per imputation);

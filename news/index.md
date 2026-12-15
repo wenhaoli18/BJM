@@ -202,14 +202,14 @@
   draws the frailty on each simulated path, given the earlier episodes
   and the length drawn for the open one, and carries it on to the later
   episodes. In simulations with a strong frailty (2,000 patients to fit,
-  12 repetitions), the coefficients of age and sex went from about 40%
-  too small to within 6% of the truth, the inflated effect of the
-  episode number (+36%) to -3%, and the calibration slope of the
-  expected count at the 2nd discharge from 0.85 to 0.94 (0.97-0.98 with
-  no frailty to model); see the recurrent-events article. The next-event
-  predictions ranked patients better with the history but were too
-  moderate (calibration slope 1.15-1.37) when the biomarker also depends
-  on the frailty; the next item fixes that.
+  12 repetitions; `simulations/frailty` in the source repository), the
+  coefficients of age and sex went from about 40% too small to within 7%
+  of the truth, the inflated effect of the episode number (+36%) to -3%,
+  and the calibration slope of the expected count at the 2nd discharge
+  from 0.85 to 0.94 (0.98 for a model that knows each patient’s true
+  frailty). The next-event predictions ranked patients better with the
+  history but were too moderate (calibration slope 1.15-1.38) when the
+  biomarker also depends on the frailty; the next item fixes that.
   [`survivalSub()`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)
   computes the baseline hazard of a frailty fit with the fitted
   frailties as offsets: before, a `frailty(id)` term was accepted but
@@ -218,9 +218,8 @@
   right one in the simulations, and predictions came out too low. Only a
   gamma frailty is supported;
   [`transportBJM()`](https://wenhaoli18.github.io/BJM/reference/transportBJM.md),
-  [`survivalSubExternal()`](https://wenhaoli18.github.io/BJM/reference/survivalSubExternal.md),
-  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) and
-  interval-censored outcomes refuse a frailty term.
+  [`survivalSubExternal()`](https://wenhaoli18.github.io/BJM/reference/survivalSubExternal.md)
+  and interval-censored outcomes refuse a frailty term.
 
 - Recurrent events: the longitudinal sub-model can now share the
   survival sub-model’s frailty – **experimental**.
@@ -240,9 +239,9 @@
   intercept’s variance for its error (`$frailty_link`). In the same
   simulations, where the biomarker also depends on the frailty, the
   next-event predictions’ calibration slope at the 2nd / 3rd discharge
-  went from 1.15 / 1.37 to 0.96 / 1.02, about that of a model that knows
+  went from 1.15 / 1.38 to 0.96 / 1.02, about that of a model that knows
   each patient’s true frailty (0.99 / 1.00), and the expected count’s
-  from 0.94 / 1.08 to 0.96 / 1.02 (0.98 / 0.98). With a biomarker that
+  from 0.94 / 1.09 to 0.96 / 0.98 (0.98 / 0.98). With a biomarker that
   does not depend on the frailty, the coefficient of `frailty_score`
   came out near 0 and the predictions did not change. When the frailty’s
   variance is estimated near 0, the data cannot determine the
@@ -256,6 +255,56 @@
   functions that use the longitudinal sub-model refuse it, and
   [`poolLongitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/poolLongitudinalSub.md)
   cannot pool it yet.
+
+- Recurrent events:
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  takes a frailty – **experimental**. With
+  `form_marginal_surv = Surv(gap, event_any) ~ covariates + frailty(id)`,
+  the exact EM averages an episode still open at the end of follow-up
+  over the gaps of its own patient, given the patient’s frailty from all
+  of their episodes: a patient whose other gaps were short is expected
+  to recur sooner. With `frailty_score` in `long_sub_fixed`, the
+  biomarker shares the frailty, as with `longitudinalSub(frailty = )`:
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  adds the column, corrects the random intercept’s variance, and fits
+  without the score, with a warning, when the data cannot determine its
+  coefficient. For an episode still open, the score is the patient’s
+  expected log frailty given each length the EM averages over – a
+  patient whose open episode ends soon is probably frail – and the
+  correction averages its error variance the same way (`$posterior` has
+  both). The lengths beyond the last follow-up, where an
+  `event_time_cap` beyond it or a backward-time term places some of
+  them, are averaged over the frailty too.
+  [`updateFrailty()`](https://wenhaoli18.github.io/BJM/reference/updateFrailty.md)
+  takes the fit and attaches the patients’ earlier episodes, and
+  [`predict()`](https://rdrr.io/r/stats/predict.html) then makes the
+  predictions (`type = "risk"` and `"recurrent_count"` for a fit with
+  `frailty_score`). A frailty needs `method = "em"` and continuous
+  biomarkers. In a simulation of the backward model with a gamma frailty
+  (variance 1) and a third of the episodes open at the end of follow-up,
+  the EM’s fixed effects were unbiased with `frailty(id)` (every bias
+  within 1.5 standard errors); without it the effect of the gap was
+  biased (-0.006, 4.7 standard errors), and the biomarker model fit to
+  the episodes that ended was unbiased but its standard errors 1.3-2.2
+  times as large (`simulations/frailty/em_bias.R`). In the simulations
+  of the recurrent-events article (12 repetitions of 2,000 patients),
+  the frailty in both sub-models calibrated the expected count about as
+  well as a model that knows each patient’s true frailty, and the next
+  event much better than `frailty(id)` alone. With a gamma frailty, the
+  next-event calibration slopes at the 2nd / 3rd discharge were 0.94 /
+  0.95, against 1.07 / 1.15 with `frailty(id)` alone and 0.96 / 0.97
+  with the true frailty; with a strong log-normal frailty, which the
+  gamma frailty only approximates, 0.88 / 0.94, against 1.06 / 1.31 and
+  0.99 / 0.99. Fit to the episodes that ended only, as
+  `longitudinalSub(frailty = )` does, the same model predicted as
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)’s
+  did with the gamma frailty, and calibrated the next event better with
+  the log-normal one (0.96 / 1.02; `simulations/frailty/eval4.R`).
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) now
+  also stops when `data_survival` has more than one row per subject of
+  `long_sub_random`, as for episodes with the random effects grouped by
+  patient (`~ 1 | id`) instead of by episode, which gave a meaningless
+  fit.
 
 - `fitBJM(method = "sem")` now defaults to
   `n_imputations = 3, n_thin = 1` (was 5 and 2): 8 stochastic-EM
@@ -538,11 +587,18 @@
   the biomarker model also uses the episodes still open at the end of
   follow-up, and predicts both the next event and the number of
   readmissions with [`predict()`](https://rdrr.io/r/stats/predict.html)
-  (`type = "recurrent_count"`). The sections on a frailty still fit the
-  sub-models one at a time and call
-  [`predictRecurrentCount()`](https://wenhaoli18.github.io/BJM/reference/predictRecurrentCount.md),
-  as [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
-  does not take a frailty yet.
+  (`type = "recurrent_count"`). So do the sections on a frailty (see
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  with a frailty, above), with
+  [`updateFrailty()`](https://wenhaoli18.github.io/BJM/reference/updateFrailty.md)
+  on the fit; their simulation results are now those of
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md). In
+  the article’s simulated data, the gap’s effect on the biomarker now
+  stops growing at 12 months, the longest follow-up:
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  takes the labs of an episode longer than any seen to end to look like
+  those of one that ends at the last follow-up time, and the data now
+  agree. The article’s outputs changed slightly.
 
 - The reference index on the package website starts with
   [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) and

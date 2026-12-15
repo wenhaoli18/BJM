@@ -12,3 +12,9 @@ cells end where `S_rel` falls below `tail_prob` times its value at
 ``` r
 extrapolated_cells(S_rel, start, tau, n_tail, tail_prob, far)
 ```
+
+## Value
+
+A list with each cell's time `t` and probability `p`, and `S_lower` and
+`S_upper`, `S_rel` at its ends (0 at the end of a last cell that also
+holds the probability beyond).

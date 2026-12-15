@@ -62,6 +62,7 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/censored_em_diagnostics.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/censored_em_louis.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/censored_em_louis_glm.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/censored_frailty_params.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/checkBandcountConvergence.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/check_beyond_followup.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/check_complete_case_fit.html</loc></url>
@@ -121,9 +122,11 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/fit_event_type_interval.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/fit_marginal_ordinal.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/fixed_mean_grid.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/frailty_cell_moments.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/frailty_corrected_sigma.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/frailty_link_nodes.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/frailty_link_prepare.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/frailty_link_uses.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/frailty_posterior_from.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/frailty_survival.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/frailty_term_label.html</loc></url>

@@ -74,6 +74,33 @@ event-time column of `long_sub_fixed`; `method = "em"`,
 [`fitIntervalBJM()`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)'s
 defaults unless given.
 
+**Recurrent events with a frailty.** On the episodes of
+[`buildRecurrentEpisodes`](https://wenhaoli18.github.io/BJM/reference/buildRecurrentEpisodes.md),
+`form_marginal_surv` can have a gamma frailty,
+`Surv(gap, event_any) ~ covariates + frailty(id)`, for patients who
+differ in how often they recur (see
+[`updateFrailty`](https://wenhaoli18.github.io/BJM/reference/updateFrailty.md)).
+The subjects are still the episodes, so group the random effects by
+episode (e.g. `~ time_in_episode | episode_id`); the frailty links a
+patient's episodes. A censored (open) episode's length beyond its
+censoring time is then averaged over its patient's frailty given all of
+their episodes: a patient whose other gaps were short is expected to
+recur sooner. With `frailty_score` among the covariates of a biomarker
+in `long_sub_fixed`, the biomarker shares the frailty, as with
+`longitudinalSub(frailty = )` (see
+[`longitudinalSub`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)):
+`fitBJM()` adds the column (each patient's expected log frailty given
+all of their episodes) and takes the score's error variance off the
+random intercept's, with the same two checks that the data can determine
+its coefficient. For a censored episode, the score is that given each
+length the EM averages over: a patient whose open episode ends soon is
+probably frail. To predict, pass the fit through
+[`updateFrailty`](https://wenhaoli18.github.io/BJM/reference/updateFrailty.md)
+with the earlier episodes of the patients to predict for. With
+`frailty_score`, [`predict()`](https://rdrr.io/r/stats/predict.html)
+supports `type = "risk"` and `"recurrent_count"`. A frailty needs
+`method = "em"` and continuous biomarkers.
+
 **Beyond the follow-up.** Nothing in the data says how \\f(Y \mid T)\\
 or \\P(D \mid T)\\ change with \\T\\ beyond the last follow-up time
 \\\tau\\: an event time there enters both sub-models at \\\tau\\
@@ -182,7 +209,8 @@ fitBJM(
 - data_survival:
 
   One row per subject: event or censoring time, event indicator, the
-  survival covariates and the subject id.
+  survival covariates and the subject id (the grouping variable of
+  `long_sub_random`; for recurrent events, the episode).
 
 - data_fit_all:
 
@@ -201,13 +229,16 @@ fitBJM(
   `Surv(time, status) ~ covariates` and the optional event-type model.
   The event-time variable of `form_marginal_surv` must be the one used
   in `long_sub_fixed`. `Surv(L, R, type = "interval2") ~ covariates` for
-  interval-censored event times (see Description).
+  interval-censored event times, and `+ frailty(id)` for a gamma frailty
+  with recurrent events (see Description).
 
 - long_sub_fixed, long_sub_random, biomarker_type:
 
   As in
   [`longitudinalSub`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
-  (`biomarker_type` for ordinal biomarkers).
+  (`biomarker_type` for ordinal biomarkers). With a frailty in
+  `form_marginal_surv`, `frailty_score` among a biomarker's covariates
+  shares it with the biomarker (see Description).
 
 - time_variable:
 
@@ -318,14 +349,18 @@ and `survival_fit_all_list` (the same, as one-element lists), `loglik`
 (the observed-data log-likelihood: the longitudinal sub-model and, with
 competing risks, the event-type model), `n_parameters`, `trace` (the
 log-likelihood by iteration), `posterior` (each censored subject's
-posterior over its event-time cells and event types), `settings`, and
-`time_variable`, `survival_variable_all` and `survival_trans_function`
-(for [`predict()`](https://rdrr.io/r/stats/predict.html)). With
-`method = "sem"`, a list with `survival_fit_all` (with competing risks
-and `refit_event_type`, its event-type coefficients averaged over the
-imputations; `survival_fit_all_list` has one per imputation);
-`long_fit_all` (the imputations combined); `long_fit_all_list` (one fit
-per imputation); `pooled`
+posterior over its event-time cells and event types; with a frailty,
+also the log frailty's mean, `score`, and `variance` given each cell),
+`settings`, and `time_variable`, `survival_variable_all` and
+`survival_trans_function` (for
+[`predict()`](https://rdrr.io/r/stats/predict.html)). With
+`frailty_score`, `long_fit_all` has the element `frailty_link`, as from
+`longitudinalSub(frailty = )`. With `method = "sem"`, a list with
+`survival_fit_all` (with competing risks and `refit_event_type`, its
+event-type coefficients averaged over the imputations;
+`survival_fit_all_list` has one per imputation); `long_fit_all` (the
+imputations combined); `long_fit_all_list` (one fit per imputation);
+`pooled`
 ([`poolLongitudinalSub`](https://wenhaoli18.github.io/BJM/reference/poolLongitudinalSub.md)
 of the fits, when `n_imputations > 1`); `imputed_T` (and, with competing
 risks, `imputed_D`), censored subjects x imputations; `trace` (each

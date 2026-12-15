@@ -39,8 +39,11 @@ given their biomarker history up to that time:
   episode's start).
 
 The fit supplies the two sub-models, the visit-time variable and the
-event-time transformations, so they need not be passed again. The
-predictions are made by
+event-time transformations, so they need not be passed again. A fit with
+a frailty (recurrent events) first goes through
+[`updateFrailty`](https://wenhaoli18.github.io/BJM/reference/updateFrailty.md)
+with the earlier episodes of the patients in `newdata`. The predictions
+are made by
 [`predictRisk`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md),
 [`predictLongitudinal`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md),
 [`predictEventTime`](https://wenhaoli18.github.io/BJM/reference/predictEventTime.md)

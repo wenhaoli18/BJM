@@ -230,8 +230,10 @@ with its type from the event-type model. See
 and the recurrent-events article, which also compares this with putting
 the observed gap history among the covariates.
 
-If the biomarker depends on the frailty too, fit the longitudinal
-sub-model with `longitudinalSub(..., frailty = survival_fit_all)` (see
+If the biomarker depends on the frailty too, put `frailty_score` among
+its covariates, in
+[`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) or in
+`longitudinalSub(..., frailty = survival_fit_all)` (see
 [`longitudinalSub`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)).
 The first step then draws the open episode's event time, its type and
 the patient's frailty jointly, from their distribution given the earlier
