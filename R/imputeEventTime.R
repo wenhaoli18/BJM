@@ -345,7 +345,10 @@ pool_event_type_fit <- function(survival_fit_all_list) {
 #' (\code{marginalT()}); an interval is drawn with those weights and
 #' \eqn{T} uniformly within it. A right-censored subject (\eqn{R = \infty})
 #' uses the same equal-probability grid from \eqn{L} out to the survival
-#' model's tail as \code{predictRisk()}. A subject with \eqn{L = R} keeps
+#' model's tail as \code{predictRisk()}, with its open last cell: a draw
+#' there is set to the cell's lower edge, where its density was evaluated
+#' (for a fit with an event-time cap, every event time in the cell enters
+#' the sub-models as that one does). A subject with \eqn{L = R} keeps
 #' \eqn{T = L}. With competing risks, a subject whose event type \code{D}
 #' is \code{NA} (right-censored) has \eqn{(T, D)} drawn jointly from
 #' \eqn{f(Y \mid T, D) P(D \mid T) f(T)}. Used by
@@ -418,7 +421,8 @@ imputeEventTime <- function(data_fit_all, long_fit_all, survival_fit_all, bounds
     }
     cell <- (k - 1) %% nrow(tw$log_w) + 1
     if (has_cr) out_D[j, ] <- tw$types[(k - 1) %/% nrow(tw$log_w) + 1]
-    out[j, ] <- stats::runif(n_draws, tw$edges[cell], tw$edges[cell + 1])
+    upper <- tw$edges[cell + 1]
+    out[j, ] <- stats::runif(n_draws, tw$edges[cell], ifelse(is.finite(upper), upper, tw$edges[cell]))
   }
   res <- if (n_draws == 1) stats::setNames(out[, 1], bounds$id) else out
   if (has_cr) attr(res, "event_type") <- if (n_draws == 1) stats::setNames(out_D[, 1], bounds$id) else out_D
@@ -429,7 +433,8 @@ imputeEventTime <- function(data_fit_all, long_fit_all, survival_fit_all, bounds
 #'
 #' @description \eqn{\log [f(Y \mid T, D) P(D \mid T) P(T \in \text{cell})]}
 #' on a grid of cells tiling \eqn{(L, R]}, or \eqn{(L, \infty)} for
-#' \eqn{R = \infty} (the equal-probability grid of \code{predictRisk()}).
+#' \eqn{R = \infty} (the equal-probability grid of \code{predictRisk()},
+#' whose last cell is open and evaluated at its lower edge).
 #' Without competing risks there is one column; with them one column per
 #' event type in \code{types} -- the known one, or both when \code{D} is
 #' \code{NA}. Shared by \code{imputeEventTime()} and
@@ -453,7 +458,7 @@ subject_time_weights <- function(data_j, use_y, long_fit_all, survival_fit_all, 
     edges <- grid$predict.time.infinity.1
     mass <- grid$S_T_all_infinity[, 1]
   }
-  mids <- (edges[-1] + edges[-length(edges)]) / 2
+  mids <- cell_points(edges)
   log_mass <- log(pmax(mass, 0))
   if (is.null(survival_fit_all$glm_fit)) {
     log_f <- if (use_y) {

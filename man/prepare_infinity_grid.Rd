@@ -14,9 +14,10 @@ prepare_infinity_grid(
 )
 }
 \value{
-A list with \code{predict.time.infinity} (the grid points),
-\code{predict.time.infinity.1} (the interval edges), and
-\code{S_T_all_infinity}.
+A list with \code{predict.time.infinity} (the grid points, one per
+cell), \code{predict.time.infinity.1} (the cell edges, the last one
+\code{Inf}), and \code{S_T_all_infinity} (each cell's survival
+probability, one column per patient).
 }
 \description{
 Shared helper for \code{predictRisk} and
@@ -34,5 +35,12 @@ as \code{bandcount2} grows. The first interval starts exactly at
 \code{prediction_time}; the previous equally spaced grid started half an
 interval earlier, counting mass from before the prediction time. Each
 grid point is its interval's midpoint.
+
+After those intervals comes one more, open cell, from \code{upper_bound}
+to infinity, holding the rest of the survival probability, \eqn{S(u \mid
+x)} with \eqn{u} = \code{upper_bound}, at the grid point \eqn{u} (see
+\code{integration_upper_bound()}: exact for a fit with an event-time cap).
+It used to be left out, so every integral over the grid stopped at
+\eqn{u}.
 }
 \keyword{internal}

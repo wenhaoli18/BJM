@@ -30,8 +30,8 @@ event_time_posterior(
 }
 \value{
 A named list (patient ids) of lists with \code{edges} (cell
-boundaries, from \eqn{V}) and \code{mass} (cells x event types,
-summing to 1).
+boundaries, from \eqn{V}, the last \code{Inf}) and \code{mass} (cells
+x event types, summing to 1).
 }
 \description{
 For the model-based performance measures: each patient's
@@ -39,6 +39,7 @@ distribution of \eqn{T} (and event type) given their history up to the
 landmark \eqn{s} and \eqn{T > V}, their last visit -- the same quantity
 \code{predictRisk()} integrates -- tabulated on the cells of
 \code{predictRisk()}'s grids: \eqn{(V, s]} (\code{interval_gap_grid()})
-and \eqn{(s, upper]} (\code{prepare_infinity_grid()}).
+and \eqn{(s, \infty)} (\code{prepare_infinity_grid()}, whose last cell
+is open).
 }
 \keyword{internal}

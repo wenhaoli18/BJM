@@ -134,7 +134,10 @@ share of the conditional survival probability, with an extra edge at
 probability, the model is evaluated at its midpoint, and the event time
 reported is uniform within it, so that summaries of the drawn event times
 (e.g. the share before a given time) are not biased by rounding to the
-midpoints.
+midpoints. The grid ends with an open interval holding the rest of the
+survival probability (see \code{\link{predictRisk}}); an event time
+drawn there lies beyond the last edge, and is drawn from the survival
+sub-model given that when \code{max_event_time} is later still.
 
 Past the last follow-up time of the data \code{survivalSub()} was fit
 on, the event-time distribution rests on an extrapolated baseline hazard

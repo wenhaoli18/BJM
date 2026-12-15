@@ -381,6 +381,37 @@
 
 ## Bug fixes
 
+* Every prediction that integrates over the event time beyond the
+  prediction time (`predictRisk()` and `predict()`, `predictLongitudinal()`
+  and `dynamicPredictionBio()`, `predictEventTime()`,
+  `simulateTrajectory()`, `predictRecurrentCount()`, the interval-censored
+  `performancePlot()` measures) and the imputation of censored event times
+  (`fitBJM(method = "sem")`, `fitIntervalBJM()`) dropped the survival
+  probability beyond the end of its grid. The grid ends where every
+  patient's conditional survival has fallen below 1e-4, but at most at 20 x
+  the last follow-up time; when the extrapolated baseline hazard is flat, as
+  after a short follow-up (e.g. a landmark model), much of the probability
+  lies beyond that cap, and leaving it out shrank every denominator, despite
+  the warning. With one year of `pbc3` follow-up (up to 64% of a patient's
+  conditional survival beyond the cap), the mean 1-year risk of patients
+  without history came out as 0.093, against 0.074 from the survival
+  sub-model, which for them is the whole model. The grid now ends with one
+  open cell holding the rest of the probability, `S(upper | x)`, with the
+  sub-models evaluated at its lower edge. For a `fitBJM()` fit, whose
+  sub-models hold the event time at `event_time_cap`, that is exact (the
+  integral beyond the cap is `f(Y | tau) S(tau)`, as `fitBJM()`'s
+  documentation says; the cap on the grid's end is raised to where a
+  backward-time term stops changing, `tau` plus the latest visit time, if
+  that is later), and the risk no longer depends on where the grid ends (the
+  same to 6 decimals with the cap at 20 or at 2000 x the follow-up). The
+  warning is gone for such fits. Without an event-time cap the open cell is
+  an approximation, and the warning now says so. `simulateTrajectory()`
+  draws an event time in the open cell from the survival sub-model beyond
+  it, and so reports the right share of event-free patients;
+  `predictEventTime()` gives `Inf` for a quantile beyond the grid. When the
+  grid ends before its cap, the open cell holds less than 1e-4 of the
+  probability, and the stored reference outputs moved by less than 1e-10.
+
 * `fitBJM(method = "em")` with an `event_time_cap` beyond the last follow-up
   time, or `event_time_cap = Inf`, dropped the probability of the event
   times between the last follow-up and the cap: a censored subject's event

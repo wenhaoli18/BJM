@@ -25,7 +25,26 @@
 #' survival for a given patient at a particular time point.
 #' @keywords internal
 marginalT = function(data_predict_all, long_fit_all, survival_fit_all, l_i){
-  
+  surv_med <- marginal_survival(data_predict_all, long_fit_all, survival_fit_all, l_i)
+  ### density
+  S_T_all = - diff(surv_med)
+  return(S_T_all)
+}
+
+#' Marginal survival function of T
+#'
+#' @description The survival sub-model's \eqn{S(t \mid x)} at each time in
+#' \code{l_i}, for each patient (the matrix \code{marginalT()} differences):
+#' the baseline cumulative hazard of the patient's stratum, extrapolated
+#' past its last time (\code{cumulative_baseline_at()}), and with a gamma
+#' frailty averaged over the patient's frailty distribution.
+#' \code{prepare_infinity_grid()} also needs the survival probability itself,
+#' at the end of its grid.
+#'
+#' @inheritParams marginalT
+#' @return A \code{length(l_i)} x patients matrix.
+#' @keywords internal
+marginal_survival <- function(data_predict_all, long_fit_all, survival_fit_all, l_i) {
   # survival data frame
   num <- as.character(nlme::splitFormula(long_fit_all$long_sub_random[[1]], "|")[[2]])[2]
   data.surv =  data_predict_all[[1]][!duplicated(data_predict_all[[1]][num]), ]
@@ -64,9 +83,7 @@ marginalT = function(data_predict_all, long_fit_all, survival_fit_all, l_i){
                                           frail_s$shape, frail_s$rate)
     }
   }
-  ### density
-  S_T_all = - diff(surv_med)
-  return(S_T_all)
+  surv_med
 }
 
 #' Baseline cumulative hazard at a set of time points
@@ -103,8 +120,10 @@ cumulative_baseline_at <- function(cum_basehaz, l_i) {
   beyond <- l_i > max(cum_basehaz$time)
   if (any(beyond)) {
     last <- nrow(cum_basehaz)
+    slope <- extrapolation_slope(cum_basehaz)
+    ### (a zero slope adds nothing, also at l_i = Inf, where 0 * Inf would be NaN)
     out[beyond] <- cum_basehaz$hazard[last] +
-      extrapolation_slope(cum_basehaz) * (l_i[beyond] - cum_basehaz$time[last])
+      if (slope > 0) slope * (l_i[beyond] - cum_basehaz$time[last]) else 0
   }
   out
 }

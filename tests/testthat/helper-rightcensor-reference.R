@@ -28,6 +28,12 @@
 # effect constant beyond the last event time ("Time effect held constant
 # beyond years = 13.89 (cr_time_cap)"); every numeric entry was unchanged
 # within the test's tolerance, so only that entry was replaced.
+# The `grid_edges` and `S_T_infinity` entries gained one more cell, the open
+# cell beyond the integration grid (edge Inf; its mass is the survival
+# probability left beyond the grid, at most 1e-4 of S(5) here), when
+# prepare_infinity_grid() stopped dropping that probability. The finite
+# edges and masses, and every other entry, moved by less than 1e-10
+# relative, so only those two entries were replaced.
 #
 # Printed output is normalized (normalize_printed()) so it does not depend
 # on the formula's environment address or on useFancyQuotes.

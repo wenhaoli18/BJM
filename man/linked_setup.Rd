@@ -33,7 +33,9 @@ in its first data frame (the survival part).}
 
 \item{data_long}{Their biomarker measurements (complete rows).}
 
-\item{lower, upper}{The intervals' edges.}
+\item{lower, upper}{The intervals' edges; an upper edge of \code{Inf} is
+the open cell beyond the grid (see \code{prepare_infinity_grid()}),
+evaluated at its lower edge.}
 
 \item{prediction_time}{The time the patients are known to be event-free to.}
 

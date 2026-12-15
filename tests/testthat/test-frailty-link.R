@@ -241,12 +241,14 @@ brute_force_risk <- function(fit_long, fit_surv, d, s, h, B1, B2) {
   lower_e <- c(head(window, -1), head(tail, -1))
   upper_e <- c(window[-1], tail[-1])
   in_window <- seq_along(lower_e) <= B1
-  mids <- (lower_e + upper_e) / 2
+  ### the open last cell (upper edge Inf) at its lower edge
+  mids <- ifelse(is.finite(upper_e), (lower_e + upper_e) / 2, lower_e)
   row <- d[1, ]
   r <- exp(survival_lp(fit_surv, row))
   cb <- survival_cum_basehaz(fit_surv)
   H_lo <- r * cumulative_baseline_at(cb, lower_e)
   H_hi <- r * cumulative_baseline_at(cb, upper_e)
+  H_hi[!is.finite(upper_e)] <- Inf
   par <- frailty_params(fit_surv, row)
   p_death <- event_type_prob(fit_surv, transform(row[rep(1, length(mids)), ], gap = mids))
   ll <- function(c) vapply(mids, function(Tk) direct_logdens(fit_long, d, Tk, c), numeric(1))

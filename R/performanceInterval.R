@@ -42,7 +42,8 @@ performance_outcome_interval <- function(data, survival_fit_all, id_variable) {
 #' landmark \eqn{s} and \eqn{T > V}, their last visit -- the same quantity
 #' \code{predictRisk()} integrates -- tabulated on the cells of
 #' \code{predictRisk()}'s grids: \eqn{(V, s]} (\code{interval_gap_grid()})
-#' and \eqn{(s, upper]} (\code{prepare_infinity_grid()}).
+#' and \eqn{(s, \infty)} (\code{prepare_infinity_grid()}, whose last cell
+#' is open).
 #' @param data_predict_all Landmark data (history up to \code{s}).
 #' @param long_fit_all,survival_fit_all The fitted sub-models.
 #' @param s The landmark.
@@ -50,8 +51,8 @@ performance_outcome_interval <- function(data, survival_fit_all, id_variable) {
 #'   \code{predictRisk()}.
 #' @param n_inf,n_gap Grid cells after and before \code{s}.
 #' @return A named list (patient ids) of lists with \code{edges} (cell
-#'   boundaries, from \eqn{V}) and \code{mass} (cells x event types,
-#'   summing to 1).
+#'   boundaries, from \eqn{V}, the last \code{Inf}) and \code{mass} (cells
+#'   x event types, summing to 1).
 #' @keywords internal
 event_time_posterior <- function(data_predict_all, long_fit_all, survival_fit_all, s,
                                  time_variable, survival_variable_all, survival_trans_function,
@@ -128,9 +129,13 @@ event_time_posterior <- function(data_predict_all, long_fit_all, survival_fit_al
 #' @keywords internal
 window_status_probs <- function(post, L, R, cause, s, e, k) {
   cum <- rbind(0, apply(post$mass, 2, cumsum))
+  ### linear within the finite cells; the open last cell's mass lies beyond
+  ### every finite time
+  finite <- is.finite(post$edges)
   F_at <- function(x, types) {
-    x <- min(max(x, post$edges[1]), post$edges[length(post$edges)])
-    sum(vapply(types, function(t) stats::approx(post$edges, cum[, t], xout = x, ties = "ordered")$y,
+    x <- min(max(x, post$edges[1]), max(post$edges[finite]))
+    sum(vapply(types, function(t) stats::approx(post$edges[finite], cum[finite, t], xout = x,
+                                                ties = "ordered")$y,
                numeric(1)))
   }
   all_types <- seq_len(ncol(post$mass))
