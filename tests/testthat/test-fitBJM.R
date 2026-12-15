@@ -47,6 +47,23 @@ test_that("fitBJM imputes censored event times beyond censoring and uses everyon
   expect_true(is.finite(ll))
 })
 
+test_that("fitBJM(method = 'sem') adds missing transformed event-time columns to the events' rows", {
+  skip_on_cran()
+  d <- sim_right_censored()
+  trans <- survivalTrans(c(1, 3))
+  # the data have no Tyears1 / Tyears2 columns: fill_event_time() adds them to
+  # the censored rows only, and rbind() with the events' rows used to fail
+  expect_false(any(unlist(trans$survival_variable_all) %in% names(d$long)))
+  fit <- suppressWarnings(fitBJM(d$surv, d$long, Surv(Tobs, status) ~ x,
+                                 y ~ year + Tobs + x, ~ year | id, "year",
+                                 survival_variable_all = trans$survival_variable_all,
+                                 survival_trans_function = trans$survival_trans_function,
+                                 method = "sem", n_burnin = 1, n_imputations = 2, n_thin = 1,
+                                 n_grid = 10, seed = 1))
+  expect_s3_class(fit, "fitBJM")
+  expect_equal(unname(fit$long_fit_all_list[[1]]$lfit[[1]]$dims$ngrps[1]), nrow(d$surv))
+})
+
 test_that("fitBJM draws the event type of censored subjects under competing risks", {
   skip_on_cran()
   data(pbc3, envir = environment())
