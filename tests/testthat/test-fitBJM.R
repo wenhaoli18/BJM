@@ -503,6 +503,59 @@ test_that("fitBJM(method = 'em') increases the observed-data likelihood and hold
   expect_true(any(grepl("converged", printed)))
 })
 
+test_that("censored_cells() keeps the probability beyond the last follow-up for a larger cap", {
+  d <- sim_right_censored(n = 150, seed = 3)
+  cox <- survival::coxph(Surv(Tobs, status) ~ x, d$surv, ties = "breslow")
+  cbh <- survival::basehaz(cox, centered = FALSE)[, c("hazard", "time")]
+  tau <- max(cbh$time)
+  C <- 4
+  S <- function(t) exp(-(BJM:::cumulative_baseline_at(cbh, t) - BJM:::cumulative_baseline_at(cbh, C)))
+  beyond <- S(tau)
+  expect_gt(beyond, 0.2)
+  # the default cap: unchanged, the probability beyond tau sits at tau
+  at_tau <- BJM:::censored_cells(cbh, C, 1, tau, 40)
+  expect_equal(sum(at_tau$p), 1)
+  expect_equal(at_tau$p[at_tau$t == tau], beyond, tolerance = 1e-10)
+  for (cap in c(tau + 3, 2 * tau, Inf)) {
+    cells <- BJM:::censored_cells(cbh, C, 1, cap, 40)
+    expect_equal(sum(cells$p), 1)
+    expect_true(all(cells$t > C & cells$t <= cap))
+    # it used to drop the stretch (tau, cap] and renormalize: with cap = Inf,
+    # every censored subject was placed before tau
+    expect_equal(sum(cells$p[cells$t > tau]), beyond, tolerance = 1e-8)
+    if (is.finite(cap)) expect_equal(cells$p[cells$t == cap], S(cap), tolerance = 1e-8)
+  }
+  # a subject censored after the last jump still gets the extrapolated tail
+  late <- BJM:::censored_cells(cbh, tau - 1e-6, 1, Inf, 40)
+  expect_equal(sum(late$p), 1)
+  expect_true(all(late$t > tau - 1e-6))
+  expect_gt(length(late$t), 1)
+})
+
+test_that("fitBJM(method = 'em', event_time_cap = Inf) agrees with the stochastic EM", {
+  skip_on_cran()
+  # follow-up ends at 6 while most event times lie beyond it; the event-time
+  # effect is bounded, so it is well defined there
+  d <- sim_right_censored(n = 150, seed = 13)
+  form <- y ~ year + I(exp(-Tobs / 3)) + x
+  em <- suppressWarnings(fitBJM(d$surv, d$long, Surv(Tobs, status) ~ x, form, ~ 1 | id, "year",
+                                event_time_cap = Inf))
+  expect_true(em$settings$converged)
+  expect_equal(em$settings$event_time_cap, Inf)
+  tau <- max(d$surv$Tobs)
+  post <- em$posterior
+  expect_equal(as.vector(tapply(post$weight, post$id, sum)), rep(1, sum(d$surv$status == 0)),
+               tolerance = 1e-8)
+  # posterior mass beyond the follow-up, which the EM used to drop
+  expect_gt(sum(post$weight[post$t > tau]) / sum(d$surv$status == 0), 0.3)
+  sem <- suppressWarnings(fitBJM(d$surv, d$long, Surv(Tobs, status) ~ x, form, ~ 1 | id, "year",
+                                 method = "sem", event_time_cap = Inf, n_burnin = 5,
+                                 n_imputations = 10, n_grid = 30, seed = 1))
+  se <- sqrt(diag(em$long_fit_all$lfit[[1]]$varFix))
+  expect_true(all(abs(em$long_fit_all$lfit[[1]]$coefficients$fixed -
+                        sem$long_fit_all$lfit[[1]]$coefficients$fixed) < se))
+})
+
 test_that("fitBJM(method = 'em') takes subjects with no measurement of a biomarker", {
   skip_on_cran()
   d <- sim_right_censored(n = 100, seed = 3)

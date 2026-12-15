@@ -64,7 +64,9 @@ columns, as in \code{\link{predictRisk}} (\code{NULL} if none).}
 
 \item{event_time_cap}{Event times beyond it enter the sub-models at it (see
 Description); by default the survival sub-model's last follow-up time.
-\code{Inf} for no cap.}
+\code{Inf} for no cap. A cap beyond the last follow-up (or \code{Inf})
+makes the fit integrate over the survival sub-model's extrapolated tail
+up to the cap, so the fit then depends on that extrapolation.}
 
 \item{n_burnin}{\code{method = "sem"}: stochastic-EM iterations before fits are saved. The chain
 starts from the fit on the subjects with an event, the one that

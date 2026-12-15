@@ -337,6 +337,23 @@
 
 ## Bug fixes
 
+* `fitBJM(method = "em")` with an `event_time_cap` beyond the last follow-up
+  time, or `event_time_cap = Inf`, dropped the probability of the event
+  times between the last follow-up and the cap: a censored subject's event
+  time had cells only at the Breslow jumps (which end at the last follow-up)
+  and at the cap, so that stretch was lost and the rest renormalized. With
+  `Inf` (where the survival at the cap is 0) every censored subject was
+  placed before the last follow-up, against the documentation, which says
+  `Inf` uses the extrapolated event-time effect. The stretch now gets 10
+  cells of equal probability under the extrapolated baseline hazard (with
+  `Inf`, out to where the conditional survival falls below 1e-4). In a
+  simulation with a backward-time biomarker term (`I(exp(-(years - year) / 2))`,
+  true effect 2; follow-up 4 years, most censored subjects surviving
+  beyond it), the EM with `event_time_cap = Inf` estimated the effect at 1.36
+  and the visit-time slope at 0.03 (true 0.10); it now gives 1.95 and 0.13,
+  as `method = "sem"` does (1.96 and 0.12). The default cap (the last
+  follow-up) is not affected.
+
 * `riskPlot()` with competing risks and the default `bio_i = NULL` (the
   risks without a biomarker) returned a plot that failed when drawn
   ("object 'scale_prob' not found"). Its help page said `NULL` draws the

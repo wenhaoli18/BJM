@@ -437,34 +437,90 @@ censored_em_diagnostics <- function(blk, E, w, st_subj, n, ids, status) {
 #' \code{n_grid} cells of about equal probability (each at its
 #' probability-weighted mean time), and the probability beyond \eqn{\tau}
 #' at \eqn{\tau}.
+#'
+#' A cap beyond the last tabulated time (\code{event_time_cap} larger than
+#' the last follow-up, or \code{Inf}) leaves a stretch with no Breslow
+#' jumps, where the baseline is extrapolated (\code{cumulative_baseline_at()}).
+#' Its probability is spread over \code{n_tail} cells of equal probability;
+#' with \code{tau = Inf} they reach out to where the conditional survival
+#' falls below \code{tail_prob} (at most \code{max_multiple} times the last
+#' time), the rest going to the last cell. Earlier this stretch got no cell:
+#' its probability was dropped and the rest renormalized, and with
+#' \code{tau = Inf} (where \eqn{S(\tau) = 0}) every censored subject was
+#' placed in \eqn{(C, \tau]}.
 #' @param cbh Baseline cumulative hazard (columns \code{hazard}, \code{time}),
 #'   ordered by time.
 #' @param C Censoring time.
 #' @param r Relative hazard, \eqn{\exp(\eta)}.
 #' @param tau The event-time cap.
-#' @param n_grid Largest number of cells in \eqn{(C, \tau]}.
+#' @param n_grid Largest number of cells in \eqn{(C, \tau]} within the table.
+#' @param n_tail Number of cells beyond the table's last time, when
+#'   \code{tau} lies beyond it.
+#' @param tail_prob,max_multiple See Description.
 #' @return A list with \code{t} and \code{p} (summing to 1).
 #' @keywords internal
-censored_cells <- function(cbh, C, r, tau, n_grid) {
+censored_cells <- function(cbh, C, r, tau, n_grid, n_tail = 10, tail_prob = 1e-4, max_multiple = 20) {
   if (!is.finite(r)) return(list(t = max(C, tau), p = 1))
   if (C >= tau) return(list(t = tau, p = 1))
-  jumps <- cbh$time[c(cbh$hazard[1] > 0, diff(cbh$hazard) > 0)]
-  tk <- jumps[jumps > C & jumps <= tau]
+  t_last <- max(cbh$time)
   H_C <- cumulative_baseline_at(cbh, C)
-  if (length(tk) == 0) return(list(t = tau, p = 1))
-  Sk <- exp(-(cumulative_baseline_at(cbh, tk) - H_C) * r)
-  pk <- c(1, Sk[-length(Sk)]) - Sk
-  p_tail <- exp(-(cumulative_baseline_at(cbh, tau) - H_C) * r)
-  if (length(tk) > n_grid) {
-    cell <- pmin(n_grid, 1 + floor(cumsum(pk) / sum(pk) * n_grid - 1e-9))
-    tk <- as.numeric(tapply(tk * pk, cell, sum) / tapply(pk, cell, sum))
-    pk <- as.numeric(tapply(pk, cell, sum))
+  S_rel <- function(t) exp(-(cumulative_baseline_at(cbh, t) - H_C) * r)
+  jumps <- cbh$time[c(cbh$hazard[1] > 0, diff(cbh$hazard) > 0)]
+  tk <- jumps[jumps > C & jumps <= min(tau, t_last)]
+  pk <- numeric(0)
+  if (length(tk) > 0) {
+    Sk <- S_rel(tk)
+    pk <- c(1, Sk[-length(Sk)]) - Sk
+    if (length(tk) > n_grid) {
+      cell <- pmin(n_grid, 1 + floor(cumsum(pk) / sum(pk) * n_grid - 1e-9))
+      tk <- as.numeric(tapply(tk * pk, cell, sum) / tapply(pk, cell, sum))
+      pk <- as.numeric(tapply(pk, cell, sum))
+    }
   }
-  t <- c(tk, tau)
-  p <- c(pk, p_tail)
+  ### the stretch past the table, up to the cap: the extrapolated baseline
+  if (tau > t_last) {
+    tail <- extrapolated_cells(S_rel, max(C, t_last), tau, n_tail, tail_prob, max_multiple * t_last)
+    tk <- c(tk, tail$t)
+    pk <- c(pk, tail$p)
+  } else if (length(tk) == 0) {
+    return(list(t = tau, p = 1))
+  }
+  t <- c(tk, if (is.finite(tau)) tau)
+  p <- c(pk, if (is.finite(tau)) S_rel(tau))
   keep <- p > 0
-  if (!any(keep)) return(list(t = tau, p = 1))
+  if (!any(keep)) return(list(t = min(tau, max(C, t_last)), p = 1))
   list(t = t[keep], p = p[keep] / sum(p[keep]))
+}
+
+#' Cells of equal probability where the baseline is extrapolated
+#'
+#' @description Helper for \code{censored_cells()}: \code{n_tail} cells of
+#' equal probability between \code{start} and \code{tau} under the
+#' conditional survival \code{S_rel}, each at its midpoint. With
+#' \code{tau = Inf} the cells end where \code{S_rel} falls below
+#' \code{tail_prob} times its value at \code{start} (or at \code{far}), and
+#' the probability beyond goes to the last cell.
+#' @keywords internal
+extrapolated_cells <- function(S_rel, start, tau, n_tail, tail_prob, far) {
+  end <- if (is.finite(tau)) tau else {
+    fine <- seq(start, max(far, start * (1 + 1e-6)), length.out = 4001)
+    hit <- which(S_rel(fine) <= tail_prob * S_rel(start))
+    if (length(hit) > 0) fine[hit[1]] else fine[length(fine)]
+  }
+  fine <- seq(start, end, length.out = 4001)
+  S_fine <- S_rel(fine)
+  levels <- seq(S_fine[1], S_fine[length(S_fine)], length.out = n_tail + 1)
+  distinct <- !duplicated(S_fine)
+  edges <- if (sum(distinct) > 1) {
+    stats::approx(rev(S_fine[distinct]), rev(fine[distinct]), xout = levels, ties = "ordered")$y
+  } else {
+    seq(start, end, length.out = n_tail + 1)
+  }
+  edges[1] <- start
+  edges[length(edges)] <- end
+  p <- -diff(levels)
+  if (!is.finite(tau)) p[n_tail] <- p[n_tail] + S_fine[length(S_fine)]
+  list(t = (edges[-1] + edges[-length(edges)]) / 2, p = p)
 }
 
 #' Observed information of the fixed effects after the EM
