@@ -437,7 +437,11 @@
   e.g. from a sparse category in one completed dataset). It warns, still
   pools that biomarker's point estimates (so `long_fit_all` is usable for
   prediction as before), and reports `NA` for the pooled standard errors,
-  df, p-values, `riv` and `fmi` of the affected coefficients.
+  df, p-values, `riv` and `fmi` of the affected coefficients. Such a fit no
+  longer stops `fitBJM()` with an ordinal biomarker (which uses
+  `method = "sem"`) either: its trace and printout take the point estimates
+  only. `print()` and `summary()` of a longitudinal sub-model with such a
+  fit show its estimates without standard errors instead of failing.
 
 * `imputeLongitudinal(method = "miwae"/"diffusion", history = TRUE)` no
   longer breaks down when some subjects were never measured for a

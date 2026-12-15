@@ -392,7 +392,14 @@ summary.survivalSub.BJM <- function(object, digits = 4, ...) {
       ### thresholds (fit_m$alpha) instead -- so thresholds are reported
       ### alongside, not folded into the same coefficient table.
       fe   <- fit_m$beta
-      se   <- sqrt(diag(stats::vcov(fit_m))[names(fe)])
+      ### vcov() stops when clmm()'s Hessian is not positive definite; the
+      ### estimates are still shown, without standard errors
+      V    <- tryCatch(stats::vcov(fit_m), error = function(e) e)
+      se   <- if (inherits(V, "error")) {
+        stats::setNames(rep(NA_real_, length(fe)), names(fe))
+      } else {
+        sqrt(diag(V)[names(fe)])
+      }
       zval <- fe / se
       pval <- 2 * stats::pnorm(abs(zval), lower.tail = FALSE)
       tab_fe <- cbind(Value = fe, SE = se, z = zval, "p-value" = pval)
@@ -403,6 +410,9 @@ summary.survivalSub.BJM <- function(object, digits = 4, ...) {
                    signif.stars = getOption("show.signif.stars"),
                    cs.ind       = 1:2,
                    tst.ind      = 3)
+      if (inherits(V, "error")) {
+        cat(sprintf("  Standard errors unavailable: %s\n", trimws(gsub("\\s+", " ", conditionMessage(V)))))
+      }
 
       cat("\n  Cumulative thresholds (probit link):\n")
       print(round(fit_m$alpha, digits))

@@ -361,17 +361,25 @@ marker_estimates <- function(fit) {
   list(estimate = estimate, std_error = std_error, dfcom = dfcom)
 }
 
-#' Fixed-effect coefficient names of one fit
+#' Point estimates of one fit, without standard errors
 #'
-#' @description Helper for \code{assert_poolable_longitudinal_fits()}: the
-#' names \code{marker_estimates()} would return, without computing standard
-#' errors (\code{vcov()} can fail -- and warn -- for an ordinal fit).
+#' @description \code{marker_point_estimates()}: the estimates
+#' \code{marker_estimates()} returns (an ordinal fit's thresholds, then its
+#' slopes), for the callers that need no standard errors: \code{vcov()} can
+#' fail for an ordinal fit, and \code{marker_estimates()} then warns. Used by
+#' \code{fitBJM()}'s stochastic-EM trace and printout.
+#' \code{marker_coef_names()}: their names, for
+#' \code{assert_poolable_longitudinal_fits()}.
 #' @param fit One biomarker's fitted marginal model.
-#' @return A character vector.
+#' @return A named numeric vector; for \code{marker_coef_names()}, a
+#'   character vector.
 #' @keywords internal
-marker_coef_names <- function(fit) {
-  if (inherits(fit, "clmm")) names(c(fit$alpha, fit$beta)) else names(nlme::fixef(fit))
+marker_point_estimates <- function(fit) {
+  if (inherits(fit, "clmm")) c(fit$alpha, fit$beta) else nlme::fixef(fit)
 }
+
+#' @rdname marker_point_estimates
+marker_coef_names <- function(fit) names(marker_point_estimates(fit))
 
 #' A prediction-ready fit from Rubin's-rules point estimates
 #'
