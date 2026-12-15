@@ -468,6 +468,22 @@
   look like those of one that ends at the last follow-up time, and the data
   now agree. The article's outputs changed slightly.
 
+* The competing-risks, categorical-biomarkers and missing-data articles and
+  the nonlinear-terms vignette now fit with `fitBJM()` and predict with
+  `predict()`, so their models use the censored patients too, and they no
+  longer show the warning about a longitudinal sub-model fit to the
+  patients with an event only. Their predicted risks are lower: in the
+  competing-risks article, patient 2's 3-year risk of death from year 5 is
+  0.12 instead of 0.24. The categorical-biomarkers article fits by
+  stochastic EM, which `fitBJM()` uses with an ordinal biomarker; its
+  binary biomarker, `ascites`, is now fit with bilirubin only, as a model
+  with two ordinal biomarkers takes over half an hour to fit. The
+  missing-data article now starts with `fitBJM()`, which needs no
+  imputation, with a simulation of its own (`simulations/missing-data`);
+  `imputeLongitudinal()` treats the event time as a covariate, so its
+  imputation sections now apply to a `longitudinalSub()` fit to the
+  patients with an event.
+
 * The reference index on the package website starts with `fitBJM()` and
   `predict()`, then the sub-models and the lower-level prediction
   functions.

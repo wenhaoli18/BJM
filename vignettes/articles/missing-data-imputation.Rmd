@@ -14,14 +14,17 @@ knitr::opts_chunk$set(
 ```
 
 Follow-up is rarely complete: a visit happens but one lab is not drawn, or a
-biomarker is only measured for some patients. `imputeLongitudinal()` fills in
-the missing biomarker values before the longitudinal sub-models are fit, and
-`poolLongitudinalSub()` combines the fits to several completions. This
-article starts with the question that comes first: **do you need to impute
-at all?** Often you do not.
+biomarker is only measured for some patients. `fitBJM()` needs no
+imputation for this: it fits the model to every value that was measured,
+for every patient, the censored ones included. `imputeLongitudinal()` fills
+in missing biomarker values for the other route, a `longitudinalSub()` fit
+to the patients with an event, and `poolLongitudinalSub()` combines the fits
+to several completions. This article starts with the question that comes
+first: **do you need to impute at all?** Usually you do not.
 
 | Step | Function |
 |---|---|
+| Fit, leaving out the missing values | `fitBJM()` |
 | Fill in missing biomarker values (one or several completions) | `imputeLongitudinal()` |
 | Fit each completion | `longitudinalSub()` |
 | Combine the fits (Rubin's rules) into one, also for prediction | `poolLongitudinalSub()` |
@@ -31,27 +34,105 @@ library(BJM)
 data(pbc3)
 ```
 
-## What BJM does without imputation
+## What `fitBJM()` does with missing values
 
-Without imputation, `longitudinalSub()` fits each biomarker's linear mixed
-model by maximum likelihood on every visit at which *that* biomarker was
-measured. Under the usual assumption that values are **missing at random**
-(whether a value is missing depends only on what is observed), this is
-already a valid analysis: the mixed model uses each patient's observed
-values, and nothing is gained by filling in the others with values drawn
-from the same model.
+`fitBJM()` fits each biomarker's linear mixed model by maximum likelihood on
+every visit at which *that* biomarker was measured, and it estimates the
+joint covariance of the random effects across biomarkers, `Sigma_fit`,
+which every prediction uses, from every patient: a patient who never had
+some biomarker measured still contributes through the others. With the
+censored patients, whose unknown event time it integrates over (see the
+[Censored subjects](censored-subjects.html) article), this is the
+maximum-likelihood fit to everything observed. Under the usual assumption
+that values are **missing at random** (whether a value is missing depends
+only on what is observed), it is a valid analysis, and nothing is gained by
+filling in the missing values with draws from the same model.
 
-Only one part of the fit uses complete cases: the joint covariance of the
-random effects across biomarkers, `Sigma_fit`, which every prediction uses,
-is estimated from the patients with at least one value of *every*
-biomarker. A patient who never had some biomarker measured is left out of
-it. This is what imputation can recover.
+To illustrate, we delete albumin for 30% of the patients:
 
-## Do you need to impute? A simulation
+```{r data}
+first <- pbc3[!duplicated(pbc3$id), ]
+fixed <- list(serBilir = serBilir ~ year + age + sex + years + years:year,
+              albumin  = albumin  ~ year + age + sex + years + years:year)
+random <- list(serBilir = ~ year | id, albumin = ~ year | id)
 
-To find out, we took the `pbc3` patients with an event, deleted biomarker
-values at random, and compared each method's predictions with those of the
-fit to the complete data. Each method's fits to the completed data sets were
+set.seed(1)
+never <- sample(first$id, round(0.3 * nrow(first)))
+whole <- pbc3
+whole$albumin[whole$id %in% never] <- NA
+```
+
+The missing values need no special handling; the fit is the usual one:
+
+```{r fit}
+fit_complete <- fitBJM(first, pbc3, Surv(years, status3) ~ age + sex, fixed, random,
+                       time_variable = "year")
+fit_missing <- fitBJM(first, whole, Surv(years, status3) ~ age + sex, fixed, random,
+                      time_variable = "year")
+summarise <- function(f) c(albumin_intercept_var = f$Sigma_fit[3, 3],
+                           albumin_years = nlme::fixef(f$lfit[[2]])[["years"]],
+                           cor_intercepts = cov2cor(f$Sigma_fit)[1, 3])
+round(rbind(complete_data = summarise(fit_complete$long_fit_all),
+            albumin_missing = summarise(fit_missing$long_fit_all)), 3)
+```
+
+The albumin random-intercept variance, its event-time (`years`) coefficient
+and the correlation between the bilirubin and albumin random intercepts
+stay close to those of the complete data. One deletion is noisy, so we
+repeated it, 20 times for each of three patterns, and compared the
+predicted 2-year risks at year 3 of the 245 patients event-free then (each
+predicted from their complete history) with those of the complete-data fit.
+The prediction error is the mean absolute difference; the risks average
+0.12.
+
+| Missing | Prediction error | Albumin intercept variance | Albumin `years` coefficient |
+|---|---|---|---|
+| nothing (complete data) | | 0.074 | 0.041 |
+| 15% of visits miss each biomarker | 0.0026 | 0.074 | 0.041 |
+| 30% of patients never had albumin | 0.0055 | 0.072 | 0.040 |
+| 50% of patients never had albumin | 0.0059 | 0.073 | 0.041 |
+
+The estimates stay centred on the complete-data ones, and the error grows
+little from 30% to 50% of the patients missing albumin, because every
+patient contributes to `Sigma_fit`. The script is in
+`simulations/missing-data` of the
+[source repository](https://github.com/wenhaoli18/BJM).
+
+A patient's own history is used as observed, missing values and all:
+`predict()` drops a missing value and keeps the rest of the visit.
+
+```{r predict}
+patient <- pbc3[pbc3$id == 2 & pbc3$year <= 5, ]
+patient$years <- NA
+patient$albumin[2] <- NA
+risk <- predict(fit_missing, newdata = patient, prediction_time = 5, horizon = 2)
+risk
+```
+
+## Imputing for a `longitudinalSub()` fit
+
+`longitudinalSub()` fits the longitudinal sub-model to the patients with an
+event. It, too, fits each biomarker's mixed model on every visit at which
+that biomarker was measured, but it estimates `Sigma_fit` from the patients
+with at least one value of *every* biomarker: a patient who never had some
+biomarker measured is left out of it. This is what imputation can recover.
+Imputation is also worth it when values are missing for reasons recorded in
+variables that are *not* in the model (auxiliary variables): add them to
+the formulas used for imputation, then fit the model without them.
+
+`imputeLongitudinal()` treats the event time `years` as an ordinary
+covariate, so it is meant for the patients with an event: a censored
+patient's `years` is only the end of their follow-up. The completed data
+sets go to `longitudinalSub()`, not to `fitBJM()`, and the model then
+leaves out the censored patients, with the bias that brings (see the
+[Censored subjects](censored-subjects.html) article).
+
+### Do you need to impute? A simulation
+
+To find out whether imputation helps a `longitudinalSub()` fit, we took the
+`pbc3` patients with an event, deleted biomarker values at random, and
+compared each method's predictions with those of the fit to the complete
+data. Each method's fits to the completed data sets were
 pooled with `poolLongitudinalSub()` (multiple imputation, 5 completions).
 The prediction error is the mean absolute difference, over 245 patients
 event-free at year 3, between the predicted 2-year risks and those of the
@@ -91,24 +172,15 @@ What this shows:
   event-time coefficient, the link between the biomarker and the event that
   every BJM prediction rests on.
 
-Imputation is also worth it when values are missing for reasons recorded in
-variables that are *not* in the model (auxiliary variables): add them to the
-formulas used for imputation, then fit the model without them.
+### Imputing with the mixed model
 
-## Imputing with the mixed model
+We keep the deletion above, for the patients with an event; the share of
+them who never had albumin:
 
-To illustrate, we delete albumin for 30% of the patients:
-
-```{r data}
-fixed <- list(serBilir = serBilir ~ year + age + sex + years + years:year,
-              albumin  = albumin  ~ year + age + sex + years + years:year)
-random <- list(serBilir = ~ year | id, albumin = ~ year | id)
+```{r data-events}
 complete <- pbc3[pbc3$status3 == 1, ]
-
-set.seed(1)
-never <- sample(unique(complete$id), round(0.3 * length(unique(complete$id))))
-whole <- complete
-whole$albumin[whole$id %in% never] <- NA
+events <- whole[whole$status3 == 1, ]
+mean(unique(events$id) %in% never)
 ```
 
 `imputeLongitudinal()` takes the same data and formulas as
@@ -121,7 +193,7 @@ approximate posterior, so the completions also carry the uncertainty about
 the fit. It needs no extra package and takes a second or two.
 
 ```{r impute}
-imputed <- imputeLongitudinal(whole, fixed, random, time_variable = "year",
+imputed <- imputeLongitudinal(events, fixed, random, time_variable = "year",
                               impute = "multiple", n_imputations = 5, seed = 1)
 names(imputed)
 ```
@@ -143,18 +215,16 @@ residual variances and `Sigma_fit`. Compared with the complete-data fit and
 the fit without imputation:
 
 ```{r compare}
-fit_complete <- longitudinalSub(complete, fixed, random)
-fit_none <- longitudinalSub(whole, fixed, random)
-summarise <- function(f) c(albumin_intercept_var = f$Sigma_fit[3, 3],
-                           albumin_years = nlme::fixef(f$lfit[[2]])[["years"]],
-                           cor_intercepts = cov2cor(f$Sigma_fit)[1, 3])
-round(rbind(complete_data = summarise(fit_complete), no_imputation = summarise(fit_none),
+fit_events_complete <- longitudinalSub(complete, fixed, random)
+fit_events_none <- longitudinalSub(events, fixed, random)
+round(rbind(complete_data = summarise(fit_events_complete),
+            no_imputation = summarise(fit_events_none),
             mixed_imputation = summarise(pooled$long_fit_all)), 3)
 ```
 
-A single deletion like this one is noisy: here neither fit is clearly closer
-to the complete data than the other. The simulation above, which averages
-over 20 deletions, is what the advice rests on.
+A single deletion like this one is noisy: here the fit without imputation
+is even a little closer to the complete data. The simulation above, which
+averages over 20 deletions, is what the advice rests on.
 
 `diagnostics` compares, for each biomarker, the observed values with the
 imputed ones (the means of the draws), and with a classical baseline (each
@@ -167,20 +237,25 @@ round(rbind(mixed = unlist(d$deep_generative), baseline = unlist(d$classical_bas
 
 ### Predicting with an imputed fit
 
-The pooled fit is used for prediction like any other. Only the data the
-models are fit on are imputed; a patient's own history is used as observed,
-missing values and all (`predictRisk()` drops a missing value and keeps the
-rest of the visit):
+The pooled fit is used for prediction like any other `longitudinalSub()`
+fit, with a survival sub-model from `survivalSub()`. Only the data the
+models are fit on are imputed; the patient's own history is used as
+observed, as above:
 
-```{r predict}
-survival_fit <- survivalSub(pbc3[!duplicated(pbc3$id), ], Surv(years, status3) ~ age + sex, NULL)
-patient <- pbc3[pbc3$id == 2 & pbc3$year <= 5, ]
-patient$years <- NA
-patient$albumin[2] <- NA
-predictRisk(list(patient, patient), pooled$long_fit_all, survival_fit,
-            prediction_time = 5, horizon = 2, time_variable = "year",
-            survival_variable_all = list(), survival_trans_function = list())
+```{r predict-pooled}
+survival_fit <- survivalSub(first, Surv(years, status3) ~ age + sex, NULL)
+risk_pooled <- predictRisk(list(patient, patient), pooled$long_fit_all, survival_fit,
+                           prediction_time = 5, horizon = 2, time_variable = "year",
+                           survival_variable_all = list(), survival_trans_function = list())
+c(fitBJM = unname(risk$risk_prob_1), imputed_events_only = unname(risk_pooled$risk_prob_1))
 ```
+
+`predictRisk()` warns that the longitudinal sub-model was fit to the
+patients with an event only, and its risk for this patient is almost twice
+that of `fitBJM()` above: without the censored patients, the model
+extrapolates the event-time effect to their long event times and overstates
+the risk (see the [Censored subjects](censored-subjects.html) article).
+Imputation does not change that; it only fills in biomarker values.
 
 ### One completion or several
 
@@ -210,7 +285,7 @@ torch_available <- requireNamespace("torch", quietly = TRUE) &&
 ```
 
 ```{r deep, eval = torch_available}
-imputed_miwae <- imputeLongitudinal(whole, fixed, random, time_variable = "year",
+imputed_miwae <- imputeLongitudinal(events, fixed, random, time_variable = "year",
                                     method = "miwae", impute = "multiple", seed = 1)
 fits_miwae <- lapply(imputed_miwae$data_fit_all_list, function(d) longitudinalSub(d, fixed, random))
 round(summarise(poolLongitudinalSub(fits_miwae)$long_fit_all), 3)
@@ -223,6 +298,9 @@ round(summarise(poolLongitudinalSub(fits_miwae)$long_fit_all), 3)
   patient was too ill breaks this, and no imputation fixes it.
 * **Only biomarkers are imputed.** The covariates of the formulas and the
   visit times must be complete, and the biomarkers continuous.
+* **Censored patients.** `imputeLongitudinal()` treats the event time as a
+  covariate, so impute the patients with an event only. For an analysis
+  that includes the censored patients, fit `fitBJM()` without imputation.
 * **Check on your own data.** Delete some observed values at random, impute
   them, and compare with what was deleted and with the fit without
   imputation, as in the simulation above.
