@@ -113,37 +113,34 @@ event types:</p>
 </tr>
 <tr class="even">
 <td>Fit</td>
-<td><code><a href="../reference/survivalSub.html">survivalSub()</a></code></td>
-<td>adds a model for the event type</td>
+<td><code><a href="../reference/fitBJM.html">fitBJM()</a></code></td>
+<td>
+<code>form_conditional_cr</code> adds a model for the event type;
+the biomarkers may depend on it</td>
 </tr>
 <tr class="odd">
-<td>Fit</td>
-<td><code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code></td>
-<td>unchanged; the biomarkers may depend on the event type</td>
-</tr>
-<tr class="even">
 <td>Predict</td>
-<td><code><a href="../reference/predictRisk.html">predictRisk()</a></code></td>
+<td><code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code></td>
 <td>the risk of each event type</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Predict</td>
-<td><code><a href="../reference/predictLongitudinal.html">predictLongitudinal()</a></code></td>
+<td><code>predict(type = "longitudinal")</code></td>
 <td>the biomarker’s future value, given no event of either type</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Predict</td>
 <td>
 <code><a href="../reference/predictPlot.html">predictPlot()</a></code>, <code><a href="../reference/riskPlot.html">riskPlot()</a></code>
 </td>
 <td>both risks in one plot</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Simulate</td>
 <td><code><a href="../reference/simulateTrajectory.html">simulateTrajectory()</a></code></td>
 <td>the event time <em>and</em> type of each simulated future</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Evaluate</td>
 <td>
 <code><a href="../reference/performancePlot.html">performancePlot()</a></code>, <code><a href="../reference/calibrationPlot.html">calibrationPlot()</a></code>
@@ -191,7 +188,7 @@ than as censoring:</p>
 <p><img src="competing-risks_files/figure-html/cif-1.png" class="r-plt" alt="Cumulative incidence curves with 95% confidence bands for death and transplantation over 15 years of follow-up; death reaches about 0.6 while transplantation levels off near 0.1." width="100%"></p>
 </div>
 <div class="section level2">
-<h2 id="step-1-the-survival-sub-model">Step 1: the survival sub-model<a class="anchor" aria-label="anchor" href="#step-1-the-survival-sub-model"></a>
+<h2 id="step-1-fitting-the-model-with-fitbjm">Step 1: fitting the model with <code>fitBJM()</code><a class="anchor" aria-label="anchor" href="#step-1-fitting-the-model-with-fitbjm"></a>
 </h2>
 <p>The backward joint model writes the joint distribution of the event
 time
@@ -203,27 +200,54 @@ as</p>
 P(T, D) = f(T) \, P(D \mid T),
 </annotation></semantics></math></p>
 <p>a model for when <em>some</em> event happens, and a model for which
-event it is given when it happens. <code><a href="../reference/survivalSub.html">survivalSub()</a></code> fits both,
-from one row per patient:</p>
+event it is given when it happens. <code><a href="../reference/fitBJM.html">fitBJM()</a></code> fits both, from
+one row per patient, along with the biomarker models:</p>
 <ul>
 <li>
 <code>form_marginal_surv</code>, a Cox model for the time to the
 first event of either type (<code>status3</code>);</li>
 <li>
 <code>form_conditional_cr</code>, a logistic regression for the
-event type (<code>status4</code>) among the patients who had an event.
-With the event time (<code>years</code>) in it, the chance of each type
-can change over time; it may enter as a plain term, a transformation or
-a spline. Beyond the last event time the model was fit on, the time
-effect is held constant (see “Things to watch for”).</li>
+event type (<code>status4</code>). With the event time
+(<code>years</code>) in it, the chance of each type can change over
+time; it may enter as a plain term, a transformation or a spline. Beyond
+the last event time the model was fit on, the time effect is held
+constant (see “Things to watch for”).</li>
 </ul>
+<p>The biomarker models are written as without competing risks, with the
+event time (<code>years</code>) as a covariate. As in
+<code><a href="../articles/BJM-intro.html">vignette("BJM-intro")</a></code>, it enters through
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mi>T</mi><mi>/</mi><mn>5</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\exp(-T/5)</annotation></semantics></math>
+and its interaction with the visit time: the biomarkers change most when
+the event is near and level off when it is far.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">survival_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/survivalSub.html">survivalSub</a></span><span class="op">(</span></span>
-<span>  <span class="va">first</span>,</span>
-<span>  form_marginal_surv <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">years</span>, <span class="va">status3</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>,</span>
-<span>  form_conditional_cr <span class="op">=</span> <span class="va">status4</span> <span class="op">~</span> <span class="va">years</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span></span>
+<code class="sourceCode R"><span><span class="va">long_sub_fixed</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>  <span class="st">"serBilir"</span> <span class="op">=</span> <span class="va">serBilir</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">year</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="va">years</span> <span class="op">/</span> <span class="fl">5</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  <span class="st">"albumin"</span>  <span class="op">=</span> <span class="va">albumin</span>  <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">year</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="va">years</span> <span class="op">/</span> <span class="fl">5</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
-<span><span class="va">survival_fit</span></span>
+<span><span class="va">long_sub_random</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"serBilir"</span> <span class="op">=</span> <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span>, <span class="st">"albumin"</span> <span class="op">=</span> <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span><span class="op">)</span></span>
+<span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitBJM.html">fitBJM</a></span><span class="op">(</span><span class="va">first</span>, <span class="va">pbc3</span>,</span>
+<span>              form_marginal_surv <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">years</span>, <span class="va">status3</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>,</span>
+<span>              long_sub_fixed <span class="op">=</span> <span class="va">long_sub_fixed</span>, long_sub_random <span class="op">=</span> <span class="va">long_sub_random</span>,</span>
+<span>              time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
+<span>              form_conditional_cr <span class="op">=</span> <span class="va">status4</span> <span class="op">~</span> <span class="va">years</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span><span class="op">)</span></span></code></pre></div>
+<p><code><a href="../reference/fitBJM.html">fitBJM()</a></code> uses every patient, the 143 censored ones
+included. A censored patient’s event time and type are unknown: the fit
+averages the probability of their measurements over the event times
+after their censoring time and over the two types, weighted by the
+survival sub-model and the event-type model, and refits the event-type
+model with them too (see the <a href="censored-subjects.html">Censored
+subjects</a> article). Fit on the patients with an event only, the
+biomarker models would learn the event-time effect from the early events
+alone and extrapolate it to the long event times of the censored
+patients. With <code>years</code> entering linearly that overstates the
+risk on <code>pbc3</code>; a bounded form such as
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mi>T</mi><mi>/</mi><mn>5</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\exp(-T/5)</annotation></semantics></math>
+corrects the average risk there, but in simulations not the individual
+ones (see that article).</p>
+<p>The survival sub-model inside the fit:</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit</span><span class="op">$</span><span class="va">survival_fit_all</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Call:</span></span>
 <span><span class="co">#&gt; survivalSub(form_marginal_surv = Surv(years, status3) ~ age + sex,</span></span>
@@ -265,9 +289,8 @@ effect is held constant (see “Things to watch for”).</li>
 <span><span class="co">#&gt; ---</span></span>
 <span><span class="co">#&gt; Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;   Null deviance     : 154.94  on 168 df</span></span>
-<span><span class="co">#&gt;   Residual deviance : 115.05  on 165 df</span></span>
-<span><span class="co">#&gt;   AIC : 123.05</span></span>
+<span><span class="co">#&gt;   Fit by fitBJM() to every subject, the censored with their posterior event</span></span>
+<span><span class="co">#&gt;   time and type; standard errors from the observed information.</span></span>
 <span><span class="co">#&gt;   Time effect held constant beyond years = 13.89 (cr_time_cap)</span></span>
 <span><span class="co">#&gt; =================================================================</span></span></code></pre></div>
 <p>“Cause 1” is the event type coded 0, death, and “cause 2” the type
@@ -276,43 +299,27 @@ event-type model’s coefficients are log odds of transplantation against
 death: older patients are much less likely to be transplanted, while the
 timing of the event makes little difference (<code>years</code>, p =
 0.75).</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">survival_fit</span><span class="op">)</span></span></code></pre></div>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">fit</span><span class="op">$</span><span class="va">survival_fit_all</span><span class="op">)</span></span></code></pre></div>
 <p><img src="competing-risks_files/figure-html/plot-survival-1.png" class="r-plt" alt="Forest plot in two panels: hazard ratios of the survival model, where age is slightly above 1 and sex is below 1 with a wide interval, and odds ratios of the event-type model for age, sex and event time, all close to 1 except age, slightly below 1." width="100%"></p>
 <p>Without competing risks, leave <code>form_conditional_cr</code> out
 (or set it to <code>NULL</code>): every prediction below then refers to
 the single event.</p>
-</div>
-<div class="section level2">
-<h2 id="step-2-the-longitudinal-sub-models">Step 2: the longitudinal sub-models<a class="anchor" aria-label="anchor" href="#step-2-the-longitudinal-sub-models"></a>
-</h2>
-<p>The biomarker models do not change. As usual, they are fit on the
-patients with an event, whose event time is known, and contain the event
-time (<code>years</code>) as a covariate:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">long_sub_fixed</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
-<span>  <span class="st">"serBilir"</span> <span class="op">=</span> <span class="va">serBilir</span> <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">years</span> <span class="op">+</span> <span class="va">years</span><span class="op">:</span><span class="va">year</span>,</span>
-<span>  <span class="st">"albumin"</span>  <span class="op">=</span> <span class="va">albumin</span>  <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">years</span> <span class="op">+</span> <span class="va">years</span><span class="op">:</span><span class="va">year</span></span>
-<span><span class="op">)</span></span>
-<span><span class="va">long_sub_random</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"serBilir"</span> <span class="op">=</span> <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span>, <span class="st">"albumin"</span> <span class="op">=</span> <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span><span class="op">)</span></span>
-<span><span class="va">long_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span><span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">status3</span> <span class="op">==</span> <span class="fl">1</span>, <span class="op">]</span>, <span class="va">long_sub_fixed</span>, <span class="va">long_sub_random</span><span class="op">)</span></span></code></pre></div>
 <p>A biomarker may also depend on the event type, if its course before a
 death differs from its course before a transplant. Add the event-type
 column to the formula:</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">long_fit_by_type</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span></span>
-<span>  <span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">status3</span> <span class="op">==</span> <span class="fl">1</span>, <span class="op">]</span>,</span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">serBilir</span> <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">years</span> <span class="op">+</span> <span class="va">years</span><span class="op">:</span><span class="va">year</span> <span class="op">+</span> <span class="va">status4</span>,</span>
-<span>       <span class="va">albumin</span>  <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">years</span> <span class="op">+</span> <span class="va">years</span><span class="op">:</span><span class="va">year</span> <span class="op">+</span> <span class="va">status4</span><span class="op">)</span>,</span>
-<span>  <span class="va">long_sub_random</span></span>
-<span><span class="op">)</span></span></code></pre></div>
-<p>The event type is unknown for a patient being predicted; the
-predictions average over it, so the prediction data does not even need a
-<code>status4</code> column.</p>
+<code class="sourceCode R"><span><span class="va">fit_by_type</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitBJM.html">fitBJM</a></span><span class="op">(</span><span class="va">first</span>, <span class="va">pbc3</span>, <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">years</span>, <span class="va">status3</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>,</span>
+<span>                      <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">serBilir</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">year</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="va">years</span> <span class="op">/</span> <span class="fl">5</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span> <span class="va">status4</span>,</span>
+<span>                           <span class="va">albumin</span>  <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">year</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="va">years</span> <span class="op">/</span> <span class="fl">5</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span> <span class="va">status4</span><span class="op">)</span>,</span>
+<span>                      <span class="va">long_sub_random</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
+<span>                      form_conditional_cr <span class="op">=</span> <span class="va">status4</span> <span class="op">~</span> <span class="va">years</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span><span class="op">)</span></span></code></pre></div>
+<p>The event type is unknown for a censored patient in the fit and for a
+patient being predicted; both average over it, so the prediction data
+does not even need a <code>status4</code> column.</p>
 </div>
 <div class="section level2">
-<h2 id="step-3-the-risk-of-each-event-type-with-predictrisk">Step 3: the risk of each event type with
-<code>predictRisk()</code><a class="anchor" aria-label="anchor" href="#step-3-the-risk-of-each-event-type-with-predictrisk"></a>
+<h2 id="step-2-the-risk-of-each-event-type-with-predict">Step 2: the risk of each event type with <code>predict()</code><a class="anchor" aria-label="anchor" href="#step-2-the-risk-of-each-event-type-with-predict"></a>
 </h2>
 <p>As in <code><a href="../articles/BJM-intro.html">vignette("BJM-intro")</a></code>, we predict for patient 2
 from their visits up to year 5. The outcome columns are unknown at that
@@ -321,21 +328,13 @@ time, so they are set to <code>NA</code>.</p>
 <code class="sourceCode R"><span><span class="va">patient</span> <span class="op">&lt;-</span> <span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span> <span class="op">==</span> <span class="fl">2</span> <span class="op">&amp;</span> <span class="va">pbc3</span><span class="op">$</span><span class="va">year</span> <span class="op">&lt;=</span> <span class="fl">5</span>, <span class="op">]</span></span>
 <span><span class="va">patient</span><span class="op">$</span><span class="va">years</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span>
 <span><span class="va">patient</span><span class="op">$</span><span class="va">status4</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span></code></pre></div>
-<p><code><a href="../reference/predictRisk.html">predictRisk()</a></code> returns one risk per event type: the
+<p><code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> returns one risk per event type: the
 probability that the patient’s <em>first</em> event happens within
 <code>horizon</code> years of <code>prediction_time</code> and is of
 that type, given that they were event-free at
 <code>prediction_time</code> and given their biomarker history.</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">risk</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/predictRisk.html">predictRisk</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">patient</span><span class="op">)</span>, <span class="va">long_fit</span>, <span class="va">survival_fit</span>,</span>
-<span>                    prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">3</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>                    survival_variable_all <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, survival_trans_function <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning: The longitudinal sub-model has 169 subjects, no more than the 169 with</span></span>
-<span><span class="co">#&gt; an event, while 46% of the 312 subjects in the survival sub-model are censored.</span></span>
-<span><span class="co">#&gt; Fitted on the events only, f(Y | T) extrapolates the event-time effect to the</span></span>
-<span><span class="co">#&gt; long event times of the censored, which can overestimate risk. fitBJM() fits it</span></span>
-<span><span class="co">#&gt; to every subject, the censored included. (Shown once per session;</span></span>
-<span><span class="co">#&gt; options(BJM.check_complete_case = FALSE) turns it off.)</span></span>
+<code class="sourceCode R"><span><span class="va">risk</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="va">patient</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="va">risk</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; =================================================================</span></span>
@@ -346,7 +345,7 @@ that type, given that they were event-free at
 <span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  Subject Cause 1 Risk Cause 2 Risk Total Risk</span></span>
-<span><span class="co">#&gt;        2       0.2389       0.0102     0.2491</span></span>
+<span><span class="co">#&gt;        2       0.1932       0.0082     0.2014</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; =================================================================</span></span></code></pre></div>
 <ul>
@@ -367,64 +366,58 @@ model without the event-type part predicts. Here the two agree exactly,
 because the biomarker models do not depend on the event type, so summing
 over the types just gives back the single-event model:</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">survival_fit_any</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/survivalSub.html">survivalSub</a></span><span class="op">(</span><span class="va">first</span>, <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">years</span>, <span class="va">status3</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>, <span class="cn">NULL</span><span class="op">)</span></span>
-<span><span class="va">risk_any</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/predictRisk.html">predictRisk</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">patient</span><span class="op">)</span>, <span class="va">long_fit</span>, <span class="va">survival_fit_any</span>,</span>
-<span>                        prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">3</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>                        survival_variable_all <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, survival_trans_function <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">fit_any</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitBJM.html">fitBJM</a></span><span class="op">(</span><span class="va">first</span>, <span class="va">pbc3</span>, <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">years</span>, <span class="va">status3</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>,</span>
+<span>                  <span class="va">long_sub_fixed</span>, <span class="va">long_sub_random</span>, time_variable <span class="op">=</span> <span class="st">"year"</span><span class="op">)</span></span>
+<span><span class="va">risk_any</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit_any</span>, newdata <span class="op">=</span> <span class="va">patient</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>death <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">risk</span><span class="op">$</span><span class="va">risk_prob_1</span><span class="op">)</span>, transplant <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">risk</span><span class="op">$</span><span class="va">risk_prob_2</span><span class="op">)</span>,</span>
 <span>  sum <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">risk</span><span class="op">$</span><span class="va">risk_prob_1</span> <span class="op">+</span> <span class="va">risk</span><span class="op">$</span><span class="va">risk_prob_2</span><span class="op">)</span>, any_event <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">risk_any</span><span class="op">$</span><span class="va">risk_prob_1</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt;      death transplant        sum  any_event </span></span>
-<span><span class="co">#&gt; 0.23891424 0.01016395 0.24907819 0.24907819</span></span></code></pre></div>
+<span><span class="co">#&gt;       death  transplant         sum   any_event </span></span>
+<span><span class="co">#&gt; 0.193164599 0.008241416 0.201406015 0.201406015</span></span></code></pre></div>
 <p>Several patients can be predicted at once; patients who already had
 an event before <code>prediction_time</code> are left out.</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">several</span> <span class="op">&lt;-</span> <span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">4</span>, <span class="fl">5</span>, <span class="fl">9</span><span class="op">)</span> <span class="op">&amp;</span> <span class="va">pbc3</span><span class="op">$</span><span class="va">year</span> <span class="op">&lt;=</span> <span class="fl">3</span>, <span class="op">]</span></span>
 <span><span class="va">several</span><span class="op">$</span><span class="va">years</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span>
 <span><span class="va">several</span><span class="op">$</span><span class="va">status4</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span>
-<span><span class="va">risk_several</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/predictRisk.html">predictRisk</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">several</span>, <span class="va">several</span><span class="op">)</span>, <span class="va">long_fit</span>, <span class="va">survival_fit</span>,</span>
-<span>                            prediction_time <span class="op">=</span> <span class="fl">3</span>, horizon <span class="op">=</span> <span class="fl">3</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>                            survival_variable_all <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, survival_trans_function <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">risk_several</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="va">several</span>, prediction_time <span class="op">=</span> <span class="fl">3</span>, horizon <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>death <span class="op">=</span> <span class="va">risk_several</span><span class="op">$</span><span class="va">risk_prob_1</span>, transplant <span class="op">=</span> <span class="va">risk_several</span><span class="op">$</span><span class="va">risk_prob_2</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   death transplant</span></span>
-<span><span class="co">#&gt; 2 0.084      0.004</span></span>
-<span><span class="co">#&gt; 4 0.696      0.041</span></span>
-<span><span class="co">#&gt; 5 0.326      0.245</span></span>
-<span><span class="co">#&gt; 9 0.594      0.229</span></span></code></pre></div>
+<span><span class="co">#&gt; 2 0.073      0.003</span></span>
+<span><span class="co">#&gt; 4 0.576      0.034</span></span>
+<span><span class="co">#&gt; 5 0.295      0.222</span></span>
+<span><span class="co">#&gt; 9 0.652      0.253</span></span></code></pre></div>
 <p>The model with type-specific biomarker courses is used the same way.
 Its risks differ a little, because the history now also says something
 about which event is coming:</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">risk_by_type</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/predictRisk.html">predictRisk</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">patient</span><span class="op">)</span>, <span class="va">long_fit_by_type</span>, <span class="va">survival_fit</span>,</span>
-<span>                            prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">3</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>                            survival_variable_all <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, survival_trans_function <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">risk_by_type</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit_by_type</span>, newdata <span class="op">=</span> <span class="va">patient</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>death <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">risk_by_type</span><span class="op">$</span><span class="va">risk_prob_1</span><span class="op">)</span>, transplant <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">risk_by_type</span><span class="op">$</span><span class="va">risk_prob_2</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      death transplant </span></span>
-<span><span class="co">#&gt; 0.22569431 0.01561211</span></span></code></pre></div>
+<span><span class="co">#&gt; 0.18862543 0.01074296</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="step-4-future-biomarker-values-with-predictlongitudinal">Step 4: future biomarker values with
-<code>predictLongitudinal()</code><a class="anchor" aria-label="anchor" href="#step-4-future-biomarker-values-with-predictlongitudinal"></a>
+<h2 id="step-3-future-biomarker-values-with-predicttype-longitudinal">Step 3: future biomarker values with
+<code>predict(type = "longitudinal")</code><a class="anchor" aria-label="anchor" href="#step-3-future-biomarker-values-with-predicttype-longitudinal"></a>
 </h2>
-<p><code><a href="../reference/predictLongitudinal.html">predictLongitudinal()</a></code> predicts a biomarker’s value at
-<code>prediction_time + horizon</code>, for a patient who is still
-event-free then. With competing risks this means free of <em>both</em>
-events; the prediction averages over the event types (and times) the
-patient may have later, weighted by how likely each is.</p>
+<p><code>predict(type = "longitudinal")</code> predicts a biomarker’s
+value at <code>prediction_time + horizon</code>, for a patient who is
+still event-free then. With competing risks this means free of
+<em>both</em> events; the prediction averages over the event types (and
+times) the patient may have later, weighted by how likely each is.</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">bilirubin</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/predictLongitudinal.html">predictLongitudinal</a></span><span class="op">(</span>bio_i <span class="op">=</span> <span class="fl">1</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">patient</span><span class="op">)</span>, <span class="va">long_fit</span>, <span class="va">survival_fit</span>,</span>
-<span>                                 prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">1</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>                                 survival_variable_all <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, survival_trans_function <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">bilirubin</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="va">patient</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>                     type <span class="op">=</span> <span class="st">"longitudinal"</span>, bio_i <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">bilirubin</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; =================================================================</span></span>
 <span><span class="co">#&gt;  Dynamic Prediction - Future Biomarker</span></span>
 <span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
-<span><span class="co">#&gt;   Y grid range      : [-2.632, 5.093]  (201 points)</span></span>
+<span><span class="co">#&gt;   Y grid range      : [-1.906, 4.04]  (201 points)</span></span>
 <span><span class="co">#&gt;   Subjects          : 1</span></span>
 <span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  Subject MAP(Biomarker) Post.Mean Post.SD   2.5%  97.5%</span></span>
-<span><span class="co">#&gt;        2         1.1925    1.1915  0.5882 0.0332 2.3507</span></span>
+<span><span class="co">#&gt;        2         1.0662    1.0672  0.4918 0.1155 2.0185</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;   MAP = mode of the predictive density (Maximum A Posteriori)</span></span>
 <span><span class="co">#&gt;   Posterior summaries from density grid of 201 points.</span></span>
@@ -435,55 +428,49 @@ patient may have later, weighted by how likely each is.</p>
 are predicted in one call.</p>
 <div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">bilirubin</span><span class="op">)</span></span></code></pre></div>
-<p><img src="competing-risks_files/figure-html/plot-longitudinal-1.png" class="r-plt" alt="Predicted density of patient 2's log bilirubin one year after year 5, a single bell-shaped curve with a dashed line at its most likely value, near 1.2." width="100%"></p>
+<p><img src="competing-risks_files/figure-html/plot-longitudinal-1.png" class="r-plt" alt="Predicted density of patient 2's log bilirubin one year after year 5, a single bell-shaped curve with a dashed line at its most likely value, near 1.1." width="100%"></p>
 </div>
 <div class="section level2">
-<h2 id="step-5-plotting-a-patients-risks">Step 5: plotting a patient’s risks<a class="anchor" aria-label="anchor" href="#step-5-plotting-a-patients-risks"></a>
+<h2 id="step-4-plotting-a-patients-risks">Step 4: plotting a patient’s risks<a class="anchor" aria-label="anchor" href="#step-4-plotting-a-patients-risks"></a>
 </h2>
 <p><code><a href="../reference/predictPlot.html">predictPlot()</a></code> fixes the landmark and lets the window
 grow: it shows the biomarker history, the predicted future biomarker,
 and the risk of each event type as the horizon increases (event type 1
 is death, event type 2 transplantation).</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/predictPlot.html">predictPlot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">patient</span><span class="op">)</span>, <span class="va">long_fit</span>, <span class="va">survival_fit</span>,</span>
-<span>            prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">3</span>, <span class="fl">0.5</span><span class="op">)</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>            survival_variable_all <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, survival_trans_function <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p><img src="competing-risks_files/figure-html/predict-plot-1.png" class="r-plt" alt="Prediction plot for patient 2 at year 5: the observed bilirubin history up to year 5, the predicted future bilirubin with widening uncertainty bands from year 5 to 8, and the predicted risk of the two event types growing with the horizon, death to about 0.25 by year 8 and transplantation staying near 0." width="100%"></p>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/predictPlot.html">predictPlot</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">fit</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">3</span>, <span class="fl">0.5</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p><img src="competing-risks_files/figure-html/predict-plot-1.png" class="r-plt" alt="Prediction plot for patient 2 at year 5: the observed bilirubin history up to year 5, the predicted future bilirubin with widening uncertainty bands from year 5 to 8, and the predicted risk of the two event types growing with the horizon, death to about 0.19 by year 8 and transplantation staying near 0." width="100%"></p>
 <p><code><a href="../reference/riskPlot.html">riskPlot()</a></code> instead fixes the window, here one year, and
 moves the landmark, so each risk uses more of the history:</p>
 <div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/riskPlot.html">riskPlot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">patient</span><span class="op">)</span>, <span class="va">long_fit</span>, <span class="va">survival_fit</span>,</span>
-<span>         prediction_time <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">3</span>, <span class="fl">4</span>, <span class="fl">5</span><span class="op">)</span>, bio_i <span class="op">=</span> <span class="fl">1</span>, horizon <span class="op">=</span> <span class="fl">1</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>         survival_variable_all <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, survival_trans_function <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/riskPlot.html">riskPlot</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">fit</span>, prediction_time <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">3</span>, <span class="fl">4</span>, <span class="fl">5</span><span class="op">)</span>, bio_i <span class="op">=</span> <span class="fl">1</span>, horizon <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
 <p><img src="competing-risks_files/figure-html/risk-plot-1.png" class="r-plt" alt="Patient 2's bilirubin history from year 0 to 5 together with the predicted one-year risks of the two event types at landmarks 1 to 5; the risk of death rises slowly as bilirubin increases, and the transplantation risk stays near 0." width="100%"></p>
 </div>
 <div class="section level2">
-<h2 id="step-6-simulated-futures-with-simulatetrajectory">Step 6: simulated futures with
-<code>simulateTrajectory()</code><a class="anchor" aria-label="anchor" href="#step-6-simulated-futures-with-simulatetrajectory"></a>
+<h2 id="step-5-simulated-futures-with-simulatetrajectory">Step 5: simulated futures with
+<code>simulateTrajectory()</code><a class="anchor" aria-label="anchor" href="#step-5-simulated-futures-with-simulatetrajectory"></a>
 </h2>
 <p><code><a href="../reference/simulateTrajectory.html">simulateTrajectory()</a></code> draws complete futures from the
 model. With competing risks each draw has an event time <em>and</em> an
 event type, in the <code>status4</code> column:</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">sims</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulateTrajectory.html">simulateTrajectory</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">patient</span><span class="op">)</span>, <span class="va">long_fit</span>, <span class="va">survival_fit</span>,</span>
-<span>                           prediction_time <span class="op">=</span> <span class="fl">5</span>, times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">5</span>, <span class="fl">12</span>, <span class="fl">0.5</span><span class="op">)</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>                           survival_variable_all <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, survival_trans_function <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<code class="sourceCode R"><span><span class="va">sims</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulateTrajectory.html">simulateTrajectory</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">fit</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">5</span>, <span class="fl">12</span>, <span class="fl">0.5</span><span class="op">)</span>,</span>
 <span>                           n_sim <span class="op">=</span> <span class="fl">500</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">draws</span> <span class="op">&lt;-</span> <span class="va">sims</span><span class="op">[</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/duplicated.html" class="external-link">duplicated</a></span><span class="op">(</span><span class="va">sims</span><span class="op">$</span><span class="va">sim</span><span class="op">)</span>, <span class="op">]</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span>type <span class="op">=</span> <span class="va">draws</span><span class="op">$</span><span class="va">status4</span>, event <span class="op">=</span> <span class="va">draws</span><span class="op">$</span><span class="va">event</span>, useNA <span class="op">=</span> <span class="st">"ifany"</span><span class="op">)</span></span>
 <span><span class="co">#&gt;       event</span></span>
 <span><span class="co">#&gt; type     0   1</span></span>
-<span><span class="co">#&gt;   0      0 413</span></span>
-<span><span class="co">#&gt;   1      0  17</span></span>
-<span><span class="co">#&gt;   &lt;NA&gt;  70   0</span></span></code></pre></div>
+<span><span class="co">#&gt;   0      0 325</span></span>
+<span><span class="co">#&gt;   1      0   7</span></span>
+<span><span class="co">#&gt;   &lt;NA&gt; 168   0</span></span></code></pre></div>
 <p>The cumulative incidence of each event type computed from the draws
 is a patient-specific version of the <code><a href="../reference/cifPlot.html">cifPlot()</a></code> above:</p>
 <div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">sims</span>, which <span class="op">=</span> <span class="st">"event"</span><span class="op">)</span></span></code></pre></div>
-<p><img src="competing-risks_files/figure-html/simulate-plot-1.png" class="r-plt" alt="Cumulative incidence of death and transplantation for patient 2 after year 5, computed from 500 simulated event times: death rises to about 0.83 by year 14.3, mostly between years 8 and 11, and transplantation stays below 0.05." width="100%"></p>
+<p><img src="competing-risks_files/figure-html/simulate-plot-1.png" class="r-plt" alt="Cumulative incidence of death and transplantation for patient 2 after year 5, computed from 500 simulated event times: death rises to about 0.65 by year 14.3, mostly between years 6 and 11.5, and transplantation stays below 0.05." width="100%"></p>
 </div>
 <div class="section level2">
-<h2 id="step-7-evaluating-the-predictions">Step 7: evaluating the predictions<a class="anchor" aria-label="anchor" href="#step-7-evaluating-the-predictions"></a>
+<h2 id="step-6-evaluating-the-predictions">Step 6: evaluating the predictions<a class="anchor" aria-label="anchor" href="#step-6-evaluating-the-predictions"></a>
 </h2>
 <p><code><a href="../reference/performancePlot.html">performancePlot()</a></code> and <code><a href="../reference/calibrationPlot.html">calibrationPlot()</a></code>
 report the time-dependent AUC, the Brier score and the calibration of
@@ -503,30 +490,43 @@ types, or model them one against the rest.</li>
 <code>risk_prob_1</code> (value 0, or the first factor level) and which
 is <code>risk_prob_2</code>.</li>
 <li>
+<strong>How the event time enters the biomarker models.</strong>
+With the censored patients in the fit, the biomarker models also
+describe the long event times. A term linear in <code>years</code> has
+the biomarkers keep changing at the same rate however far away the event
+is: on <code>pbc3</code> it fits clearly worse than
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mi>T</mi><mi>/</mi><mn>5</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\exp(-T/5)</annotation></semantics></math>
+and underestimated the risk of death in cross-validation. Compare forms
+with <code>fit$loglik</code> (see
+<code><a href="../articles/BJM-intro.html">vignette("BJM-intro")</a></code>).</li>
+<li>
 <strong>Censored patients</strong> have an <code>NA</code> event
-type. They are used by the Cox model but not by the event-type model,
-and not by the biomarker models, which are fit on the patients with an
-event.</li>
+type. <code><a href="../reference/fitBJM.html">fitBJM()</a></code> uses them in the Cox model and, averaging
+over their unknown event time and type, in the biomarker models and
+(with the default <code>refit_event_type = TRUE</code>) in the
+event-type model.</li>
 <li>
 <strong>The event time in the event-type model, beyond the
 follow-up.</strong> The predictions integrate over event times after the
-last follow-up, where the event-type model has no data. There
-<code><a href="../reference/survivalSub.html">survivalSub()</a></code> holds the time effect at its value at the
-last event time the model was fit on (<code>cr_time_cap = "auto"</code>,
-reported by <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>) instead of extrapolating it. In a
-hold-out on <code>pbc3</code> with 3 years of follow-up, extrapolating a
-linear <code>years</code> effect doubled the predicted 8-10-year
-incidence of transplantation and cut that of death by a third; held
-constant, both were within 14% of the observed.
+last follow-up, where the event-type model has no data. There the
+survival sub-model holds the time effect at its value at the last event
+time the model was fit on (<code>cr_time_cap = "auto"</code> in
+<code><a href="../reference/survivalSub.html">survivalSub()</a></code>, reported by <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>) instead of
+extrapolating it. In a hold-out on <code>pbc3</code> with 3 years of
+follow-up, extrapolating a linear <code>years</code> effect doubled the
+predicted 8-10-year incidence of transplantation and cut that of death
+by a third; held constant, both were within 14% of the observed.
 <code>cr_time_cap = 5</code> holds it constant from 5 years on,
-<code>cr_time_cap = Inf</code> extrapolates it.</li>
+<code>cr_time_cap = Inf</code> extrapolates it: fit the survival
+sub-model with <code><a href="../reference/survivalSub.html">survivalSub()</a></code> and pass it to
+<code><a href="../reference/fitBJM.html">fitBJM()</a></code> as <code>survival_fit_all</code>.</li>
 <li>
-<strong>Few events of one type.</strong> <code><a href="../reference/survivalSub.html">survivalSub()</a></code>
-warns when one event type has fewer than 10 events. The risk of each
-type (not the all-cause risk) is then unreliable whatever the form of
-the event-type model; an external cohort with longer follow-up, through
-<code><a href="../reference/survivalSubExternal.html">survivalSubExternal()</a></code>, can supply the missing
-information.</li>
+<strong>Few events of one type.</strong> <code><a href="../reference/fitBJM.html">fitBJM()</a></code>
+(through <code><a href="../reference/survivalSub.html">survivalSub()</a></code>) warns when one event type has fewer
+than 10 events. The risk of each type (not the all-cause risk) is then
+unreliable whatever the form of the event-type model; an external cohort
+with longer follow-up, through <code><a href="../reference/survivalSubExternal.html">survivalSubExternal()</a></code>, can
+supply the missing information.</li>
 <li>
 <strong>The outcome columns are unknown for a new patient.</strong>
 Set <code>years</code> and <code>status4</code> to <code>NA</code> in

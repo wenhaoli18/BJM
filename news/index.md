@@ -645,6 +645,41 @@
   those of one that ends at the last follow-up time, and the data now
   agree. The article’s outputs changed slightly.
 
+- The competing-risks, categorical-biomarkers and missing-data articles
+  and the nonlinear-terms vignette now fit with
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) and
+  predict with [`predict()`](https://rdrr.io/r/stats/predict.html), so
+  their models use the censored patients too, and they no longer show
+  the warning about a longitudinal sub-model fit to the patients with an
+  event only. The three articles enter the event time through
+  `exp(-years / 5)`, as
+  [`vignette("BJM-intro")`](https://wenhaoli18.github.io/BJM/articles/BJM-intro.md)
+  does: with the censored patients in the fit, a term linear in `years`
+  fits `pbc3` worse and underestimates the risk. In the competing-risks
+  article, patient 2’s 3-year risk of death from year 5 is now 0.19,
+  against 0.24 from the earlier events-only fit and 0.12 from
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  with `years` linear. The categorical-biomarkers article fits by
+  stochastic EM, which
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  uses with an ordinal biomarker; its binary biomarker, `ascites`, is
+  now fit with bilirubin only, as a model with two ordinal biomarkers
+  takes over half an hour to fit. The missing-data article now starts
+  with
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md),
+  which needs no imputation, with simulations of its own
+  (`simulations/missing-data`), one of them with values missing
+  depending on another biomarker:
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md),
+  which fits the biomarkers jointly, stays unbiased there, while a
+  [`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
+  fit does not, even after imputation.
+  [`imputeLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/imputeLongitudinal.md)
+  treats the event time as a covariate, so the article’s imputation
+  sections now apply to a
+  [`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
+  fit to the patients with an event.
+
 - The reference index on the package website starts with
   [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) and
   [`predict()`](https://rdrr.io/r/stats/predict.html), then the

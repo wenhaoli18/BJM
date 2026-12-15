@@ -105,17 +105,17 @@ category of the biomarker itself, and simulated futures.</p>
 <tbody>
 <tr class="odd">
 <td>Fit</td>
-<td><code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code></td>
+<td><code><a href="../reference/fitBJM.html">fitBJM()</a></code></td>
 <td>an ordered-factor response is fit as an ordinal biomarker</td>
 </tr>
 <tr class="even">
 <td>Predict</td>
-<td><code><a href="../reference/predictRisk.html">predictRisk()</a></code></td>
+<td><code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code></td>
 <td>the observed categories inform the risk</td>
 </tr>
 <tr class="odd">
 <td>Predict</td>
-<td><code><a href="../reference/predictLongitudinal.html">predictLongitudinal()</a></code></td>
+<td><code>predict(type = "longitudinal")</code></td>
 <td>the probability of each category at a future time</td>
 </tr>
 <tr class="even">
@@ -150,12 +150,12 @@ two categories and one threshold.</p>
 <p>The latent scores and the continuous biomarkers share one joint
 random-effects distribution (a Gaussian copula). So a patient’s
 categories tell the model about their continuous biomarkers and the
-other way round, and both inform the event risk.
-<code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code> estimates this joint covariance by
-maximum likelihood, with an EM algorithm that integrates over the
-ordinal random effects by adaptive Gauss–Hermite quadrature; with more
-than four ordinal random effects in all it switches to a stochastic
-approximation EM.</p>
+other way round, and both inform the event risk. The longitudinal
+sub-model (<code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code>, which <code><a href="../reference/fitBJM.html">fitBJM()</a></code>
+calls) estimates this joint covariance by maximum likelihood, with an EM
+algorithm that integrates over the ordinal random effects by adaptive
+Gauss–Hermite quadrature; with more than four ordinal random effects in
+all it switches to a stochastic approximation EM.</p>
 </div>
 <div class="section level2">
 <h2 id="the-data">The data<a class="anchor" aria-label="anchor" href="#the-data"></a>
@@ -182,123 +182,130 @@ the categories.</p>
 <div class="section level2">
 <h2 id="fitting">Fitting<a class="anchor" aria-label="anchor" href="#fitting"></a>
 </h2>
-<p>The survival sub-model is the usual one, here with competing risks
-(death and transplantation, see the <a href="competing-risks.html">Competing risks</a> article):</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">survival_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/survivalSub.html">survivalSub</a></span><span class="op">(</span><span class="va">pbc3</span><span class="op">[</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/duplicated.html" class="external-link">duplicated</a></span><span class="op">(</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span><span class="op">)</span>, <span class="op">]</span>,</span>
-<span>                            <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">years</span>, <span class="va">status3</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>,</span>
-<span>                            <span class="va">status4</span> <span class="op">~</span> <span class="va">years</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span><span class="op">)</span></span></code></pre></div>
-<p>The ordinal biomarker gets a formula and random effects like any
-other. Because <code>edema</code> is an ordered factor,
-<code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code> fits it as ordinal and
+<p><code><a href="../reference/fitBJM.html">fitBJM()</a></code> fits the whole model from one row per patient
+and all the visits. The survival sub-model is the usual one, here with
+competing risks (death and transplantation, see the <a href="competing-risks.html">Competing risks</a> article). The ordinal
+biomarker gets a formula and random effects like any other. Because
+<code>edema</code> is an ordered factor, it is fit as ordinal and
 <code>serBilir</code> as continuous;
 <code>biomarker_type = c("continuous", "ordinal")</code> would say the
 same explicitly. The model has no intercept: the thresholds take its
-place.</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">long_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span></span>
-<span>  <span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">status3</span> <span class="op">==</span> <span class="fl">1</span>, <span class="op">]</span>,</span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>serBilir <span class="op">=</span> <span class="va">serBilir</span> <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">years</span> <span class="op">+</span> <span class="va">years</span><span class="op">:</span><span class="va">year</span>,</span>
-<span>       edema    <span class="op">=</span> <span class="va">edema</span> <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">years</span> <span class="op">+</span> <span class="va">years</span><span class="op">:</span><span class="va">year</span><span class="op">)</span>,</span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>serBilir <span class="op">=</span> <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span>, edema <span class="op">=</span> <span class="op">~</span> <span class="fl">1</span> <span class="op">|</span> <span class="va">id</span><span class="op">)</span></span>
-<span><span class="op">)</span></span>
-<span><span class="va">long_fit</span><span class="op">$</span><span class="va">biomarker_type</span></span>
+place. As in <code><a href="../articles/BJM-intro.html">vignette("BJM-intro")</a></code>, the event time enters
+through
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mi>T</mi><mi>/</mi><mn>5</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\exp(-T/5)</annotation></semantics></math>,
+which changes most when the event is near; with the censored patients in
+the fit, a term linear in <code>years</code> fitted the continuous
+biomarkers of <code>pbc3</code> worse and underestimated the risk in
+cross-validation (see the <a href="censored-subjects.html">Censored
+subjects</a> article).</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">first</span> <span class="op">&lt;-</span> <span class="va">pbc3</span><span class="op">[</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/duplicated.html" class="external-link">duplicated</a></span><span class="op">(</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span><span class="op">)</span>, <span class="op">]</span></span>
+<span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitBJM.html">fitBJM</a></span><span class="op">(</span><span class="va">first</span>, <span class="va">pbc3</span>,</span>
+<span>              form_marginal_surv <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">years</span>, <span class="va">status3</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>,</span>
+<span>              long_sub_fixed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>serBilir <span class="op">=</span> <span class="va">serBilir</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">year</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="va">years</span> <span class="op">/</span> <span class="fl">5</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>                                    edema    <span class="op">=</span> <span class="va">edema</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">year</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="va">years</span> <span class="op">/</span> <span class="fl">5</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>              long_sub_random <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>serBilir <span class="op">=</span> <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span>, edema <span class="op">=</span> <span class="op">~</span> <span class="fl">1</span> <span class="op">|</span> <span class="va">id</span><span class="op">)</span>,</span>
+<span>              time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
+<span>              form_conditional_cr <span class="op">=</span> <span class="va">status4</span> <span class="op">~</span> <span class="va">years</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>,</span>
+<span>              method <span class="op">=</span> <span class="st">"sem"</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">fit</span><span class="op">$</span><span class="va">long_fit_all</span><span class="op">$</span><span class="va">biomarker_type</span></span>
 <span><span class="co">#&gt; [1] "continuous" "ordinal"</span></span></code></pre></div>
+<p>The fit uses every patient, the 143 censored ones included, whose
+event time and type are unknown. With continuous biomarkers
+<code><a href="../reference/fitBJM.html">fitBJM()</a></code> integrates over them exactly (see the <a href="censored-subjects.html">Censored subjects</a> article); with an
+ordinal one it uses a stochastic EM instead
+(<code>method = "sem"</code>; without it, <code><a href="../reference/fitBJM.html">fitBJM()</a></code> switches
+with a message). Each iteration draws an event time and type for every
+censored patient from their distribution given the current model and
+their measurements, then refits the model to all patients. After
+<code>n_burnin = 5</code> iterations, the next
+<code>n_imputations = 3</code> fits are pooled with Rubin’s rules.
+<code>seed</code> makes the draws reproducible; another seed gives a
+slightly different fit (over six seeds, patient 2’s 3-year risk of death
+below ranged from 0.46 to 0.47, and the much smaller risk of
+transplantation from 0.015 to 0.026), and more imputations make the
+difference smaller. The fit takes about a minute here.</p>
 <p>(<code><a href="https://rdrr.io/pkg/ordinal/man/clmm.html" class="external-link">ordinal::clmm()</a></code> may warn about a non-finite
-log-likelihood at an intermediate iteration of its optimizer; this one
-does, and the warning is hidden above. It is harmless when the fit
-converges, as it does here: the largest gradient at the optimum is below
-0.01.)</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">long_fit</span></span>
+log-likelihood at an intermediate iteration of its optimizer; it does
+here, and the warnings are hidden above. They are harmless when the fits
+converge, as they do here: the optimizer reports convergence for every
+pooled fit, with the largest gradient at its optimum 0.02 or less.)</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Call:</span></span>
-<span><span class="co">#&gt; longitudinalSub(M = 2 longitudinal outcomes)</span></span>
+<span><span class="co">#&gt; Backward joint model with imputed censored event times (fitBJM, stochastic EM)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; =================================================================</span></span>
-<span><span class="co">#&gt;  Longitudinal Sub-model(s)</span></span>
-<span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
-<span><span class="co">#&gt;  [1] serBilir (continuous)</span></span>
-<span><span class="co">#&gt;  Formula: serBilir ~ year + age + sex + years + years:year</span></span>
+<span><span class="co">#&gt;   169 subjects with an event, 143 censored with T imputed; 3 imputation(s) after 5 burn-in iterations, keeping every iteration</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;                 Value        SE      t  p-value    </span></span>
-<span><span class="co">#&gt; (Intercept)  2.424554  0.384604  6.304 5.13e-10 ***</span></span>
-<span><span class="co">#&gt; year         0.442242  0.042957 10.295  &lt; 2e-16 ***</span></span>
-<span><span class="co">#&gt; age         -0.011675  0.005785 -2.018   0.0439 *  </span></span>
-<span><span class="co">#&gt; sex          0.078449  0.167140  0.469   0.6390    </span></span>
-<span><span class="co">#&gt; years       -0.204130  0.021557 -9.469  &lt; 2e-16 ***</span></span>
-<span><span class="co">#&gt; year:years  -0.027852  0.006112 -4.557 6.12e-06 ***</span></span>
-<span><span class="co">#&gt; ---</span></span>
-<span><span class="co">#&gt; Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</span></span>
+<span><span class="co">#&gt; Longitudinal sub-model, pooled over the imputations (Rubin's rules):</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;   Residual std. error (sigma): 0.4186</span></span>
-<span><span class="co">#&gt;   n (subjects) = 169,  N (observations) = 872</span></span>
-<span><span class="co">#&gt;   Log-likelihood: -772.87</span></span>
-<span><span class="co">#&gt;   AIC: 1565.74,  BIC: 1613.45</span></span>
+<span><span class="co">#&gt;   [1] serBilir</span></span>
+<span><span class="co">#&gt;                       estimate std_error      fmi</span></span>
+<span><span class="co">#&gt; (Intercept)            0.39430   0.24950 0.008646</span></span>
+<span><span class="co">#&gt; age                   -0.01313   0.00396 0.017640</span></span>
+<span><span class="co">#&gt; sex                   -0.07841   0.12850 0.006759</span></span>
+<span><span class="co">#&gt; year                   0.01253   0.01496 0.162600</span></span>
+<span><span class="co">#&gt; I(exp(-years/5))       2.71000   0.16290 0.020110</span></span>
+<span><span class="co">#&gt; year:I(exp(-years/5))  0.74730   0.05977 0.119000</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
-<span><span class="co">#&gt;  [2] edema (ordinal)</span></span>
-<span><span class="co">#&gt;  Formula: edema ~ year + age + years + years:year</span></span>
+<span><span class="co">#&gt;   [2] edema</span></span>
+<span><span class="co">#&gt;                       estimate std_error       fmi</span></span>
+<span><span class="co">#&gt; none|controlled        5.10300   0.57930 0.0001445</span></span>
+<span><span class="co">#&gt; controlled|persistent  6.81400   0.60150 0.0003177</span></span>
+<span><span class="co">#&gt; age                    0.04163   0.01064 0.0022530</span></span>
+<span><span class="co">#&gt; year                   0.09400   0.02580 0.2184000</span></span>
+<span><span class="co">#&gt; I(exp(-years/5))       3.74700   0.48610 0.0134300</span></span>
+<span><span class="co">#&gt; year:I(exp(-years/5))  1.45300   0.15950 0.1105000</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;               Value       SE      z  p-value    </span></span>
-<span><span class="co">#&gt; year        0.68832  0.09263  7.431 1.08e-13 ***</span></span>
-<span><span class="co">#&gt; age         0.03636  0.01152  3.155  0.00160 ** </span></span>
-<span><span class="co">#&gt; years      -0.31621  0.04716 -6.705 2.01e-11 ***</span></span>
-<span><span class="co">#&gt; year:years -0.03090  0.01030 -2.999  0.00271 ** </span></span>
-<span><span class="co">#&gt; ---</span></span>
-<span><span class="co">#&gt; Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;   Cumulative thresholds (probit link):</span></span>
-<span><span class="co">#&gt;       none|controlled controlled|persistent </span></span>
-<span><span class="co">#&gt;                1.5776                3.1078 </span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;   n (subjects) = 169,  N (observations) = 872</span></span>
-<span><span class="co">#&gt;   Log-likelihood: -606.53</span></span>
-<span><span class="co">#&gt;   AIC: 1227.06,  BIC: 1260.45</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; =================================================================</span></span>
-<span><span class="co">#&gt;  Multivariate Random-Effects Covariance Matrix (D)</span></span>
-<span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
-<span><span class="co">#&gt;               (Intercept)_1  year_1 (Intercept)_2</span></span>
-<span><span class="co">#&gt; (Intercept)_1        0.6005 -0.0205        0.1795</span></span>
-<span><span class="co">#&gt; year_1              -0.0205  0.0180        0.0086</span></span>
-<span><span class="co">#&gt; (Intercept)_2        0.1795  0.0086        1.8783</span></span>
-<span><span class="co">#&gt; =================================================================</span></span></code></pre></div>
+<span><span class="co">#&gt; predict(x, newdata, prediction_time, horizon) makes dynamic predictions; x$trace shows whether the chain has settled.</span></span></code></pre></div>
 <p>For <code>edema</code>, the printed fit shows the coefficients of the
 latent score and the two thresholds between the three categories. Edema
 becomes more likely over follow-up (<code>year</code>) and the closer a
-patient is to the event (<code>years</code>). The last table is the
-joint covariance of the random effects: the edema intercept is
-positively correlated with the bilirubin intercept, so patients with
-more edema tend to have higher bilirubin.</p>
+patient is to the event (<code>I(exp(-years/5))</code>, which is larger
+the earlier the event, and its interaction with <code>year</code>).
+<code>fmi</code>, the fraction of missing information, is the share of
+each coefficient’s variance due to the unknown event times;
+<code>fit$trace</code> holds the estimates at every iteration, to check
+that the chain has settled.</p>
+<p>The joint covariance of the random effects, as correlations:</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cov2cor</a></span><span class="op">(</span><span class="va">fit</span><span class="op">$</span><span class="va">long_fit_all</span><span class="op">$</span><span class="va">Sigma_fit</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="co">#&gt;               (Intercept)_1 year_1 (Intercept)_2</span></span>
+<span><span class="co">#&gt; (Intercept)_1          1.00  -0.20          0.16</span></span>
+<span><span class="co">#&gt; year_1                -0.20   1.00          0.11</span></span>
+<span><span class="co">#&gt; (Intercept)_2          0.16   0.11          1.00</span></span></code></pre></div>
+<p>The edema intercept is positively correlated with the bilirubin
+intercept, so patients with more edema tend to have higher
+bilirubin.</p>
 <div class="section level3">
 <h3 id="a-binary-biomarker">A binary biomarker<a class="anchor" aria-label="anchor" href="#a-binary-biomarker"></a>
 </h3>
 <p>A two-level factor is a binary biomarker, fit the same way. Here
-<code>ascites</code> (<code>No</code>/<code>Yes</code>) is added as a
-third biomarker:</p>
+<code>ascites</code> (<code>No</code>/<code>Yes</code>) goes with
+bilirubin:</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">long_fit_3</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span></span>
-<span>  <span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">status3</span> <span class="op">==</span> <span class="fl">1</span>, <span class="op">]</span>,</span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">serBilir</span> <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">years</span> <span class="op">+</span> <span class="va">years</span><span class="op">:</span><span class="va">year</span>,</span>
-<span>       <span class="va">edema</span> <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">years</span> <span class="op">+</span> <span class="va">years</span><span class="op">:</span><span class="va">year</span>,</span>
-<span>       <span class="va">ascites</span> <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="va">years</span><span class="op">)</span>,</span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span>, <span class="op">~</span> <span class="fl">1</span> <span class="op">|</span> <span class="va">id</span>, <span class="op">~</span> <span class="fl">1</span> <span class="op">|</span> <span class="va">id</span><span class="op">)</span></span>
-<span><span class="op">)</span></span>
-<span><span class="va">long_fit_3</span><span class="op">$</span><span class="va">biomarker_type</span></span>
-<span><span class="co">#&gt; [1] "continuous" "ordinal"    "ordinal"</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cov2cor</a></span><span class="op">(</span><span class="va">long_fit_3</span><span class="op">$</span><span class="va">Sigma_fit</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span></span>
-<span><span class="co">#&gt;               (Intercept)_1 year_1 (Intercept)_2 (Intercept)_3</span></span>
-<span><span class="co">#&gt; (Intercept)_1          1.00  -0.19          0.18          0.17</span></span>
-<span><span class="co">#&gt; year_1                -0.19   1.00          0.07          0.31</span></span>
-<span><span class="co">#&gt; (Intercept)_2          0.18   0.07          1.00          0.85</span></span>
-<span><span class="co">#&gt; (Intercept)_3          0.17   0.31          0.85          1.00</span></span></code></pre></div>
-<p>Edema and ascites are strongly correlated (0.85): both reflect fluid
-retention.</p>
+<code class="sourceCode R"><span><span class="va">fit_binary</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitBJM.html">fitBJM</a></span><span class="op">(</span><span class="va">first</span>, <span class="va">pbc3</span>, <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">years</span>, <span class="va">status3</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>,</span>
+<span>                     <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">serBilir</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">year</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="va">years</span> <span class="op">/</span> <span class="fl">5</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>                          <span class="va">ascites</span> <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="va">years</span> <span class="op">/</span> <span class="fl">5</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>                     <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span>, <span class="op">~</span> <span class="fl">1</span> <span class="op">|</span> <span class="va">id</span><span class="op">)</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
+<span>                     form_conditional_cr <span class="op">=</span> <span class="va">status4</span> <span class="op">~</span> <span class="va">years</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>,</span>
+<span>                     method <span class="op">=</span> <span class="st">"sem"</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">fit_binary</span><span class="op">$</span><span class="va">long_fit_all</span><span class="op">$</span><span class="va">biomarker_type</span></span>
+<span><span class="co">#&gt; [1] "continuous" "ordinal"</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cov2cor</a></span><span class="op">(</span><span class="va">fit_binary</span><span class="op">$</span><span class="va">long_fit_all</span><span class="op">$</span><span class="va">Sigma_fit</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="co">#&gt;               (Intercept)_1 year_1 (Intercept)_2</span></span>
+<span><span class="co">#&gt; (Intercept)_1          1.00  -0.21          0.25</span></span>
+<span><span class="co">#&gt; year_1                -0.21   1.00          0.44</span></span>
+<span><span class="co">#&gt; (Intercept)_2          0.25   0.44          1.00</span></span></code></pre></div>
+<p>Patients with ascites tend to have higher bilirubin, and bilirubin
+that rises faster (correlations 0.25 with the bilirubin intercept and
+0.44 with its slope). Several ordinal biomarkers, such as
+<code>edema</code> and <code>ascites</code> together, go into one model
+the same way, at a cost (see “Things to watch for”).</p>
 </div>
 </div>
 <div class="section level2">
-<h2 id="predicting-the-event-risk-with-predictrisk">Predicting the event risk with <code>predictRisk()</code><a class="anchor" aria-label="anchor" href="#predicting-the-event-risk-with-predictrisk"></a>
+<h2 id="predicting-the-event-risk-with-predict">Predicting the event risk with <code>predict()</code><a class="anchor" aria-label="anchor" href="#predicting-the-event-risk-with-predict"></a>
 </h2>
 <p>Patient 2 had no edema at the first four visits, and controlled edema
 at the visit just before year 5:</p>
@@ -313,21 +320,13 @@ at the visit just before year 5:</p>
 <span><span class="co">#&gt; 5 0.9993429  0.00000000       none</span></span>
 <span><span class="co">#&gt; 6 2.1027270  0.64185389       none</span></span>
 <span><span class="co">#&gt; 7 4.9008871  0.95551145 controlled</span></span></code></pre></div>
-<p><code><a href="../reference/predictRisk.html">predictRisk()</a></code> is called as usual. With an ordinal
-biomarker, each patient’s likelihood includes the probability of their
-observed categories. With one ordinal random effect, as here, BJM
-computes it by numerical integration over that random effect, so the
-results are exact and the same on every run.</p>
+<p><code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> is called as usual. With an ordinal biomarker,
+each patient’s likelihood includes the probability of their observed
+categories. With one ordinal random effect, as here, BJM computes it by
+numerical integration over that random effect, so the results are exact
+and the same on every run.</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">risk</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/predictRisk.html">predictRisk</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">patient</span><span class="op">)</span>, <span class="va">long_fit</span>, <span class="va">survival_fit</span>,</span>
-<span>                    prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">3</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>                    survival_variable_all <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, survival_trans_function <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning: The longitudinal sub-model has 169 subjects, no more than the 169 with</span></span>
-<span><span class="co">#&gt; an event, while 46% of the 312 subjects in the survival sub-model are censored.</span></span>
-<span><span class="co">#&gt; Fitted on the events only, f(Y | T) extrapolates the event-time effect to the</span></span>
-<span><span class="co">#&gt; long event times of the censored, which can overestimate risk. fitBJM() fits it</span></span>
-<span><span class="co">#&gt; to every subject, the censored included. (Shown once per session;</span></span>
-<span><span class="co">#&gt; options(BJM.check_complete_case = FALSE) turns it off.)</span></span>
+<code class="sourceCode R"><span><span class="va">risk</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="va">patient</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="va">risk</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; =================================================================</span></span>
@@ -338,41 +337,38 @@ results are exact and the same on every run.</p>
 <span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  Subject Cause 1 Risk Cause 2 Risk Total Risk</span></span>
-<span><span class="co">#&gt;        2       0.4258       0.0182      0.444</span></span>
+<span><span class="co">#&gt;        2       0.4707       0.0165     0.4872</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; =================================================================</span></span></code></pre></div>
 <p>The categories matter. Had the last visit shown no edema, the
-predicted risk of death within three years would be about half as
+predicted risk of death within three years would be less than half as
 large:</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">no_edema</span> <span class="op">&lt;-</span> <span class="va">patient</span></span>
 <span><span class="va">no_edema</span><span class="op">$</span><span class="va">edema</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">no_edema</span><span class="op">)</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="st">"none"</span></span>
-<span><span class="va">risk_no_edema</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/predictRisk.html">predictRisk</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">no_edema</span>, <span class="va">no_edema</span><span class="op">)</span>, <span class="va">long_fit</span>, <span class="va">survival_fit</span>,</span>
-<span>                             prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">3</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>                             survival_variable_all <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, survival_trans_function <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">risk_no_edema</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="va">no_edema</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>observed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">risk</span><span class="op">$</span><span class="va">risk_prob_1</span><span class="op">)</span>, if_no_edema <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">risk_no_edema</span><span class="op">$</span><span class="va">risk_prob_1</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;    observed if_no_edema </span></span>
-<span><span class="co">#&gt;   0.4258237   0.2350548</span></span></code></pre></div>
+<span><span class="co">#&gt;   0.4706631   0.2084199</span></span></code></pre></div>
 <p>The categories in the prediction data are matched to those of the fit
 by their labels, so a character column or a factor with its levels in a
 different order works too; a category the model was not fit with is an
 error.</p>
 </div>
 <div class="section level2">
-<h2 id="predicting-the-future-category-with-predictlongitudinal">Predicting the future category with
-<code>predictLongitudinal()</code><a class="anchor" aria-label="anchor" href="#predicting-the-future-category-with-predictlongitudinal"></a>
+<h2 id="predicting-the-future-category-with-predicttype-longitudinal">Predicting the future category with
+<code>predict(type = "longitudinal")</code><a class="anchor" aria-label="anchor" href="#predicting-the-future-category-with-predicttype-longitudinal"></a>
 </h2>
-<p>For an ordinal biomarker, <code><a href="../reference/predictLongitudinal.html">predictLongitudinal()</a></code> predicts
-the probability of each category at
+<p>For an ordinal biomarker, <code>predict(type = "longitudinal")</code>
+predicts the probability of each category at
 <code>prediction_time + horizon</code>, for a patient still event-free
 then. Here for three patients, one year after year 3:</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">three</span> <span class="op">&lt;-</span> <span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">4</span>, <span class="fl">5</span><span class="op">)</span> <span class="op">&amp;</span> <span class="va">pbc3</span><span class="op">$</span><span class="va">year</span> <span class="op">&lt;=</span> <span class="fl">3</span>, <span class="op">]</span></span>
 <span><span class="va">three</span><span class="op">$</span><span class="va">years</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span>
 <span><span class="va">three</span><span class="op">$</span><span class="va">status4</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span>
-<span><span class="va">edema_pred</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/predictLongitudinal.html">predictLongitudinal</a></span><span class="op">(</span>bio_i <span class="op">=</span> <span class="fl">2</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">three</span>, <span class="va">three</span><span class="op">)</span>, <span class="va">long_fit</span>, <span class="va">survival_fit</span>,</span>
-<span>                                  prediction_time <span class="op">=</span> <span class="fl">3</span>, horizon <span class="op">=</span> <span class="fl">1</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>                                  survival_variable_all <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, survival_trans_function <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">edema_pred</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="va">three</span>, prediction_time <span class="op">=</span> <span class="fl">3</span>, horizon <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>                      type <span class="op">=</span> <span class="st">"longitudinal"</span>, bio_i <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
 <span><span class="va">edema_pred</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; =================================================================</span></span>
@@ -383,9 +379,9 @@ then. Here for three patients, one year after year 3:</p>
 <span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  Subject P(none) P(controlled) P(persistent) Most.likely</span></span>
-<span><span class="co">#&gt;        2  0.7851        0.1837        0.0313        none</span></span>
-<span><span class="co">#&gt;        4  0.0173        0.1992        0.7835  persistent</span></span>
-<span><span class="co">#&gt;        5  0.0947        0.4054        0.4999  persistent</span></span>
+<span><span class="co">#&gt;        2  0.8355        0.1464        0.0181        none</span></span>
+<span><span class="co">#&gt;        4  0.0208        0.2177        0.7615  persistent</span></span>
+<span><span class="co">#&gt;        5  0.0757        0.3887        0.5356  persistent</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;   P(.) = predicted probability of each category; Most.likely = its mode.</span></span>
 <span><span class="co">#&gt; </span></span>
@@ -398,20 +394,18 @@ code of the most likely category. <code><a href="https://rdrr.io/r/graphics/plot
 probabilities:</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">edema_pred</span><span class="op">)</span></span></code></pre></div>
-<p><img src="categorical-biomarkers_files/figure-html/plot-longitudinal-1.png" class="r-plt" alt="Bar charts of the predicted probabilities of no, controlled and persistent edema one year after year 3, one panel per patient: patient 2 most likely has none (about 0.79), patient 4 persistent (about 0.78), and patient 5 is split between controlled (0.41) and persistent (0.50)." width="100%"></p>
-<p>With <code>bio_i = NULL</code> every biomarker is predicted in one
-call, continuous and ordinal alike:</p>
+<p><img src="categorical-biomarkers_files/figure-html/plot-longitudinal-1.png" class="r-plt" alt="Bar charts of the predicted probabilities of no, controlled and persistent edema one year after year 3, one panel per patient: patient 2 most likely has none (about 0.84), patient 4 persistent (about 0.76), and patient 5 is split between controlled (0.39) and persistent (0.54)." width="100%"></p>
+<p>Without <code>bio_i</code> (or with <code>bio_i = NULL</code>) every
+biomarker is predicted in one call, continuous and ordinal alike:</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">both</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/predictLongitudinal.html">predictLongitudinal</a></span><span class="op">(</span>bio_i <span class="op">=</span> <span class="cn">NULL</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">three</span>, <span class="va">three</span><span class="op">)</span>, <span class="va">long_fit</span>, <span class="va">survival_fit</span>,</span>
-<span>                            prediction_time <span class="op">=</span> <span class="fl">3</span>, horizon <span class="op">=</span> <span class="fl">1</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>                            survival_variable_all <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, survival_trans_function <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">both</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="va">three</span>, prediction_time <span class="op">=</span> <span class="fl">3</span>, horizon <span class="op">=</span> <span class="fl">1</span>, type <span class="op">=</span> <span class="st">"longitudinal"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">both</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "serBilir" "edema"</span></span>
 <span><span class="va">both</span><span class="op">$</span><span class="va">edema</span><span class="op">$</span><span class="va">Y_density</span></span>
-<span><span class="co">#&gt;               2          4          5</span></span>
-<span><span class="co">#&gt; [1,] 0.78507044 0.01728125 0.09469616</span></span>
-<span><span class="co">#&gt; [2,] 0.18366320 0.19922645 0.40543314</span></span>
-<span><span class="co">#&gt; [3,] 0.03126594 0.78349229 0.49987070</span></span></code></pre></div>
+<span><span class="co">#&gt;               2          4         5</span></span>
+<span><span class="co">#&gt; [1,] 0.83546855 0.02081029 0.0756712</span></span>
+<span><span class="co">#&gt; [2,] 0.14643129 0.21771603 0.3887157</span></span>
+<span><span class="co">#&gt; [3,] 0.01809896 0.76147368 0.5356131</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="plotting-a-patients-predictions">Plotting a patient’s predictions<a class="anchor" aria-label="anchor" href="#plotting-a-patients-predictions"></a>
@@ -421,18 +415,14 @@ with <code>bio_his</code>, with its categories on the vertical axis, the
 risks of the two event types, and the predicted category probabilities
 as the horizon grows, as circles whose size is the probability:</p>
 <div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/predictPlot.html">predictPlot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">patient</span><span class="op">)</span>, <span class="va">long_fit</span>, <span class="va">survival_fit</span>,</span>
-<span>            prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">3</span>, <span class="fl">0.5</span><span class="op">)</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>            survival_variable_all <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, survival_trans_function <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/predictPlot.html">predictPlot</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">fit</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">3</span>, <span class="fl">0.5</span><span class="op">)</span>,</span>
 <span>            bio_his <span class="op">=</span> <span class="fl">2</span>, bio_pred <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span></code></pre></div>
-<p><img src="categorical-biomarkers_files/figure-html/predict-plot-1.png" class="r-plt" alt="Prediction plot for patient 2 at year 5 with edema on the vertical axis: no edema at the first four visits and controlled edema just before year 5; after year 5, circles show the predicted probabilities of each category up to year 8, with controlled and none most likely and persistent growing; the risk of death rises to about 0.43 by year 8 and that of transplantation stays near 0." width="100%"></p>
+<p><img src="categorical-biomarkers_files/figure-html/predict-plot-1.png" class="r-plt" alt="Prediction plot for patient 2 at year 5 with edema on the vertical axis: no edema at the first four visits and controlled edema just before year 5; after year 5, circles show the predicted probabilities of each category up to year 8, with controlled and none most likely and persistent growing; the risk of death rises to about 0.47 by year 8 and that of transplantation stays near 0." width="100%"></p>
 <p><code><a href="../reference/riskPlot.html">riskPlot()</a></code> moves the landmark instead; the risk of death
 rises when the edema appears:</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/riskPlot.html">riskPlot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">patient</span><span class="op">)</span>, <span class="va">long_fit</span>, <span class="va">survival_fit</span>,</span>
-<span>         prediction_time <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">3</span>, <span class="fl">4</span>, <span class="fl">5</span><span class="op">)</span>, bio_i <span class="op">=</span> <span class="fl">2</span>, horizon <span class="op">=</span> <span class="fl">1</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>         survival_variable_all <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, survival_trans_function <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p><img src="categorical-biomarkers_files/figure-html/risk-plot-1.png" class="r-plt" alt="Patient 2's edema history, none until year 2 and controlled just before year 5, with the predicted one-year risks of death and transplantation at landmarks 1 to 5; the risk of death stays below 0.05 until year 4 and rises to about 0.1 at year 5, and transplantation stays near 0." width="100%"></p>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/riskPlot.html">riskPlot</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">fit</span>, prediction_time <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">3</span>, <span class="fl">4</span>, <span class="fl">5</span><span class="op">)</span>, bio_i <span class="op">=</span> <span class="fl">2</span>, horizon <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
+<p><img src="categorical-biomarkers_files/figure-html/risk-plot-1.png" class="r-plt" alt="Patient 2's edema history, none until year 2 and controlled just before year 5, with the predicted one-year risks of death and transplantation at landmarks 1 to 5; the risk of death stays below 0.05 until year 4 and rises to about 0.14 at year 5, and transplantation stays near 0." width="100%"></p>
 </div>
 <div class="section level2">
 <h2 id="simulated-futures-with-simulatetrajectory">Simulated futures with <code>simulateTrajectory()</code><a class="anchor" aria-label="anchor" href="#simulated-futures-with-simulatetrajectory"></a>
@@ -440,23 +430,21 @@ rises when the edema appears:</p>
 <p>Simulated futures draw a latent score for the ordinal biomarker and
 cut it at the thresholds, so the draws are categories:</p>
 <div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">sims</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulateTrajectory.html">simulateTrajectory</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">patient</span><span class="op">)</span>, <span class="va">long_fit</span>, <span class="va">survival_fit</span>,</span>
-<span>                           prediction_time <span class="op">=</span> <span class="fl">5</span>, times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">5</span>, <span class="fl">10</span>, <span class="fl">0.5</span><span class="op">)</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>                           survival_variable_all <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, survival_trans_function <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<code class="sourceCode R"><span><span class="va">sims</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulateTrajectory.html">simulateTrajectory</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">fit</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">5</span>, <span class="fl">10</span>, <span class="fl">0.5</span><span class="op">)</span>,</span>
 <span>                           n_sim <span class="op">=</span> <span class="fl">300</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">sims</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"sim"</span>, <span class="st">"year"</span>, <span class="st">"serBilir"</span>, <span class="st">"edema"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   sim year serBilir      edema</span></span>
-<span><span class="co">#&gt; 1   1  5.0 1.336164 controlled</span></span>
-<span><span class="co">#&gt; 2   1  5.5 1.190082 controlled</span></span>
-<span><span class="co">#&gt; 3   1  6.0 1.941040 persistent</span></span>
-<span><span class="co">#&gt; 4   1  6.5 2.626985 persistent</span></span>
-<span><span class="co">#&gt; 5   1  7.0 2.095260 persistent</span></span>
-<span><span class="co">#&gt; 6   1  7.5       NA       &lt;NA&gt;</span></span></code></pre></div>
+<span><span class="co">#&gt; 1   1  5.0 1.628568       none</span></span>
+<span><span class="co">#&gt; 2   1  5.5 1.567010       none</span></span>
+<span><span class="co">#&gt; 3   1  6.0 1.698901       none</span></span>
+<span><span class="co">#&gt; 4   1  6.5 2.070443 controlled</span></span>
+<span><span class="co">#&gt; 5   1  7.0 1.863425       none</span></span>
+<span><span class="co">#&gt; 6   1  7.5 2.000646       none</span></span></code></pre></div>
 <p><code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> shows, at each time, the share of the draws still
 event-free in each category:</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">sims</span><span class="op">)</span></span></code></pre></div>
-<p><img src="categorical-biomarkers_files/figure-html/simulate-plot-1.png" class="r-plt" alt="Simulated futures of patient 2 from year 5 to 10 in two panels: for bilirubin, the observed values as points with simulated trajectories and a median rising from about 1 to 2; for edema, stacked bars of the share of draws in each category, with no edema falling from about half to about a quarter and persistent edema rising from about 0.1 to about 0.45." width="100%"></p>
+<p><img src="categorical-biomarkers_files/figure-html/simulate-plot-1.png" class="r-plt" alt="Simulated futures of patient 2 from year 5 to 10 in two panels: for bilirubin, the observed values as points with simulated trajectories and a median rising from about 0.9 to about 1.8; for edema, stacked bars of the share of draws in each category, with no edema falling from about half to around 0.4 and persistent edema rising from about 0.1 to about 0.15 (0.24 at year 10)." width="100%"></p>
 </div>
 <div class="section level2">
 <h2 id="things-to-watch-for">Things to watch for<a class="anchor" aria-label="anchor" href="#things-to-watch-for"></a>
@@ -472,8 +460,9 @@ biomarker.</li>
 built from the data at hand, not from the training data, so terms whose
 values depend on the other rows – orthogonal <code><a href="https://rdrr.io/r/stats/poly.html" class="external-link">poly()</a></code>,
 <code><a href="https://rdrr.io/r/splines/ns.html" class="external-link">splines::ns()</a></code>/<code>bs()</code>, <code><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor()</a></code> –
-give wrong predictions; <code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code> warns about them.
-Use <code>poly(..., raw = TRUE)</code>, <code>I(x^2)</code> or
+give wrong predictions; <code><a href="../reference/fitBJM.html">fitBJM()</a></code> and
+<code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code> warn about them. Use
+<code>poly(..., raw = TRUE)</code>, <code>I(x^2)</code> or
 <code><a href="https://rdrr.io/r/base/Log.html" class="external-link">log()</a></code> instead (see the <a href="nonlinear-terms.html">Nonlinear terms</a> article).</li>
 <li>
 <strong>Two or more ordinal random effects.</strong> The probability
@@ -481,9 +470,12 @@ of a patient’s observed categories is then computed by Monte Carlo
 (<code><a href="https://rdrr.io/pkg/mvtnorm/man/pmvnorm.html" class="external-link">mvtnorm::pmvnorm()</a></code>) instead of numerical integration, with
 an error in about the fourth significant digit (each patient’s draws use
 a fixed seed, so the results are still the same on every run), and
-predictions are several times slower. <code>n_cores</code> in
-<code><a href="../reference/predictRisk.html">predictRisk()</a></code> and <code><a href="../reference/predictLongitudinal.html">predictLongitudinal()</a></code>
-spreads the patients over several cores (on Linux and macOS).</li>
+predictions are several times slower. Fitting is slower too: on
+<code>pbc3</code>, adding <code>ascites</code> to the model with
+bilirubin and <code>edema</code> above made <code><a href="../reference/fitBJM.html">fitBJM()</a></code> take
+over half an hour instead of a minute. <code>n_cores</code> in
+<code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> spreads the patients over several cores (on Linux
+and macOS).</li>
 <li>
 <strong>Speed.</strong> That probability is needed at every point of
 the integration grid, so a prediction with an ordinal biomarker takes

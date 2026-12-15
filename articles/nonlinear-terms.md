@@ -2,14 +2,16 @@
 
 ## Overview
 
-[`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
-fits each biomarker’s fixed effects (`long_sub_fixed`) and random
-effects (`long_sub_random`) as ordinary
-[`nlme::lme()`](https://rdrr.io/pkg/nlme/man/lme.html) formulas, so any
-term `lme()` accepts – polynomials, splines, factors, interactions,
-log/sqrt transforms – can appear on the right-hand side. The one thing
-that matters for *correctness*, not just syntax, is whether a term’s
-basis depends on the data it is computed from:
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) takes
+each biomarker’s fixed effects (`long_sub_fixed`) and random effects
+(`long_sub_random`) as ordinary
+[`nlme::lme()`](https://rdrr.io/pkg/nlme/man/lme.html) formulas, as does
+[`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md),
+which [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+calls. So any term `lme()` accepts – polynomials, splines, factors,
+interactions, log/sqrt transforms – can appear on the right-hand side.
+The one thing that matters for *correctness*, not just syntax, is
+whether a term’s basis depends on the data it is computed from:
 
 - `poly(x, df, raw = TRUE)`, `I(x^2)`, `log(x)`, `sqrt(x)`, and their
   interactions compute the same value no matter what other rows are
@@ -18,16 +20,15 @@ basis depends on the data it is computed from:
   [`splines::ns()`](https://rdrr.io/r/splines/ns.html)/
   [`splines::bs()`](https://rdrr.io/r/splines/bs.html), and
   [`factor()`](https://rdrr.io/r/base/factor.html) instead compute their
-  basis/contrasts from *whatever data they are given*.
+  basis/contrasts from *whatever data they are given*. BJM only caches
+  and reuses the training-time basis for a **continuous** biomarker’s
+  `long_sub_fixed` formula. Everywhere else – `long_sub_random`, or an
+  **ordinal** biomarker’s `long_sub_fixed` – the design matrix is
+  rebuilt from a single patient’s rows at prediction time, so the basis
+  can silently disagree with the one the model was fit with.
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) and
   [`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
-  only caches and reuses the training-time basis for a **continuous**
-  biomarker’s `long_sub_fixed` formula. Everywhere else –
-  `long_sub_random`, or an **ordinal** biomarker’s `long_sub_fixed` –
-  the design matrix is rebuilt from a single patient’s rows at
-  prediction time, so the basis can silently disagree with the one the
-  model was fit with.
-  [`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
-  emits a warning whenever one of these appears somewhere it isn’t
+  emit a warning whenever one of these appears somewhere it isn’t
   cached.
 
 |  | continuous `long_sub_fixed` | ordinal `long_sub_fixed` | `long_sub_random` |
@@ -38,15 +39,30 @@ basis depends on the data it is computed from:
 This vignette walks through both groups on `pbc3`, shows what the
 warning looks like when a data-dependent term ends up somewhere unsafe,
 and finishes with a spline term carried all the way through to
-[`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md).
+[`predict()`](https://rdrr.io/r/stats/predict.html).
 
 ``` r
 
 library(BJM)
 #> Loading required package: survival
 data(pbc3)
-data_fit <- pbc3[pbc3$status3 == 1, ]
+first <- pbc3[!duplicated(pbc3$id), ]
+surv <- Surv(years, status3) ~ age + sex
 ```
+
+Every model below is fit to all 312 patients, the 143 censored ones
+included, whose event time
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+integrates over (see
+[`?fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)):
+`first` has one row per patient for the survival sub-model, `surv` is
+its formula, and `pbc3` has the visits. Every `long_sub_fixed` formula
+also has the event time `years`, which the backward joint model needs as
+a covariate. It enters linearly here, to keep the formulas short; with
+the censored patients in the fit, a bounded form such as
+`I(exp(-years / 5))` fits `pbc3` better and predicts better calibrated
+risks (see
+[`vignette("BJM-intro")`](https://wenhaoli18.github.io/BJM/articles/BJM-intro.md)).
 
 ## Terms that are always safe
 
@@ -59,8 +75,9 @@ columns regardless of what other data happen to be present:
 
 ``` r
 
-fit_poly_raw <- longitudinalSub(
-  data_fit, serBilir ~ poly(year, 2, raw = TRUE) + age + sex, ~ year | id
+fit_poly_raw <- fitBJM(
+  first, pbc3, surv,
+  serBilir ~ poly(year, 2, raw = TRUE) + age + sex + years, ~ year | id, time_variable = "year"
 )
 ```
 
@@ -70,8 +87,9 @@ about:
 
 ``` r
 
-fit_explicit <- longitudinalSub(
-  data_fit, serBilir ~ log(year + 1) + sqrt(year) + age + sex, ~ year | id
+fit_explicit <- fitBJM(
+  first, pbc3, surv,
+  serBilir ~ log(year + 1) + sqrt(year) + age + sex + years, ~ year | id, time_variable = "year"
 )
 ```
 
@@ -82,8 +100,9 @@ quadratic time trend differ by age:
 
 ``` r
 
-fit_interaction <- longitudinalSub(
-  data_fit, serBilir ~ year + I(year^2) * age + sex, ~ year | id
+fit_interaction <- fitBJM(
+  first, pbc3, surv,
+  serBilir ~ year + I(year^2) * age + sex + years, ~ year | id, time_variable = "year"
 )
 ```
 
@@ -93,18 +112,23 @@ fit_interaction <- longitudinalSub(
 
 Used in a continuous biomarker’s `long_sub_fixed`, these are fine: the
 basis `lme()` was fit with, and the factor levels observed in the full
-training data, are cached on the returned `longitudinalSub.BJM` object
-and reused both when estimating `Sigma_fit` and at prediction time –
-never recomputed from a smaller slice of data.
+training data, are cached on the fitted longitudinal sub-model and
+reused both when estimating `Sigma_fit` and at prediction time – never
+recomputed from a smaller slice of data.
+([`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+takes them from its starting fit, on the patients with an event, and
+keeps them through the fit.)
 
 ``` r
 
-fit_orthogonal_poly <- longitudinalSub(
-  data_fit, serBilir ~ year + poly(age, 2) + factor(sex), ~ year | id
+fit_orthogonal_poly <- fitBJM(
+  first, pbc3, surv,
+  serBilir ~ year + poly(age, 2) + factor(sex) + years, ~ year | id, time_variable = "year"
 )
 
-fit_ns <- longitudinalSub(
-  data_fit, serBilir ~ splines::ns(year, df = 3) + age + sex, ~ year | id
+fit_ns <- fitBJM(
+  first, pbc3, surv,
+  serBilir ~ splines::ns(year, df = 3) + age + sex + years, ~ year | id, time_variable = "year"
 )
 ```
 
@@ -114,13 +138,14 @@ The same [`splines::ns()`](https://rdrr.io/r/splines/ns.html) term in
 `long_sub_random` – instead of `long_sub_fixed` – is not cached, because
 `long_sub_random`’s design matrix is always rebuilt from whatever rows
 are at hand.
-[`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
-warns rather than silently risking a basis mismatch:
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) warns
+rather than silently risking a basis mismatch:
 
 ``` r
 
-fit_ns_random <- longitudinalSub(
-  data_fit, serBilir ~ year + age + sex, ~ splines::ns(year, df = 2) | id
+fit_ns_random <- fitBJM(
+  first, pbc3, surv,
+  serBilir ~ year + age + sex + years, ~ splines::ns(year, df = 2) | id, time_variable = "year"
 )
 #> Warning: `long_sub_random[[1]]` uses splines::ns(year, df = 2). Its
 #> basis/contrasts depend on the data it is computed from, and for this formula
@@ -148,17 +173,23 @@ safe, including in `long_sub_random`:
 
 ``` r
 
-data_fit_trans <- data_fit
-data_fit_trans$Tyears1 <- abs(data_fit_trans$years - 1)
+pbc3_trans <- pbc3
+pbc3_trans$Tyears1 <- abs(pbc3_trans$years - 1)
 
-fit_trans <- longitudinalSub(
-  data_fit_trans, serBilir ~ year + Tyears1 + age + sex, ~ year | id
+fit_trans <- fitBJM(
+  first, pbc3_trans, surv,
+  serBilir ~ year + Tyears1 + age + sex, ~ year | id, time_variable = "year",
+  survival_variable_all = list("Tyears1"),
+  survival_trans_function = list(function(x) abs(x - 1))
 )
 ```
 
-Prediction must recompute the column for every candidate event time, so
-name it and its function: `survival_variable_all = list("Tyears1")`,
-`survival_trans_function = list(function(x) abs(x - 1))`.
+The fit, for a censored patient, and every prediction recompute the
+column at each candidate event time, so name it and its function, as in
+`survival_variable_all` and `survival_trans_function` above. (A censored
+patient’s own value, computed from the censoring time, is not used.)
+[`predict()`](https://rdrr.io/r/stats/predict.html) takes both from the
+fit.
 
 ## Backward-time terms with `backwardTimeBasis()`
 
@@ -183,54 +214,33 @@ long_sub_fixed_u
 #> serBilir ~ year + age + sex + years + I(abs(years - year - 1)) + 
 #>     I(abs(years - year - 3))
 
-fit_u <- longitudinalSub(data_fit, long_sub_fixed_u, ~ year | id)
+fit_u <- fitBJM(first, pbc3, surv, long_sub_fixed_u, ~ year | id, time_variable = "year")
 ```
 
 These terms are stateless, like `I(x^2)`, so they are safe. They also
 need no `survival_variable_all`/`survival_trans_function` entries. At
-each integration grid point of the event time, the prediction functions
-set `years` to the grid value and rebuild the fixed-effects design from
-the formula, so each row’s `abs(years - year - c)` uses that row’s own
-visit time. Use these terms in `long_sub_fixed` only. In
-`long_sub_random`, the design is built from the patient’s rows without
-the grid value of `years`.
+each candidate event time, the fit (for a censored patient) and the
+predictions set `years` to that value and rebuild the fixed-effects
+design from the formula, so each row’s `abs(years - year - c)` uses that
+row’s own visit time; beyond the follow-up,
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) holds
+the backward time at its cap (see `event_time_cap` in
+[`?fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)). Use
+these terms in `long_sub_fixed` only. In `long_sub_random`, the design
+is built from the patient’s rows without the candidate value of `years`.
 
 ## Putting it together: a spline term through to prediction
 
 The cached-basis guarantee above means a spline fixed effect is not just
 safe to *fit* – predictions built on it are exactly as valid as with a
-linear term. `years` has to appear in `long_sub_fixed` as well (the
-convention every BJM formula follows, so the model can be evaluated at
-the grid of remaining-survival-time values
-[`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
-integrates over):
+linear term. The spline fit from above, `fit_ns`, goes straight to
+[`predict()`](https://rdrr.io/r/stats/predict.html), which evaluates the
+model at every candidate event time (`years`) it integrates over:
 
 ``` r
 
-fit_spline <- longitudinalSub(
-  data_fit, serBilir ~ splines::ns(year, df = 3) + age + sex + years, ~ year | id
-)
-
-data_survival_fitting <- pbc3[!duplicated(pbc3$id), ]
-survival_fit <- survivalSub(
-  data_survival_fitting,
-  form_marginal_surv = Surv(years, status3) ~ age + sex,
-  form_conditional_cr = NULL
-)
-
 data_predict <- pbc3[pbc3$id == 2 & pbc3$year <= 5, ]
-risk <- predictRisk(
-  data_predict, fit_spline, survival_fit,
-  prediction_time = 5, horizon = 1, time_variable = "year",
-  survival_variable_all = list(), survival_trans_function = list(),
-  bandcount1 = 10, bandcount2 = 20
-)
-#> Warning: The longitudinal sub-model has 169 subjects, no more than the 169 with
-#> an event, while 46% of the 312 subjects in the survival sub-model are censored.
-#> Fitted on the events only, f(Y | T) extrapolates the event-time effect to the
-#> long event times of the censored, which can overestimate risk. fitBJM() fits it
-#> to every subject, the censored included. (Shown once per session;
-#> options(BJM.check_complete_case = FALSE) turns it off.)
+risk <- predict(fit_ns, newdata = data_predict, prediction_time = 5, horizon = 1)
 risk
 #> 
 #> =================================================================
@@ -241,13 +251,14 @@ risk
 #> -----------------------------------------------------------------
 #> 
 #>  Subject Risk Prob
-#>        2     0.091
+#>        2    0.0479
 #> 
 #> =================================================================
 ```
 
 See
 [`vignette("BJM-intro", package = "BJM")`](https://wenhaoli18.github.io/BJM/articles/BJM-intro.md)
-for the full four-step pipeline, and
+for a full analysis with
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md), and
 [`?longitudinalSub`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
 for the complete list of nonlinear-term examples shown there.

@@ -88,14 +88,15 @@
 <div class="section level2">
 <h2 id="overview">Overview<a class="anchor" aria-label="anchor" href="#overview"></a>
 </h2>
-<p><code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code> fits each biomarker’s fixed effects
+<p><code><a href="../reference/fitBJM.html">fitBJM()</a></code> takes each biomarker’s fixed effects
 (<code>long_sub_fixed</code>) and random effects
 (<code>long_sub_random</code>) as ordinary <code><a href="https://rdrr.io/pkg/nlme/man/lme.html" class="external-link">nlme::lme()</a></code>
-formulas, so any term <code>lme()</code> accepts – polynomials, splines,
-factors, interactions, log/sqrt transforms – can appear on the
-right-hand side. The one thing that matters for <em>correctness</em>,
-not just syntax, is whether a term’s basis depends on the data it is
-computed from:</p>
+formulas, as does <code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code>, which
+<code><a href="../reference/fitBJM.html">fitBJM()</a></code> calls. So any term <code>lme()</code> accepts –
+polynomials, splines, factors, interactions, log/sqrt transforms – can
+appear on the right-hand side. The one thing that matters for
+<em>correctness</em>, not just syntax, is whether a term’s basis depends
+on the data it is computed from:</p>
 <ul>
 <li>
 <code>poly(x, df, raw = TRUE)</code>, <code>I(x^2)</code>,
@@ -106,15 +107,15 @@ always safe, everywhere.</li>
 <code>poly(x, df)</code> in its default <strong>orthogonal</strong>
 mode, <code><a href="https://rdrr.io/r/splines/ns.html" class="external-link">splines::ns()</a></code>/ <code><a href="https://rdrr.io/r/splines/bs.html" class="external-link">splines::bs()</a></code>, and
 <code><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor()</a></code> instead compute their basis/contrasts from
-<em>whatever data they are given</em>. <code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code>
-only caches and reuses the training-time basis for a
-<strong>continuous</strong> biomarker’s <code>long_sub_fixed</code>
-formula. Everywhere else – <code>long_sub_random</code>, or an
-<strong>ordinal</strong> biomarker’s <code>long_sub_fixed</code> – the
-design matrix is rebuilt from a single patient’s rows at prediction
-time, so the basis can silently disagree with the one the model was fit
-with. <code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code> emits a warning whenever one of
-these appears somewhere it isn’t cached.</li>
+<em>whatever data they are given</em>. BJM only caches and reuses the
+training-time basis for a <strong>continuous</strong> biomarker’s
+<code>long_sub_fixed</code> formula. Everywhere else –
+<code>long_sub_random</code>, or an <strong>ordinal</strong> biomarker’s
+<code>long_sub_fixed</code> – the design matrix is rebuilt from a single
+patient’s rows at prediction time, so the basis can silently disagree
+with the one the model was fit with. <code><a href="../reference/fitBJM.html">fitBJM()</a></code> and
+<code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code> emit a warning whenever one of these
+appears somewhere it isn’t cached.</li>
 </ul>
 <table class="table">
 <colgroup>
@@ -155,12 +156,24 @@ these appears somewhere it isn’t cached.</li>
 <p>This vignette walks through both groups on <code>pbc3</code>, shows
 what the warning looks like when a data-dependent term ends up somewhere
 unsafe, and finishes with a spline term carried all the way through to
-<code><a href="../reference/predictRisk.html">predictRisk()</a></code>.</p>
+<code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://wenhaoli18.github.io/BJM/">BJM</a></span><span class="op">)</span></span>
 <span><span class="co">#&gt; Loading required package: survival</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">pbc3</span><span class="op">)</span></span>
-<span><span class="va">data_fit</span> <span class="op">&lt;-</span> <span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">status3</span> <span class="op">==</span> <span class="fl">1</span>, <span class="op">]</span></span></code></pre></div>
+<span><span class="va">first</span> <span class="op">&lt;-</span> <span class="va">pbc3</span><span class="op">[</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/duplicated.html" class="external-link">duplicated</a></span><span class="op">(</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span><span class="op">)</span>, <span class="op">]</span></span>
+<span><span class="va">surv</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">years</span>, <span class="va">status3</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span></span></code></pre></div>
+<p>Every model below is fit to all 312 patients, the 143 censored ones
+included, whose event time <code><a href="../reference/fitBJM.html">fitBJM()</a></code> integrates over (see
+<code><a href="../reference/fitBJM.html">?fitBJM</a></code>): <code>first</code> has one row per patient for
+the survival sub-model, <code>surv</code> is its formula, and
+<code>pbc3</code> has the visits. Every <code>long_sub_fixed</code>
+formula also has the event time <code>years</code>, which the backward
+joint model needs as a covariate. It enters linearly here, to keep the
+formulas short; with the censored patients in the fit, a bounded form
+such as <code>I(exp(-years / 5))</code> fits <code>pbc3</code> better
+and predicts better calibrated risks (see
+<code><a href="../articles/BJM-intro.html">vignette("BJM-intro")</a></code>).</p>
 </div>
 <div class="section level2">
 <h2 id="terms-that-are-always-safe">Terms that are always safe<a class="anchor" aria-label="anchor" href="#terms-that-are-always-safe"></a>
@@ -173,15 +186,17 @@ unsafe, and finishes with a spline term carried all the way through to
 (unlike the default <code><a href="https://rdrr.io/r/stats/poly.html" class="external-link">poly()</a></code>) it computes the same columns
 regardless of what other data happen to be present:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">fit_poly_raw</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span></span>
-<span>  <span class="va">data_fit</span>, <span class="va">serBilir</span> <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/stats/poly.html" class="external-link">poly</a></span><span class="op">(</span><span class="va">year</span>, <span class="fl">2</span>, raw <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>, <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span></span>
+<code class="sourceCode R"><span><span class="va">fit_poly_raw</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitBJM.html">fitBJM</a></span><span class="op">(</span></span>
+<span>  <span class="va">first</span>, <span class="va">pbc3</span>, <span class="va">surv</span>,</span>
+<span>  <span class="va">serBilir</span> <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/stats/poly.html" class="external-link">poly</a></span><span class="op">(</span><span class="va">year</span>, <span class="fl">2</span>, raw <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">years</span>, <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span>, time_variable <span class="op">=</span> <span class="st">"year"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 <p><code>I(x^2)</code>, <code>log(x)</code>, and <code>sqrt(x)</code>
 are even simpler – each is just an ordinary arithmetic transform of one
 column, with nothing to disagree about:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">fit_explicit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span></span>
-<span>  <span class="va">data_fit</span>, <span class="va">serBilir</span> <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">year</span> <span class="op">+</span> <span class="fl">1</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="va">year</span><span class="op">)</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>, <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span></span>
+<code class="sourceCode R"><span><span class="va">fit_explicit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitBJM.html">fitBJM</a></span><span class="op">(</span></span>
+<span>  <span class="va">first</span>, <span class="va">pbc3</span>, <span class="va">surv</span>,</span>
+<span>  <span class="va">serBilir</span> <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">year</span> <span class="op">+</span> <span class="fl">1</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="va">year</span><span class="op">)</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">years</span>, <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span>, time_variable <span class="op">=</span> <span class="st">"year"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
@@ -190,8 +205,9 @@ column, with nothing to disagree about:</p>
 <p>Interactions of safe terms are themselves safe – e.g. letting the
 quadratic time trend differ by age:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">fit_interaction</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span></span>
-<span>  <span class="va">data_fit</span>, <span class="va">serBilir</span> <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I</a></span><span class="op">(</span><span class="va">year</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span> <span class="op">*</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>, <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span></span>
+<code class="sourceCode R"><span><span class="va">fit_interaction</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitBJM.html">fitBJM</a></span><span class="op">(</span></span>
+<span>  <span class="va">first</span>, <span class="va">pbc3</span>, <span class="va">surv</span>,</span>
+<span>  <span class="va">serBilir</span> <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I</a></span><span class="op">(</span><span class="va">year</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span> <span class="op">*</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">years</span>, <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span>, time_variable <span class="op">=</span> <span class="st">"year"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 </div>
 </div>
@@ -205,17 +221,21 @@ quadratic time trend differ by age:</p>
 </h3>
 <p>Used in a continuous biomarker’s <code>long_sub_fixed</code>, these
 are fine: the basis <code>lme()</code> was fit with, and the factor
-levels observed in the full training data, are cached on the returned
-<code>longitudinalSub.BJM</code> object and reused both when estimating
+levels observed in the full training data, are cached on the fitted
+longitudinal sub-model and reused both when estimating
 <code>Sigma_fit</code> and at prediction time – never recomputed from a
-smaller slice of data.</p>
+smaller slice of data. (<code><a href="../reference/fitBJM.html">fitBJM()</a></code> takes them from its
+starting fit, on the patients with an event, and keeps them through the
+fit.)</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">fit_orthogonal_poly</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span></span>
-<span>  <span class="va">data_fit</span>, <span class="va">serBilir</span> <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/poly.html" class="external-link">poly</a></span><span class="op">(</span><span class="va">age</span>, <span class="fl">2</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">sex</span><span class="op">)</span>, <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span></span>
+<code class="sourceCode R"><span><span class="va">fit_orthogonal_poly</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitBJM.html">fitBJM</a></span><span class="op">(</span></span>
+<span>  <span class="va">first</span>, <span class="va">pbc3</span>, <span class="va">surv</span>,</span>
+<span>  <span class="va">serBilir</span> <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/poly.html" class="external-link">poly</a></span><span class="op">(</span><span class="va">age</span>, <span class="fl">2</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">sex</span><span class="op">)</span> <span class="op">+</span> <span class="va">years</span>, <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span>, time_variable <span class="op">=</span> <span class="st">"year"</span></span>
 <span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">fit_ns</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span></span>
-<span>  <span class="va">data_fit</span>, <span class="va">serBilir</span> <span class="op">~</span> <span class="fu">splines</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/splines/ns.html" class="external-link">ns</a></span><span class="op">(</span><span class="va">year</span>, df <span class="op">=</span> <span class="fl">3</span><span class="op">)</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>, <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span></span>
+<span><span class="va">fit_ns</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitBJM.html">fitBJM</a></span><span class="op">(</span></span>
+<span>  <span class="va">first</span>, <span class="va">pbc3</span>, <span class="va">surv</span>,</span>
+<span>  <span class="va">serBilir</span> <span class="op">~</span> <span class="fu">splines</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/splines/ns.html" class="external-link">ns</a></span><span class="op">(</span><span class="va">year</span>, df <span class="op">=</span> <span class="fl">3</span><span class="op">)</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">years</span>, <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span>, time_variable <span class="op">=</span> <span class="st">"year"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 </div>
 </div>
@@ -225,12 +245,12 @@ smaller slice of data.</p>
 <p>The same <code><a href="https://rdrr.io/r/splines/ns.html" class="external-link">splines::ns()</a></code> term in
 <code>long_sub_random</code> – instead of <code>long_sub_fixed</code> –
 is not cached, because <code>long_sub_random</code>’s design matrix is
-always rebuilt from whatever rows are at hand.
-<code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code> warns rather than silently risking a
-basis mismatch:</p>
+always rebuilt from whatever rows are at hand. <code><a href="../reference/fitBJM.html">fitBJM()</a></code>
+warns rather than silently risking a basis mismatch:</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">fit_ns_random</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span></span>
-<span>  <span class="va">data_fit</span>, <span class="va">serBilir</span> <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>, <span class="op">~</span> <span class="fu">splines</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/splines/ns.html" class="external-link">ns</a></span><span class="op">(</span><span class="va">year</span>, df <span class="op">=</span> <span class="fl">2</span><span class="op">)</span> <span class="op">|</span> <span class="va">id</span></span>
+<code class="sourceCode R"><span><span class="va">fit_ns_random</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitBJM.html">fitBJM</a></span><span class="op">(</span></span>
+<span>  <span class="va">first</span>, <span class="va">pbc3</span>, <span class="va">surv</span>,</span>
+<span>  <span class="va">serBilir</span> <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">years</span>, <span class="op">~</span> <span class="fu">splines</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/splines/ns.html" class="external-link">ns</a></span><span class="op">(</span><span class="va">year</span>, df <span class="op">=</span> <span class="fl">2</span><span class="op">)</span> <span class="op">|</span> <span class="va">id</span>, time_variable <span class="op">=</span> <span class="st">"year"</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; Warning: `long_sub_random[[1]]` uses splines::ns(year, df = 2). Its</span></span>
 <span><span class="co">#&gt; basis/contrasts depend on the data it is computed from, and for this formula</span></span>
@@ -254,16 +274,21 @@ patient-specific data at prediction time the same way
 an ordinary numeric column by the time <code>long_sub_fixed</code> sees
 it – always safe, including in <code>long_sub_random</code>:</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">data_fit_trans</span> <span class="op">&lt;-</span> <span class="va">data_fit</span></span>
-<span><span class="va">data_fit_trans</span><span class="op">$</span><span class="va">Tyears1</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">data_fit_trans</span><span class="op">$</span><span class="va">years</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">pbc3_trans</span> <span class="op">&lt;-</span> <span class="va">pbc3</span></span>
+<span><span class="va">pbc3_trans</span><span class="op">$</span><span class="va">Tyears1</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">pbc3_trans</span><span class="op">$</span><span class="va">years</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">fit_trans</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span></span>
-<span>  <span class="va">data_fit_trans</span>, <span class="va">serBilir</span> <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="va">Tyears1</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>, <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span></span>
+<span><span class="va">fit_trans</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitBJM.html">fitBJM</a></span><span class="op">(</span></span>
+<span>  <span class="va">first</span>, <span class="va">pbc3_trans</span>, <span class="va">surv</span>,</span>
+<span>  <span class="va">serBilir</span> <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="va">Tyears1</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>, <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
+<span>  survival_variable_all <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"Tyears1"</span><span class="op">)</span>,</span>
+<span>  survival_trans_function <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">x</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<p>Prediction must recompute the column for every candidate event time,
-so name it and its function:
-<code>survival_variable_all = list("Tyears1")</code>,
-<code>survival_trans_function = list(function(x) abs(x - 1))</code>.</p>
+<p>The fit, for a censored patient, and every prediction recompute the
+column at each candidate event time, so name it and its function, as in
+<code>survival_variable_all</code> and
+<code>survival_trans_function</code> above. (A censored patient’s own
+value, computed from the censoring time, is not used.)
+<code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> takes both from the fit.</p>
 </div>
 <div class="section level2">
 <h2 id="backward-time-terms-with-backwardtimebasis">Backward-time terms with <code>backwardTimeBasis()</code><a class="anchor" aria-label="anchor" href="#backward-time-terms-with-backwardtimebasis"></a>
@@ -288,53 +313,31 @@ cut point <code>c</code>:</p>
 <span><span class="co">#&gt; serBilir ~ year + age + sex + years + I(abs(years - year - 1)) + </span></span>
 <span><span class="co">#&gt;     I(abs(years - year - 3))</span></span>
 <span></span>
-<span><span class="va">fit_u</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span><span class="va">data_fit</span>, <span class="va">long_sub_fixed_u</span>, <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span><span class="op">)</span></span></code></pre></div>
+<span><span class="va">fit_u</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitBJM.html">fitBJM</a></span><span class="op">(</span><span class="va">first</span>, <span class="va">pbc3</span>, <span class="va">surv</span>, <span class="va">long_sub_fixed_u</span>, <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span>, time_variable <span class="op">=</span> <span class="st">"year"</span><span class="op">)</span></span></code></pre></div>
 <p>These terms are stateless, like <code>I(x^2)</code>, so they are
 safe. They also need no
 <code>survival_variable_all</code>/<code>survival_trans_function</code>
-entries. At each integration grid point of the event time, the
-prediction functions set <code>years</code> to the grid value and
-rebuild the fixed-effects design from the formula, so each row’s
-<code>abs(years - year - c)</code> uses that row’s own visit time. Use
+entries. At each candidate event time, the fit (for a censored patient)
+and the predictions set <code>years</code> to that value and rebuild the
+fixed-effects design from the formula, so each row’s
+<code>abs(years - year - c)</code> uses that row’s own visit time;
+beyond the follow-up, <code><a href="../reference/fitBJM.html">fitBJM()</a></code> holds the backward time at
+its cap (see <code>event_time_cap</code> in <code><a href="../reference/fitBJM.html">?fitBJM</a></code>). Use
 these terms in <code>long_sub_fixed</code> only. In
 <code>long_sub_random</code>, the design is built from the patient’s
-rows without the grid value of <code>years</code>.</p>
+rows without the candidate value of <code>years</code>.</p>
 </div>
 <div class="section level2">
 <h2 id="putting-it-together-a-spline-term-through-to-prediction">Putting it together: a spline term through to prediction<a class="anchor" aria-label="anchor" href="#putting-it-together-a-spline-term-through-to-prediction"></a>
 </h2>
 <p>The cached-basis guarantee above means a spline fixed effect is not
 just safe to <em>fit</em> – predictions built on it are exactly as valid
-as with a linear term. <code>years</code> has to appear in
-<code>long_sub_fixed</code> as well (the convention every BJM formula
-follows, so the model can be evaluated at the grid of
-remaining-survival-time values <code><a href="../reference/predictRisk.html">predictRisk()</a></code> integrates
-over):</p>
+as with a linear term. The spline fit from above, <code>fit_ns</code>,
+goes straight to <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>, which evaluates the model at
+every candidate event time (<code>years</code>) it integrates over:</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">fit_spline</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span></span>
-<span>  <span class="va">data_fit</span>, <span class="va">serBilir</span> <span class="op">~</span> <span class="fu">splines</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/splines/ns.html" class="external-link">ns</a></span><span class="op">(</span><span class="va">year</span>, df <span class="op">=</span> <span class="fl">3</span><span class="op">)</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">years</span>, <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span></span>
-<span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">data_survival_fitting</span> <span class="op">&lt;-</span> <span class="va">pbc3</span><span class="op">[</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/duplicated.html" class="external-link">duplicated</a></span><span class="op">(</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span><span class="op">)</span>, <span class="op">]</span></span>
-<span><span class="va">survival_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/survivalSub.html">survivalSub</a></span><span class="op">(</span></span>
-<span>  <span class="va">data_survival_fitting</span>,</span>
-<span>  form_marginal_surv <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">years</span>, <span class="va">status3</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>,</span>
-<span>  form_conditional_cr <span class="op">=</span> <span class="cn">NULL</span></span>
-<span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">data_predict</span> <span class="op">&lt;-</span> <span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span> <span class="op">==</span> <span class="fl">2</span> <span class="op">&amp;</span> <span class="va">pbc3</span><span class="op">$</span><span class="va">year</span> <span class="op">&lt;=</span> <span class="fl">5</span>, <span class="op">]</span></span>
-<span><span class="va">risk</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/predictRisk.html">predictRisk</a></span><span class="op">(</span></span>
-<span>  <span class="va">data_predict</span>, <span class="va">fit_spline</span>, <span class="va">survival_fit</span>,</span>
-<span>  prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">1</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>  survival_variable_all <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, survival_trans_function <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
-<span>  bandcount1 <span class="op">=</span> <span class="fl">10</span>, bandcount2 <span class="op">=</span> <span class="fl">20</span></span>
-<span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning: The longitudinal sub-model has 169 subjects, no more than the 169 with</span></span>
-<span><span class="co">#&gt; an event, while 46% of the 312 subjects in the survival sub-model are censored.</span></span>
-<span><span class="co">#&gt; Fitted on the events only, f(Y | T) extrapolates the event-time effect to the</span></span>
-<span><span class="co">#&gt; long event times of the censored, which can overestimate risk. fitBJM() fits it</span></span>
-<span><span class="co">#&gt; to every subject, the censored included. (Shown once per session;</span></span>
-<span><span class="co">#&gt; options(BJM.check_complete_case = FALSE) turns it off.)</span></span>
+<code class="sourceCode R"><span><span class="va">data_predict</span> <span class="op">&lt;-</span> <span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span> <span class="op">==</span> <span class="fl">2</span> <span class="op">&amp;</span> <span class="va">pbc3</span><span class="op">$</span><span class="va">year</span> <span class="op">&lt;=</span> <span class="fl">5</span>, <span class="op">]</span></span>
+<span><span class="va">risk</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit_ns</span>, newdata <span class="op">=</span> <span class="va">data_predict</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">risk</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; =================================================================</span></span>
@@ -345,12 +348,12 @@ over):</p>
 <span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  Subject Risk Prob</span></span>
-<span><span class="co">#&gt;        2     0.091</span></span>
+<span><span class="co">#&gt;        2    0.0479</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; =================================================================</span></span></code></pre></div>
-<p>See <code><a href="../articles/BJM-intro.html">vignette("BJM-intro", package = "BJM")</a></code> for the full
-four-step pipeline, and <code><a href="../reference/longitudinalSub.html">?longitudinalSub</a></code> for the complete
-list of nonlinear-term examples shown there.</p>
+<p>See <code><a href="../articles/BJM-intro.html">vignette("BJM-intro", package = "BJM")</a></code> for a full
+analysis with <code><a href="../reference/fitBJM.html">fitBJM()</a></code>, and <code><a href="../reference/longitudinalSub.html">?longitudinalSub</a></code>
+for the complete list of nonlinear-term examples shown there.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

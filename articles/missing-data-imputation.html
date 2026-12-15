@@ -87,11 +87,14 @@
     
 <p>Follow-up is rarely complete: a visit happens but one lab is not
 drawn, or a biomarker is only measured for some patients.
-<code><a href="../reference/imputeLongitudinal.html">imputeLongitudinal()</a></code> fills in the missing biomarker values
-before the longitudinal sub-models are fit, and
-<code><a href="../reference/poolLongitudinalSub.html">poolLongitudinalSub()</a></code> combines the fits to several
-completions. This article starts with the question that comes first:
-<strong>do you need to impute at all?</strong> Often you do not.</p>
+<code><a href="../reference/fitBJM.html">fitBJM()</a></code> needs no imputation for this: it fits the model to
+every value that was measured, for every patient, the censored ones
+included. <code><a href="../reference/imputeLongitudinal.html">imputeLongitudinal()</a></code> fills in missing biomarker
+values for the other route, a <code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code> fit to the
+patients with an event, and <code><a href="../reference/poolLongitudinalSub.html">poolLongitudinalSub()</a></code> combines
+the fits to several completions. This article starts with the question
+that comes first: <strong>do you need to impute at all?</strong> Usually
+you do not.</p>
 <table class="table">
 <colgroup>
 <col width="50%">
@@ -103,14 +106,18 @@ completions. This article starts with the question that comes first:
 </tr></thead>
 <tbody>
 <tr class="odd">
+<td>Fit, leaving out the missing values</td>
+<td><code><a href="../reference/fitBJM.html">fitBJM()</a></code></td>
+</tr>
+<tr class="even">
 <td>Fill in missing biomarker values (one or several completions)</td>
 <td><code><a href="../reference/imputeLongitudinal.html">imputeLongitudinal()</a></code></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Fit each completion</td>
 <td><code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Combine the fits (Rubin’s rules) into one, also for prediction</td>
 <td><code><a href="../reference/poolLongitudinalSub.html">poolLongitudinalSub()</a></code></td>
 </tr>
@@ -120,36 +127,164 @@ completions. This article starts with the question that comes first:
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://wenhaoli18.github.io/BJM/">BJM</a></span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">pbc3</span><span class="op">)</span></span></code></pre></div>
 <div class="section level2">
-<h2 id="what-bjm-does-without-imputation">What BJM does without imputation<a class="anchor" aria-label="anchor" href="#what-bjm-does-without-imputation"></a>
+<h2 id="what-fitbjm-does-with-missing-values">What <code>fitBJM()</code> does with missing values<a class="anchor" aria-label="anchor" href="#what-fitbjm-does-with-missing-values"></a>
 </h2>
-<p>Without imputation, <code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code> fits each
-biomarker’s linear mixed model by maximum likelihood on every visit at
-which <em>that</em> biomarker was measured. Under the usual assumption
-that values are <strong>missing at random</strong> (whether a value is
-missing depends only on what is observed), this is already a valid
-analysis: the mixed model uses each patient’s observed values, and
-nothing is gained by filling in the others with values drawn from the
-same model.</p>
-<p>Only one part of the fit uses complete cases: the joint covariance of
-the random effects across biomarkers, <code>Sigma_fit</code>, which
-every prediction uses, is estimated from the patients with at least one
-value of <em>every</em> biomarker. A patient who never had some
-biomarker measured is left out of it. This is what imputation can
-recover.</p>
+<p><code><a href="../reference/fitBJM.html">fitBJM()</a></code> fits each biomarker’s linear mixed model by
+maximum likelihood on every visit at which <em>that</em> biomarker was
+measured, and it estimates the joint covariance of the random effects
+across biomarkers, <code>Sigma_fit</code>, which every prediction uses,
+from every patient: a patient who never had some biomarker measured
+still contributes through the others. With the censored patients, whose
+unknown event time it integrates over (see the <a href="censored-subjects.html">Censored subjects</a> article), this is
+the maximum-likelihood fit to everything observed. Under the usual
+assumption that values are <strong>missing at random</strong> (whether a
+value is missing depends only on what is observed), it is a valid
+analysis, and nothing is gained by filling in the missing values with
+draws from the same model.</p>
+<p>To illustrate, we delete albumin for 30% of the patients. The event
+time enters the models through
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mi>T</mi><mi>/</mi><mn>5</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\exp(-T/5)</annotation></semantics></math>,
+as in <code><a href="../articles/BJM-intro.html">vignette("BJM-intro")</a></code>:</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">first</span> <span class="op">&lt;-</span> <span class="va">pbc3</span><span class="op">[</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/duplicated.html" class="external-link">duplicated</a></span><span class="op">(</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span><span class="op">)</span>, <span class="op">]</span></span>
+<span><span class="va">fixed</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>serBilir <span class="op">=</span> <span class="va">serBilir</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">year</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="va">years</span> <span class="op">/</span> <span class="fl">5</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>              albumin  <span class="op">=</span> <span class="va">albumin</span>  <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">year</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="va">years</span> <span class="op">/</span> <span class="fl">5</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">random</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>serBilir <span class="op">=</span> <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span>, albumin <span class="op">=</span> <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">never</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample</a></span><span class="op">(</span><span class="va">first</span><span class="op">$</span><span class="va">id</span>, <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fl">0.3</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">first</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">whole</span> <span class="op">&lt;-</span> <span class="va">pbc3</span></span>
+<span><span class="va">whole</span><span class="op">$</span><span class="va">albumin</span><span class="op">[</span><span class="va">whole</span><span class="op">$</span><span class="va">id</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="va">never</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span></code></pre></div>
+<p>The missing values need no special handling; the fit is the usual
+one:</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_complete</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitBJM.html">fitBJM</a></span><span class="op">(</span><span class="va">first</span>, <span class="va">pbc3</span>, <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">years</span>, <span class="va">status3</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>, <span class="va">fixed</span>, <span class="va">random</span>,</span>
+<span>                       time_variable <span class="op">=</span> <span class="st">"year"</span><span class="op">)</span></span>
+<span><span class="va">fit_missing</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitBJM.html">fitBJM</a></span><span class="op">(</span><span class="va">first</span>, <span class="va">whole</span>, <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">years</span>, <span class="va">status3</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>, <span class="va">fixed</span>, <span class="va">random</span>,</span>
+<span>                      time_variable <span class="op">=</span> <span class="st">"year"</span><span class="op">)</span></span>
+<span><span class="va">summarise</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">f</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>albumin_intercept_var <span class="op">=</span> <span class="va">f</span><span class="op">$</span><span class="va">Sigma_fit</span><span class="op">[</span><span class="fl">3</span>, <span class="fl">3</span><span class="op">]</span>,</span>
+<span>                           albumin_event_time <span class="op">=</span> <span class="fu">nlme</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/nlme/man/fixed.effects.html" class="external-link">fixef</a></span><span class="op">(</span><span class="va">f</span><span class="op">$</span><span class="va">lfit</span><span class="op">[[</span><span class="fl">2</span><span class="op">]</span><span class="op">]</span><span class="op">)</span><span class="op">[[</span><span class="st">"I(exp(-years/5))"</span><span class="op">]</span><span class="op">]</span>,</span>
+<span>                           cor_intercepts <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cov2cor</a></span><span class="op">(</span><span class="va">f</span><span class="op">$</span><span class="va">Sigma_fit</span><span class="op">)</span><span class="op">[</span><span class="fl">1</span>, <span class="fl">3</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span>complete_data <span class="op">=</span> <span class="fu">summarise</span><span class="op">(</span><span class="va">fit_complete</span><span class="op">$</span><span class="va">long_fit_all</span><span class="op">)</span>,</span>
+<span>            albumin_missing <span class="op">=</span> <span class="fu">summarise</span><span class="op">(</span><span class="va">fit_missing</span><span class="op">$</span><span class="va">long_fit_all</span><span class="op">)</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
+<span><span class="co">#&gt;                 albumin_intercept_var albumin_event_time cor_intercepts</span></span>
+<span><span class="co">#&gt; complete_data                   0.071             -0.792         -0.217</span></span>
+<span><span class="co">#&gt; albumin_missing                 0.066             -0.846         -0.214</span></span></code></pre></div>
+<p>The albumin random-intercept variance, its event-time coefficient (of
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mi>T</mi><mi>/</mi><mn>5</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\exp(-T/5)</annotation></semantics></math>)
+and the correlation between the bilirubin and albumin random intercepts
+stay close to those of the complete data. One deletion is noisy, so we
+repeated it, 20 times for each of three patterns, and compared the
+predicted 2-year risks at year 3 of the 245 patients event-free then
+(each predicted from their complete history) with those of the
+complete-data fit. The prediction error is the mean absolute difference;
+the risks average 0.14.</p>
+<table class="table">
+<colgroup>
+<col width="25%">
+<col width="25%">
+<col width="25%">
+<col width="25%">
+</colgroup>
+<thead><tr class="header">
+<th>Missing</th>
+<th>Prediction error</th>
+<th>Albumin intercept variance</th>
+<th>Albumin event-time coefficient</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>nothing (complete data)</td>
+<td></td>
+<td>0.071</td>
+<td>-0.792</td>
+</tr>
+<tr class="even">
+<td>15% of visits miss each biomarker</td>
+<td>0.0039</td>
+<td>0.072</td>
+<td>-0.791</td>
+</tr>
+<tr class="odd">
+<td>30% of patients never had albumin</td>
+<td>0.0066</td>
+<td>0.070</td>
+<td>-0.770</td>
+</tr>
+<tr class="even">
+<td>50% of patients never had albumin</td>
+<td>0.0085</td>
+<td>0.070</td>
+<td>-0.795</td>
+</tr>
+</tbody>
+</table>
+<p>The estimates stay centred on the complete-data ones, and the
+prediction error stays under 0.01 even with half of the patients missing
+albumin, because every patient contributes to <code>Sigma_fit</code>.
+The script is in <code>simulations/missing-data</code> of the <a href="https://github.com/wenhaoli18/BJM" class="external-link">source repository</a>.</p>
+<p>A patient’s own history is used as observed, missing values and all:
+<code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> drops a missing value and keeps the rest of the
+visit. It does need at least one value of every biomarker up to
+<code>prediction_time</code>: a patient with none of some biomarker gets
+no prediction (<code>NA</code>, with a warning), so predict for them
+with a model without that biomarker.</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">patient</span> <span class="op">&lt;-</span> <span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span> <span class="op">==</span> <span class="fl">2</span> <span class="op">&amp;</span> <span class="va">pbc3</span><span class="op">$</span><span class="va">year</span> <span class="op">&lt;=</span> <span class="fl">5</span>, <span class="op">]</span></span>
+<span><span class="va">patient</span><span class="op">$</span><span class="va">years</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span>
+<span><span class="va">patient</span><span class="op">$</span><span class="va">albumin</span><span class="op">[</span><span class="fl">2</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span>
+<span><span class="va">risk</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit_missing</span>, newdata <span class="op">=</span> <span class="va">patient</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="va">risk</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; =================================================================</span></span>
+<span><span class="co">#&gt;  Dynamic Prediction - Event Risk</span></span>
+<span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
+<span><span class="co">#&gt;   Competing risks   : No</span></span>
+<span><span class="co">#&gt;   Subjects          : 1</span></span>
+<span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;  Subject Risk Prob</span></span>
+<span><span class="co">#&gt;        2     0.156</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; =================================================================</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="do-you-need-to-impute-a-simulation">Do you need to impute? A simulation<a class="anchor" aria-label="anchor" href="#do-you-need-to-impute-a-simulation"></a>
+<h2 id="imputing-for-a-longitudinalsub-fit">Imputing for a <code>longitudinalSub()</code> fit<a class="anchor" aria-label="anchor" href="#imputing-for-a-longitudinalsub-fit"></a>
 </h2>
-<p>To find out, we took the <code>pbc3</code> patients with an event,
-deleted biomarker values at random, and compared each method’s
-predictions with those of the fit to the complete data. Each method’s
-fits to the completed data sets were pooled with
+<p><code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code> fits the longitudinal sub-model to the
+patients with an event. It, too, fits each biomarker’s mixed model on
+every visit at which that biomarker was measured, but it estimates
+<code>Sigma_fit</code> from the patients with at least one value of
+<em>every</em> biomarker: a patient who never had some biomarker
+measured is left out of it. This is what imputation can recover.
+Imputation is also worth it when values are missing for reasons recorded
+in variables that are <em>not</em> in the model (auxiliary variables):
+add them to the formulas used for imputation, then fit the model without
+them.</p>
+<p><code><a href="../reference/imputeLongitudinal.html">imputeLongitudinal()</a></code> treats the event time
+<code>years</code> as an ordinary covariate, so it is meant for the
+patients with an event: a censored patient’s <code>years</code> is only
+the end of their follow-up. The completed data sets go to
+<code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code>, not to <code><a href="../reference/fitBJM.html">fitBJM()</a></code>, and the
+model then leaves out the censored patients, with the bias that brings
+(see the <a href="censored-subjects.html">Censored subjects</a>
+article).</p>
+<div class="section level3">
+<h3 id="do-you-need-to-impute-a-simulation">Do you need to impute? A simulation<a class="anchor" aria-label="anchor" href="#do-you-need-to-impute-a-simulation"></a>
+</h3>
+<p>To find out whether imputation helps a <code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code>
+fit, we took the <code>pbc3</code> patients with an event, deleted
+biomarker values completely at random (independently of everything), and
+compared each method’s predictions with those of the fit to the complete
+data. Each method’s fits to the completed data sets were pooled with
 <code><a href="../reference/poolLongitudinalSub.html">poolLongitudinalSub()</a></code> (multiple imputation, 5 completions).
 The prediction error is the mean absolute difference, over 245 patients
 event-free at year 3, between the predicted 2-year risks and those of
-the complete-data fit; averages over 20 random deletions. In the
-complete data, the albumin random-intercept variance is 0.072 and the
-albumin <code>years</code> (event-time) coefficient 0.078.</p>
+the complete-data fit; averages over 20 random deletions. The models had
+the event time entering linearly
+(<code>year + age + sex + years + years:year</code>); in the complete
+data, the albumin random-intercept variance is 0.072 and the albumin
+<code>years</code> (event-time) coefficient 0.078.</p>
 <table class="table">
 <colgroup>
 <col width="20%">
@@ -288,7 +423,7 @@ albumin <code>years</code> (event-time) coefficient 0.078.</p>
 <p>What this shows:</p>
 <ul>
 <li>
-<strong>With visits missing values at random, do not
+<strong>With visits missing values completely at random, do not
 impute.</strong> No method beat the analysis without imputation; the
 mixed-model imputation tied it.</li>
 <li>
@@ -303,26 +438,31 @@ between patients (the albumin intercept variance), and with
 <code>history = TRUE</code> they also biased the event-time coefficient,
 the link between the biomarker and the event that every BJM prediction
 rests on.</li>
+<li>
+<strong>When whether a value is missing depends on another
+biomarker</strong> (still missing at random), the analysis without
+imputation is biased: <code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code> fits one mixed
+model per biomarker, which does not see the biomarker that the
+missingness depends on. In a simulation in which a third of one
+biomarker’s values were missing depending on the other biomarker at the
+same visit (<code>mar.R</code> in
+<code>simulations/missing-data</code>), its event-time coefficient
+differed from that of the complete-data fit by 4% without imputation and
+1% with <code>method = "mixed"</code>, and its time slope by 10% and 5%.
+<code><a href="../reference/fitBJM.html">fitBJM()</a></code>, which fits the biomarkers jointly, was
+unbiased.</li>
 </ul>
-<p>Imputation is also worth it when values are missing for reasons
-recorded in variables that are <em>not</em> in the model (auxiliary
-variables): add them to the formulas used for imputation, then fit the
-model without them.</p>
 </div>
-<div class="section level2">
-<h2 id="imputing-with-the-mixed-model">Imputing with the mixed model<a class="anchor" aria-label="anchor" href="#imputing-with-the-mixed-model"></a>
-</h2>
-<p>To illustrate, we delete albumin for 30% of the patients:</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">fixed</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>serBilir <span class="op">=</span> <span class="va">serBilir</span> <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">years</span> <span class="op">+</span> <span class="va">years</span><span class="op">:</span><span class="va">year</span>,</span>
-<span>              albumin  <span class="op">=</span> <span class="va">albumin</span>  <span class="op">~</span> <span class="va">year</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">years</span> <span class="op">+</span> <span class="va">years</span><span class="op">:</span><span class="va">year</span><span class="op">)</span></span>
-<span><span class="va">random</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>serBilir <span class="op">=</span> <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span>, albumin <span class="op">=</span> <span class="op">~</span> <span class="va">year</span> <span class="op">|</span> <span class="va">id</span><span class="op">)</span></span>
-<span><span class="va">complete</span> <span class="op">&lt;-</span> <span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">status3</span> <span class="op">==</span> <span class="fl">1</span>, <span class="op">]</span></span>
-<span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
-<span><span class="va">never</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">complete</span><span class="op">$</span><span class="va">id</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fl">0.3</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">complete</span><span class="op">$</span><span class="va">id</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">whole</span> <span class="op">&lt;-</span> <span class="va">complete</span></span>
-<span><span class="va">whole</span><span class="op">$</span><span class="va">albumin</span><span class="op">[</span><span class="va">whole</span><span class="op">$</span><span class="va">id</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="va">never</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span></code></pre></div>
+<div class="section level3">
+<h3 id="imputing-with-the-mixed-model">Imputing with the mixed model<a class="anchor" aria-label="anchor" href="#imputing-with-the-mixed-model"></a>
+</h3>
+<p>We keep the deletion above, for the patients with an event; the share
+of them who never had albumin:</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">complete</span> <span class="op">&lt;-</span> <span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">status3</span> <span class="op">==</span> <span class="fl">1</span>, <span class="op">]</span></span>
+<span><span class="va">events</span> <span class="op">&lt;-</span> <span class="va">whole</span><span class="op">[</span><span class="va">whole</span><span class="op">$</span><span class="va">status3</span> <span class="op">==</span> <span class="fl">1</span>, <span class="op">]</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">events</span><span class="op">$</span><span class="va">id</span><span class="op">)</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="va">never</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 0.3017751</span></span></code></pre></div>
 <p><code><a href="../reference/imputeLongitudinal.html">imputeLongitudinal()</a></code> takes the same data and formulas as
 <code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code>, plus the visit-time variable. With the
 default <code>method = "mixed"</code>, it fits that same multivariate
@@ -332,8 +472,8 @@ the other biomarkers through <code>Sigma_fit</code>. For each completion
 the model’s parameters are first drawn from their approximate posterior,
 so the completions also carry the uncertainty about the fit. It needs no
 extra package and takes a second or two.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">imputed</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/imputeLongitudinal.html">imputeLongitudinal</a></span><span class="op">(</span><span class="va">whole</span>, <span class="va">fixed</span>, <span class="va">random</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">imputed</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/imputeLongitudinal.html">imputeLongitudinal</a></span><span class="op">(</span><span class="va">events</span>, <span class="va">fixed</span>, <span class="va">random</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
 <span>                              impute <span class="op">=</span> <span class="st">"multiple"</span>, n_imputations <span class="op">=</span> <span class="fl">5</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">imputed</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "data_fit_all"      "data_fit_all_list" "diagnostics"</span></span></code></pre></div>
@@ -341,80 +481,83 @@ extra package and takes a second or two.</p>
 each a list with one data frame per biomarker, ready for
 <code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code> with the same formulas. Fit each, and
 pool the fits:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">imputed</span><span class="op">$</span><span class="va">data_fit_all_list</span>, <span class="kw">function</span><span class="op">(</span><span class="va">d</span><span class="op">)</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span><span class="va">d</span>, <span class="va">fixed</span>, <span class="va">random</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">pooled</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/poolLongitudinalSub.html">poolLongitudinalSub</a></span><span class="op">(</span><span class="va">fits</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">pooled</span><span class="op">$</span><span class="va">pooled</span><span class="op">$</span><span class="va">albumin</span>, <span class="fl">4</span><span class="op">)</span></span>
-<span><span class="co">#&gt;             estimate std_error      df statistic p_value    riv    fmi</span></span>
-<span><span class="co">#&gt; (Intercept)   3.6317    0.2169 17.8601   16.7407  0.0000 0.8583 0.5135</span></span>
-<span><span class="co">#&gt; year         -0.2065    0.0285 57.6136   -7.2350  0.0000 0.3309 0.2734</span></span>
-<span><span class="co">#&gt; age          -0.0065    0.0027 58.9846   -2.4365  0.0179 0.2397 0.2194</span></span>
-<span><span class="co">#&gt; sex          -0.2135    0.0976 13.2395   -2.1885  0.0471 1.0112 0.5640</span></span>
-<span><span class="co">#&gt; years         0.0745    0.0111 33.5488    6.7271  0.0000 0.4103 0.3297</span></span>
-<span><span class="co">#&gt; year:years    0.0084    0.0037 66.9882    2.2413  0.0283 0.2965 0.2507</span></span></code></pre></div>
+<span><span class="co">#&gt;                       estimate std_error      df statistic p_value    riv</span></span>
+<span><span class="co">#&gt; (Intercept)             4.2923    0.1959 15.3270   21.9134  0.0000 0.9982</span></span>
+<span><span class="co">#&gt; age                    -0.0044    0.0031 14.1402   -1.4354  0.1729 0.9418</span></span>
+<span><span class="co">#&gt; sex                    -0.1986    0.0893 13.3131   -2.2237  0.0441 1.0051</span></span>
+<span><span class="co">#&gt; year                   -0.0826    0.0245 47.2921   -3.3740  0.0015 0.3829</span></span>
+<span><span class="co">#&gt; I(exp(-years/5))       -0.9907    0.1458 15.4191   -6.7963  0.0000 0.8600</span></span>
+<span><span class="co">#&gt; year:I(exp(-years/5))  -0.2021    0.0800 24.8926   -2.5281  0.0182 0.6367</span></span>
+<span><span class="co">#&gt;                          fmi</span></span>
+<span><span class="co">#&gt; (Intercept)           0.5542</span></span>
+<span><span class="co">#&gt; age                   0.5451</span></span>
+<span><span class="co">#&gt; sex                   0.5624</span></span>
+<span><span class="co">#&gt; year                  0.3056</span></span>
+<span><span class="co">#&gt; I(exp(-years/5))      0.5207</span></span>
+<span><span class="co">#&gt; year:I(exp(-years/5)) 0.4328</span></span></code></pre></div>
 <p><code>fmi</code>, the fraction of missing information, is the share
 of a coefficient’s variance that is due to the missing values.
 <code>pooled$long_fit_all</code> is a fit for prediction: the pooled
 fixed effects, and the averages of the fits’ residual variances and
 <code>Sigma_fit</code>. Compared with the complete-data fit and the fit
 without imputation:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">fit_complete</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span><span class="va">complete</span>, <span class="va">fixed</span>, <span class="va">random</span><span class="op">)</span></span>
-<span><span class="va">fit_none</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span><span class="va">whole</span>, <span class="va">fixed</span>, <span class="va">random</span><span class="op">)</span></span>
-<span><span class="va">summarise</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">f</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>albumin_intercept_var <span class="op">=</span> <span class="va">f</span><span class="op">$</span><span class="va">Sigma_fit</span><span class="op">[</span><span class="fl">3</span>, <span class="fl">3</span><span class="op">]</span>,</span>
-<span>                           albumin_years <span class="op">=</span> <span class="fu">nlme</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/nlme/man/fixed.effects.html" class="external-link">fixef</a></span><span class="op">(</span><span class="va">f</span><span class="op">$</span><span class="va">lfit</span><span class="op">[[</span><span class="fl">2</span><span class="op">]</span><span class="op">]</span><span class="op">)</span><span class="op">[[</span><span class="st">"years"</span><span class="op">]</span><span class="op">]</span>,</span>
-<span>                           cor_intercepts <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cov2cor</a></span><span class="op">(</span><span class="va">f</span><span class="op">$</span><span class="va">Sigma_fit</span><span class="op">)</span><span class="op">[</span><span class="fl">1</span>, <span class="fl">3</span><span class="op">]</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span>complete_data <span class="op">=</span> <span class="fu">summarise</span><span class="op">(</span><span class="va">fit_complete</span><span class="op">)</span>, no_imputation <span class="op">=</span> <span class="fu">summarise</span><span class="op">(</span><span class="va">fit_none</span><span class="op">)</span>,</span>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit_events_complete</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span><span class="va">complete</span>, <span class="va">fixed</span>, <span class="va">random</span><span class="op">)</span></span>
+<span><span class="va">fit_events_none</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span><span class="va">events</span>, <span class="va">fixed</span>, <span class="va">random</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span>complete_data <span class="op">=</span> <span class="fu">summarise</span><span class="op">(</span><span class="va">fit_events_complete</span><span class="op">)</span>,</span>
+<span>            no_imputation <span class="op">=</span> <span class="fu">summarise</span><span class="op">(</span><span class="va">fit_events_none</span><span class="op">)</span>,</span>
 <span>            mixed_imputation <span class="op">=</span> <span class="fu">summarise</span><span class="op">(</span><span class="va">pooled</span><span class="op">$</span><span class="va">long_fit_all</span><span class="op">)</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
-<span><span class="co">#&gt;                  albumin_intercept_var albumin_years cor_intercepts</span></span>
-<span><span class="co">#&gt; complete_data                    0.072         0.078         -0.227</span></span>
-<span><span class="co">#&gt; no_imputation                    0.083         0.078         -0.258</span></span>
-<span><span class="co">#&gt; mixed_imputation                 0.088         0.074         -0.315</span></span></code></pre></div>
-<p>A single deletion like this one is noisy: here neither fit is clearly
-closer to the complete data than the other. The simulation above, which
+<span><span class="co">#&gt;                  albumin_intercept_var albumin_event_time cor_intercepts</span></span>
+<span><span class="co">#&gt; complete_data                    0.074             -0.967         -0.212</span></span>
+<span><span class="co">#&gt; no_imputation                    0.064             -1.013         -0.202</span></span>
+<span><span class="co">#&gt; mixed_imputation                 0.062             -0.991         -0.247</span></span></code></pre></div>
+<p>A single deletion like this one is noisy: here neither fit is closer
+to the complete data on every count. The simulation above, which
 averages over 20 deletions, is what the advice rests on.</p>
 <p><code>diagnostics</code> compares, for each biomarker, the observed
 values with the imputed ones (the means of the draws), and with a
 classical baseline (each biomarker regressed on the covariates):</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">d</span> <span class="op">&lt;-</span> <span class="va">imputed</span><span class="op">$</span><span class="va">diagnostics</span><span class="op">$</span><span class="va">albumin</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span>mixed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">deep_generative</span><span class="op">)</span>, baseline <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">classical_baseline</span><span class="op">)</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt;          n_observed n_imputed observed_mean observed_sd imputed_mean imputed_sd</span></span>
-<span><span class="co">#&gt; mixed           628       244         3.238       0.534        3.179      0.372</span></span>
-<span><span class="co">#&gt; baseline        628       244         3.238       0.534        3.207      0.290</span></span></code></pre></div>
+<span><span class="co">#&gt; mixed           562       310         3.213       0.509        3.226      0.402</span></span>
+<span><span class="co">#&gt; baseline        562       310         3.213       0.509        3.217      0.317</span></span></code></pre></div>
+</div>
 <div class="section level3">
 <h3 id="predicting-with-an-imputed-fit">Predicting with an imputed fit<a class="anchor" aria-label="anchor" href="#predicting-with-an-imputed-fit"></a>
 </h3>
-<p>The pooled fit is used for prediction like any other. Only the data
-the models are fit on are imputed; a patient’s own history is used as
-observed, missing values and all (<code><a href="../reference/predictRisk.html">predictRisk()</a></code> drops a
-missing value and keeps the rest of the visit):</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">survival_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/survivalSub.html">survivalSub</a></span><span class="op">(</span><span class="va">pbc3</span><span class="op">[</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/duplicated.html" class="external-link">duplicated</a></span><span class="op">(</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span><span class="op">)</span>, <span class="op">]</span>, <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">years</span>, <span class="va">status3</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>, <span class="cn">NULL</span><span class="op">)</span></span>
-<span><span class="va">patient</span> <span class="op">&lt;-</span> <span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span> <span class="op">==</span> <span class="fl">2</span> <span class="op">&amp;</span> <span class="va">pbc3</span><span class="op">$</span><span class="va">year</span> <span class="op">&lt;=</span> <span class="fl">5</span>, <span class="op">]</span></span>
-<span><span class="va">patient</span><span class="op">$</span><span class="va">years</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span>
-<span><span class="va">patient</span><span class="op">$</span><span class="va">albumin</span><span class="op">[</span><span class="fl">2</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span>
-<span><span class="fu"><a href="../reference/predictRisk.html">predictRisk</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">patient</span><span class="op">)</span>, <span class="va">pooled</span><span class="op">$</span><span class="va">long_fit_all</span>, <span class="va">survival_fit</span>,</span>
-<span>            prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">2</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>            survival_variable_all <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, survival_trans_function <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
+<p>The pooled fit is used for prediction like any other
+<code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code> fit, with a survival sub-model from
+<code><a href="../reference/survivalSub.html">survivalSub()</a></code>. Only the data the models are fit on are
+imputed; the patient’s own history is used as observed, as above:</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">survival_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/survivalSub.html">survivalSub</a></span><span class="op">(</span><span class="va">first</span>, <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">years</span>, <span class="va">status3</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>, <span class="cn">NULL</span><span class="op">)</span></span>
+<span><span class="va">risk_pooled</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/predictRisk.html">predictRisk</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">patient</span><span class="op">)</span>, <span class="va">pooled</span><span class="op">$</span><span class="va">long_fit_all</span>, <span class="va">survival_fit</span>,</span>
+<span>                           prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">2</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
+<span>                           survival_variable_all <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>, survival_trans_function <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Warning: The longitudinal sub-model has 169 subjects, no more than the 169 with</span></span>
 <span><span class="co">#&gt; an event, while 46% of the 312 subjects in the survival sub-model are censored.</span></span>
 <span><span class="co">#&gt; Fitted on the events only, f(Y | T) extrapolates the event-time effect to the</span></span>
 <span><span class="co">#&gt; long event times of the censored, which can overestimate risk. fitBJM() fits it</span></span>
 <span><span class="co">#&gt; to every subject, the censored included. (Shown once per session;</span></span>
 <span><span class="co">#&gt; options(BJM.check_complete_case = FALSE) turns it off.)</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; =================================================================</span></span>
-<span><span class="co">#&gt;  Dynamic Prediction - Event Risk</span></span>
-<span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
-<span><span class="co">#&gt;   Competing risks   : No</span></span>
-<span><span class="co">#&gt;   Subjects          : 1</span></span>
-<span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;  Subject Risk Prob</span></span>
-<span><span class="co">#&gt;        2    0.1531</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; =================================================================</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>fitBJM <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">risk</span><span class="op">$</span><span class="va">risk_prob_1</span><span class="op">)</span>, imputed_events_only <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">risk_pooled</span><span class="op">$</span><span class="va">risk_prob_1</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;              fitBJM imputed_events_only </span></span>
+<span><span class="co">#&gt;           0.1560284           0.1082149</span></span></code></pre></div>
+<p><code><a href="../reference/predictRisk.html">predictRisk()</a></code> warns that the longitudinal sub-model was
+fit to the patients with an event only, and its risk for this patient is
+about a third lower than that of <code><a href="../reference/fitBJM.html">fitBJM()</a></code> above. Without
+the censored patients, the model learns the event-time effect from the
+early events alone and extrapolates it to their long event times. With
+the bounded form used here, such a fit’s risks are about right on
+average on <code>pbc3</code>, but in simulations its individual risks
+were much less accurate than those of <code><a href="../reference/fitBJM.html">fitBJM()</a></code> (see the <a href="censored-subjects.html">Censored subjects</a> article). Imputation
+does not change that; it only fills in biomarker values.</p>
 </div>
 <div class="section level3">
 <h3 id="one-completion-or-several">One completion or several<a class="anchor" aria-label="anchor" href="#one-completion-or-several"></a>
@@ -444,16 +587,16 @@ longitudinal data they did not do better than the mixed model, and could
 bias the model. They need the <strong>torch</strong> package and its
 backend (<code>install.packages("torch")</code>, then
 <code><a href="https://torch.mlverse.org/docs/reference/install_torch.html" class="external-link">torch::install_torch()</a></code>).</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">torch_available</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"torch"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op">&amp;&amp;</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/Logic.html" class="external-link">isTRUE</a></span><span class="op">(</span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu">torch</span><span class="fu">::</span><span class="fu"><a href="https://torch.mlverse.org/docs/reference/torch_is_installed.html" class="external-link">torch_is_installed</a></span><span class="op">(</span><span class="op">)</span>, error <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">imputed_miwae</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/imputeLongitudinal.html">imputeLongitudinal</a></span><span class="op">(</span><span class="va">whole</span>, <span class="va">fixed</span>, <span class="va">random</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">imputed_miwae</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/imputeLongitudinal.html">imputeLongitudinal</a></span><span class="op">(</span><span class="va">events</span>, <span class="va">fixed</span>, <span class="va">random</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
 <span>                                    method <span class="op">=</span> <span class="st">"miwae"</span>, impute <span class="op">=</span> <span class="st">"multiple"</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">fits_miwae</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">imputed_miwae</span><span class="op">$</span><span class="va">data_fit_all_list</span>, <span class="kw">function</span><span class="op">(</span><span class="va">d</span><span class="op">)</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span><span class="va">d</span>, <span class="va">fixed</span>, <span class="va">random</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu">summarise</span><span class="op">(</span><span class="fu"><a href="../reference/poolLongitudinalSub.html">poolLongitudinalSub</a></span><span class="op">(</span><span class="va">fits_miwae</span><span class="op">)</span><span class="op">$</span><span class="va">long_fit_all</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
-<span><span class="co">#&gt; albumin_intercept_var         albumin_years        cor_intercepts </span></span>
-<span><span class="co">#&gt;                 0.064                 0.081                -0.274</span></span></code></pre></div>
+<span><span class="co">#&gt; albumin_intercept_var    albumin_event_time        cor_intercepts </span></span>
+<span><span class="co">#&gt;                 0.046                -0.963                -0.290</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="things-to-watch-for">Things to watch for<a class="anchor" aria-label="anchor" href="#things-to-watch-for"></a>
@@ -463,11 +606,20 @@ backend (<code>install.packages("torch")</code>, then
 <strong>Missing at random.</strong> Every method assumes that
 whether a value is missing depends only on what is observed. A lab
 skipped because the patient was too ill breaks this, and no imputation
-fixes it.</li>
+fixes it. When it depends on another biomarker, <code><a href="../reference/fitBJM.html">fitBJM()</a></code>
+stays unbiased, while a <code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code> fit needs
+<code>method = "mixed"</code> imputation and is still slightly off (see
+the simulation above).</li>
 <li>
 <strong>Only biomarkers are imputed.</strong> The covariates of the
 formulas and the visit times must be complete, and the biomarkers
 continuous.</li>
+<li>
+<strong>Censored patients.</strong>
+<code><a href="../reference/imputeLongitudinal.html">imputeLongitudinal()</a></code> treats the event time as a covariate,
+so impute the patients with an event only. For an analysis that includes
+the censored patients, fit <code><a href="../reference/fitBJM.html">fitBJM()</a></code> without
+imputation.</li>
 <li>
 <strong>Check on your own data.</strong> Delete some observed values
 at random, impute them, and compare with what was deleted and with the
