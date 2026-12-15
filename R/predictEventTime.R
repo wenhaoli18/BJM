@@ -106,9 +106,11 @@ predictEventTime <- function(data_predict_all, long_fit_all, survival_fit_all, p
     total <- rowSums(cum)
     at <- match(s + horizons, all_edges)
     list(cdf = total[at], cif = if (has_cr) lapply(seq_len(ncol(cum)), function(d) cum[at, d]),
+         ### a quantile in the open cell beyond the grid is Inf (the grid
+         ### used to stop there, so the tail's mass went to earlier times)
          quantile = vapply(probs, function(p) {
            j <- which(total >= p)[1]
-           if (is.na(j)) Inf else if (j == 1) all_edges[1] else
+           if (is.na(j) || !is.finite(all_edges[j])) Inf else if (j == 1) all_edges[1] else
              stats::approx(total[(j - 1):j], all_edges[(j - 1):j], xout = p, ties = "ordered")$y
          }, numeric(1)))
   }

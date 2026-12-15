@@ -385,8 +385,18 @@ subset_at_risk <- function(data_predict_all, survival_variable, prediction_time,
 #' Beyond the last time in the data \code{survivalSub()} was fit on, the
 #' baseline hazard is an extrapolation; if it is so flat that the tail
 #' criterion is not met by \code{max_multiple} times that last time, the
-#' bound is capped there, with a warning if some patient's conditional
-#' survival at the cap is still above \code{warn_prob}.
+#' bound is capped there. The probability beyond the bound is not dropped:
+#' \code{prepare_infinity_grid()} gives it one more, open cell, evaluated at
+#' the bound. That is exact when the sub-models hold the event time at a cap
+#' (\code{fitBJM()}'s \code{event_time_cap}) that the bound is past (see
+#' \code{event_time_flat_after()}; the cap on the bound is raised to it), as
+#' \eqn{f(Y \mid T)} and \eqn{P(D \mid T)} no longer change with \eqn{T}
+#' there. Without such a cap it is an approximation, and a warning says so
+#' when some patient's conditional survival at the bound is above
+#' \code{warn_prob}. The mass used to be dropped instead, which inflated the
+#' risk (and shrank the denominator of every other prediction on the grid)
+#' whenever the cap bound, e.g. by a factor of 1.25 for a fit on one year of
+#' follow-up in which 64\% of the conditional survival lay beyond the cap.
 #'
 #' @param data_predict_all At-risk prediction data (list of data frames).
 #' @param long_fit_all Output of \code{longitudinalSub()} (for the id variable).
@@ -397,8 +407,9 @@ subset_at_risk <- function(data_predict_all, survival_variable, prediction_time,
 #' @param tail_prob Remaining conditional survival probability treated as
 #'   negligible.
 #' @param max_multiple Cap, as a multiple of the last training time.
-#' @param warn_prob Warn when the cap leaves more than this conditional
-#'   survival probability unintegrated for some patient.
+#' @param warn_prob Warn when, without an event-time cap in the sub-models,
+#'   the bound leaves more than this conditional survival probability to the
+#'   open cell beyond it for some patient.
 #' @return A single number.
 #' @keywords internal
 integration_upper_bound <- function(data_predict_all, long_fit_all, survival_fit_all,
@@ -410,13 +421,18 @@ integration_upper_bound <- function(data_predict_all, long_fit_all, survival_fit
               frailty_params_subset(setup$frailty, g$patients))))
   needed <- needed[!is.na(needed)]
 
-  cap <- max(max_multiple * setup$last_time, min_upper)
+  ### with an event-time cap, the open cell beyond the bound is exact once
+  ### the bound is past the time the sub-models stop depending on T
+  flat_after <- event_time_flat_after(long_fit_all, survival_fit_all, min_upper)
+  cap <- max(max_multiple * setup$last_time, min_upper, if (is.finite(flat_after)) flat_after)
   upper <- max(c(needed, min_upper))
   if (upper > cap) {
-    ### only worth a warning when the ignored conditional survival is
-    ### material; it used to fire whenever it exceeded tail_prob, e.g. for
-    ### an ordinary Weibull-like fit with 0.1% of the mass left at the cap
-    left <- unlist(lapply(setup$groups, function(g) {
+    ### only worth a warning when the conditional survival beyond the cap is
+    ### material (it used to fire whenever it exceeded tail_prob, e.g. for
+    ### an ordinary Weibull-like fit with 0.1% of the mass left at the cap),
+    ### and only without an event-time cap, where evaluating the sub-models
+    ### at the bound for every later event time is an approximation
+    left <- if (is.finite(flat_after)) 0 else unlist(lapply(setup$groups, function(g) {
       H <- cumulative_baseline_at(g$cum_basehaz, c(prediction_time, cap))
       r <- exp(setup$lp[g$patients])
       frail <- frailty_params_subset(setup$frailty, g$patients)
@@ -427,12 +443,41 @@ integration_upper_bound <- function(data_predict_all, long_fit_all, survival_fit
       warning(sprintf(paste0(
         "The survival sub-model's extrapolated baseline hazard is so flat that up to %.1f%% of ",
         "a patient's conditional survival probability lies beyond %g (%g x the last follow-up ",
-        "time), where the integration is capped; that probability mass is ignored."),
-        100 * left, cap, max_multiple), call. = FALSE)
+        "time), where the integration grid ends; the longitudinal sub-model has no event-time cap ",
+        "(see fitBJM()'s event_time_cap), so those event times are evaluated at %g."),
+        100 * left, cap, max_multiple, cap), call. = FALSE)
     }
     upper <- cap
   }
   upper
+}
+
+#' Time after which the sub-models no longer depend on the event time
+#'
+#' @description With \code{fitBJM()}'s \code{event_time_cap} \eqn{\tau}, an
+#' event time \eqn{T > \tau} enters the longitudinal sub-model at \eqn{\tau},
+#' and a backward-time term at \eqn{\min(T - s, \tau)} for a visit at
+#' \eqn{s} (see \code{capped_model_frame()}); the event-type model holds its
+#' time effect at \code{cr_time_cap} or the event-time cap. Past the returned
+#' time, \eqn{f(Y \mid T)} and \eqn{P(D \mid T)} are therefore constant in
+#' \eqn{T}, so the part of an integral over \eqn{T} beyond it is the
+#' integrand there times the survival probability.
+#' @param long_fit_all,survival_fit_all The sub-models.
+#' @param latest_visit The latest visit time the longitudinal densities are
+#'   evaluated at (the history, or a predicted biomarker's time).
+#' @return A single number, \code{Inf} if some sub-model has no cap.
+#' @keywords internal
+event_time_flat_after <- function(long_fit_all, survival_fit_all, latest_visit) {
+  lfit <- long_fit_all$lfit
+  if (is.null(lfit)) return(Inf)
+  cap_of <- function(x) if (is.null(x) || !is.finite(x)) Inf else x
+  caps <- vapply(lfit, function(f) cap_of(f$event_time_cap), numeric(1))
+  backward <- any(vapply(lfit, function(f) !is.null(f$event_time_cap_backward), logical(1)))
+  flat <- max(caps) + if (backward) max(latest_visit, 0) else 0
+  if (length(survival_fit_all$form_conditional_cr) != 0) {
+    flat <- max(flat, min(cap_of(survival_fit_all$cr_time_cap), cap_of(survival_fit_all$glm_fit$event_time_cap)))
+  }
+  flat
 }
 
 #' Per-patient pieces of the marginal survival model
@@ -529,24 +574,78 @@ tail_time <- function(cum_basehaz, lp, s, tail_prob, frailty = NULL) {
 #' interval earlier, counting mass from before the prediction time. Each
 #' grid point is its interval's midpoint.
 #'
-#' @return A list with \code{predict.time.infinity} (the grid points),
-#' \code{predict.time.infinity.1} (the interval edges), and
-#' \code{S_T_all_infinity}.
+#' After those intervals comes one more, open cell, from \code{upper_bound}
+#' to infinity, holding the rest of the survival probability, \eqn{S(u \mid
+#' x)} with \eqn{u} = \code{upper_bound}, at the grid point \eqn{u} (see
+#' \code{integration_upper_bound()}: exact for a fit with an event-time cap).
+#' It used to be left out, so every integral over the grid stopped at
+#' \eqn{u}.
+#'
+#' @return A list with \code{predict.time.infinity} (the grid points, one per
+#' cell), \code{predict.time.infinity.1} (the cell edges, the last one
+#' \code{Inf}), and \code{S_T_all_infinity} (each cell's survival
+#' probability, one column per patient).
 #' @keywords internal
 prepare_infinity_grid <- function(data_predict_all, long_fit_all, survival_fit_all,
                                    prediction_time, upper_bound, bandcount2) {
   n_intervals <- bandcount2 + 1
   edges <- equal_mass_edges(data_predict_all, long_fit_all, survival_fit_all,
                             prediction_time, upper_bound, n_intervals)
-  predict.time.infinity.1 = edges
-  predict.time.infinity = (edges[-1] + edges[-length(edges)]) / 2
-
-  S_T_all_infinity = marginalT(data_predict_all, long_fit_all, survival_fit_all,
-                                l_i = predict.time.infinity.1)
+  S_edges <- marginal_survival(data_predict_all, long_fit_all, survival_fit_all, l_i = edges)
+  predict.time.infinity.1 = c(edges, Inf)
+  predict.time.infinity = cell_points(predict.time.infinity.1)
+  S_T_all_infinity = rbind(-diff(S_edges), S_edges[length(edges), , drop = FALSE])
 
   list(predict.time.infinity = predict.time.infinity,
        predict.time.infinity.1 = predict.time.infinity.1,
        S_T_all_infinity = S_T_all_infinity)
+}
+
+#' Points the cells of an event-time grid are evaluated at
+#'
+#' @description Each cell's midpoint, and for the open cell beyond the end
+#' of the grid (an upper edge of \code{Inf}, see
+#' \code{prepare_infinity_grid()}) its lower edge.
+#' @param edges Increasing cell edges, the last possibly \code{Inf}.
+#' @param lower,upper Alternatively, the cells' lower and upper edges.
+#' @return One point per cell.
+#' @keywords internal
+cell_points <- function(edges, lower = edges[-length(edges)], upper = edges[-1]) {
+  ifelse(is.finite(upper), (lower + upper) / 2, lower)
+}
+
+#' Event times drawn beyond the end of the event-time grid
+#'
+#' @description For a draw in the open cell of the event-time grid, from
+#' \code{upper_bound} to infinity (see \code{prepare_infinity_grid()}):
+#' event times from the survival sub-model given \eqn{T >}
+#' \code{upper_bound}. The cell's weight evaluates the other sub-models at
+#' its lower edge, so within it the event time follows the survival
+#' sub-model alone. The baseline cumulative hazard (the same step
+#' function and linear extrapolation as \code{cumulative_baseline_at()}) is
+#' inverted (\code{invert_cum_basehaz()}) at \eqn{H_0(u) + E / (Z e^{lp})},
+#' \eqn{E} standard exponential, \eqn{u} = \code{upper_bound}. The frailty
+#' \eqn{Z} is 1 without a frailty term, the given \code{z}, or else a draw
+#' from the patient's frailty distribution given survival to \eqn{u}
+#' (gamma with shape \eqn{a} and rate \eqn{b + H_0(u) e^{lp}}). \code{Inf}
+#' when the extrapolated hazard is 0 (the event never comes).
+#' @param setup Output of \code{conditional_survival_setup()}.
+#' @param patient The patient's index in \code{setup$lp}.
+#' @param n The number of draws.
+#' @param upper_bound The open cell's lower edge.
+#' @param z Optional frailty values, one per draw.
+#' @return \code{n} event times.
+#' @keywords internal
+draw_beyond_grid <- function(setup, patient, n, upper_bound, z = NULL) {
+  g <- Find(function(g) patient %in% g$patients, setup$groups)
+  if (is.null(g) || n == 0) return(rep(NA_real_, n))
+  r <- exp(setup$lp[patient])
+  H_u <- cumulative_baseline_at(g$cum_basehaz, upper_bound) * r
+  if (is.null(z)) {
+    frail <- frailty_params_subset(setup$frailty, patient)
+    z <- if (is.null(frail)) rep(1, n) else stats::rgamma(n, shape = frail$shape, rate = frail$rate + H_u)
+  }
+  invert_cum_basehaz(g$cum_basehaz, (H_u + stats::rexp(n) / z) / r)
 }
 
 #' Interval edges holding equal conditional survival mass

@@ -585,7 +585,9 @@ frailty_link_nodes <- function(shape, rate, H_s, H_lo, H_hi, terms,
 #' @param data_predict_all Prediction data with every patient's covariates
 #'   in its first data frame (the survival part).
 #' @param data_long Their biomarker measurements (complete rows).
-#' @param lower,upper The intervals' edges.
+#' @param lower,upper The intervals' edges; an upper edge of \code{Inf} is
+#'   the open cell beyond the grid (see \code{prepare_infinity_grid()}),
+#'   evaluated at its lower edge.
 #' @param prediction_time The time the patients are known to be event-free to.
 #' @return A list with the pieces, one column per patient of
 #'   \code{data_predict_all[[1]]}.
@@ -596,7 +598,7 @@ linked_setup <- function(data_predict_all, data_long, long_fit_all, survival_fit
   has_cr <- length(survival_fit_all$form_conditional_cr) != 0
   event_type_variable <- if (has_cr) all.vars(survival_fit_all$form_conditional_cr[[2]]) else NULL
   K <- length(lower)
-  mids <- (lower + upper) / 2
+  mids <- cell_points(lower = lower, upper = upper)
   setup <- conditional_survival_setup(data_predict_all, long_fit_all, survival_fit_all)
   n <- length(setup$lp)
   H_lo <- H_hi <- matrix(NA_real_, K, n)
@@ -608,6 +610,9 @@ linked_setup <- function(data_predict_all, data_long, long_fit_all, survival_fit
     H_lo[, g$patients] <- outer(L[1 + seq_len(K)], r)
     H_hi[, g$patients] <- outer(L[1 + K + seq_len(K)], r)
   }
+  ### the open cell holds all the survival probability beyond its lower edge
+  ### (that of never having the event too, when the extrapolated hazard is 0)
+  H_hi[!is.finite(upper), ] <- Inf
   frail <- setup$frailty
 
   ### the biomarker terms, in the patient order of the survival part; a
@@ -714,7 +719,9 @@ linked_risk <- function(data_predict_all, long_fit_all, survival_fit_all, edges_
 #' frailty, from their joint posterior given the earlier episodes and the
 #' open episode's biomarkers (see \code{linked_setup()}), on the event-time
 #' grid \code{simulateTrajectory()} uses (event time uniform within its
-#' interval). The later episodes are then drawn given that frailty.
+#' interval; for the open cell beyond the grid, from the survival
+#' sub-model given the frailty, see \code{draw_beyond_grid()}). The later
+#' episodes are then drawn given that frailty.
 #' @param pids The patients, in the order of the returned rows.
 #' @return A list of \code{length(pids) x n_sim} matrices: \code{event_time}
 #'   (on the episode clock), \code{type} (0, or 1 for the event type coded
@@ -741,10 +748,11 @@ draw_open_linked <- function(data_predict, long_fit_all, survival_fit_all, predi
 
   upper_bound <- integration_upper_bound(data_list, long_fit_all, survival_fit_all, prediction_time,
                                          min_upper = prediction_time)
-  edges <- equal_mass_edges(data_list, long_fit_all, survival_fit_all, prediction_time, upper_bound,
-                            bandcount2 + 1)
+  edges <- c(equal_mass_edges(data_list, long_fit_all, survival_fit_all, prediction_time, upper_bound,
+                              bandcount2 + 1), Inf)
   lower <- edges[-length(edges)]
   upper <- edges[-1]
+  surv_setup <- conditional_survival_setup(data_list, long_fit_all, survival_fit_all)
   setup <- linked_setup(data_list, data_long, long_fit_all, survival_fit_all, lower, upper, prediction_time,
                         survival_variable, time_variable, survival_variable_all, survival_trans_function)
 
@@ -775,7 +783,12 @@ draw_open_linked <- function(data_predict, long_fit_all, survival_fit_all, predi
     k <- cell %% K + 1L
     q <- (cell %/% K) %% Q + 1L
     j <- cell %/% (K * Q) + 1L
-    out$event_time[row, ] <- stats::runif(n_sim, lower[k], upper[k])
+    in_open <- !is.finite(upper[k])
+    out$event_time[row, ] <- stats::runif(n_sim, lower[k], ifelse(in_open, lower[k], upper[k]))
+    if (any(in_open)) {
+      out$event_time[row, in_open] <- draw_beyond_grid(surv_setup, p, sum(in_open), upper_bound,
+                                                       z = z[q[in_open]])
+    }
     out$type[row, ] <- if (has_cr) j - 1 else 0
     out$Z[row, ] <- z[q]
   }

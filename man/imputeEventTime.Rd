@@ -49,7 +49,10 @@ times the survival model's probability of each grid interval
 (\code{marginalT()}); an interval is drawn with those weights and
 \eqn{T} uniformly within it. A right-censored subject (\eqn{R = \infty})
 uses the same equal-probability grid from \eqn{L} out to the survival
-model's tail as \code{predictRisk()}. A subject with \eqn{L = R} keeps
+model's tail as \code{predictRisk()}, with its open last cell: a draw
+there is set to the cell's lower edge, where its density was evaluated
+(for a fit with an event-time cap, every event time in the cell enters
+the sub-models as that one does). A subject with \eqn{L = R} keeps
 \eqn{T = L}. With competing risks, a subject whose event type \code{D}
 is \code{NA} (right-censored) has \eqn{(T, D)} drawn jointly from
 \eqn{f(Y \mid T, D) P(D \mid T) f(T)}. Used by

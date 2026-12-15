@@ -32,8 +32,9 @@ negligible.}
 
 \item{max_multiple}{Cap, as a multiple of the last training time.}
 
-\item{warn_prob}{Warn when the cap leaves more than this conditional
-survival probability unintegrated for some patient.}
+\item{warn_prob}{Warn when, without an event-time cap in the sub-models,
+the bound leaves more than this conditional survival probability to the
+open cell beyond it for some patient.}
 }
 \value{
 A single number.
@@ -59,7 +60,17 @@ and inflated the risk -- for a patient whose event came soon after
 Beyond the last time in the data \code{survivalSub()} was fit on, the
 baseline hazard is an extrapolation; if it is so flat that the tail
 criterion is not met by \code{max_multiple} times that last time, the
-bound is capped there, with a warning if some patient's conditional
-survival at the cap is still above \code{warn_prob}.
+bound is capped there. The probability beyond the bound is not dropped:
+\code{prepare_infinity_grid()} gives it one more, open cell, evaluated at
+the bound. That is exact when the sub-models hold the event time at a cap
+(\code{fitBJM()}'s \code{event_time_cap}) that the bound is past (see
+\code{event_time_flat_after()}; the cap on the bound is raised to it), as
+\eqn{f(Y \mid T)} and \eqn{P(D \mid T)} no longer change with \eqn{T}
+there. Without such a cap it is an approximation, and a warning says so
+when some patient's conditional survival at the bound is above
+\code{warn_prob}. The mass used to be dropped instead, which inflated the
+risk (and shrank the denominator of every other prediction on the grid)
+whenever the cap bound, e.g. by a factor of 1.25 for a fit on one year of
+follow-up in which 64\\% of the conditional survival lay beyond the cap.
 }
 \keyword{internal}
