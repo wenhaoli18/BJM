@@ -191,12 +191,18 @@ riskPlot = function(data_predict_all_pre, long_fit_all, survival_fit_all,
     DP_data_bio$longitudinal <- if (is.null(training_levels)) as.integer(DP_data_bio$longitudinal) else
       match(as.character(DP_data_bio$longitudinal), training_levels)
   }
+  ### a missing value is not drawn; a biomarker the patient was never
+  ### measured on leaves no history (an all-NA column is logical, which
+  ### ggplot2 took for a discrete scale)
+  DP_data_bio$longitudinal <- as.numeric(DP_data_bio$longitudinal)
+  DP_data_bio <- DP_data_bio[!is.na(DP_data_bio$longitudinal), , drop = FALSE]
   ### risks are drawn on the biomarker's axis, scaled by scale_prob; it has
   ### to be positive, which 2 * max(biomarker) was not when every value was
   ### <= 0 (e.g. a log-scale biomarker), collapsing or flipping the risk axis
   scale_prob_of <- function(v) {
-    out <- 2 * max(abs(v), na.rm = TRUE)
-    if (!is.finite(out) || out <= 0) 1 else out
+    v <- v[is.finite(v)]
+    out <- if (length(v) > 0) 2 * max(abs(v)) else 0
+    if (out <= 0) 1 else out
   }
   
   

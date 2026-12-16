@@ -412,6 +412,12 @@
 
 ## Bug fixes
 
+* `predictPlot()` failed when drawn, with "Discrete value supplied to a
+  continuous scale", if its history panel (`bio_his`) showed a biomarker
+  the patient was never measured on, which `predict()` now handles (above);
+  `riskPlot()` warned about `max()` there. Such a history is now left
+  empty, and a missing value in it is skipped.
+
 * Every prediction that integrates over the event time beyond the
   prediction time (`predictRisk()` and `predict()`, `predictLongitudinal()`
   and `dynamicPredictionBio()`, `predictEventTime()`,

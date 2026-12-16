@@ -63,6 +63,25 @@ test_that("plots keep a positive risk axis when every biomarker value is <= 0", 
   render_ok(p)
 })
 
+test_that("predictPlot() and riskPlot() draw a biomarker the patient was never measured on", {
+  skip_on_cran()
+  f <- setup_dp_fixture()
+  # no albumin up to year 5: the patient is predicted from bilirubin, and the
+  # albumin history column is all NA, which ggplot2 took for a discrete
+  # scale when the plot was drawn
+  d <- lapply(f$data_predict_all, function(x) { x$albumin <- NA; x$years <- NA; x })
+  p <- expect_no_warning(predictPlot(d, f$long_fit_all, f$survival_fit_all, prediction_time = 5,
+                                     horizon = c(0, 1), time_variable = "year", f$survival_variable_all,
+                                     f$survival_trans_function, bandcount1 = 10, bandcount2 = 20,
+                                     bandcount3 = 50, bio_his = 2, bio_pred = 2))
+  render_ok(p)
+  p <- expect_no_warning(riskPlot(d, f$long_fit_all, f$survival_fit_all, prediction_time = c(3, 5),
+                                  bio_i = 2, horizon = 1, time_variable = "year",
+                                  f$survival_variable_all, f$survival_trans_function,
+                                  bandcount1 = 10, bandcount2 = 20))
+  render_ok(p)
+})
+
 test_that("predictPlot() and riskPlot() plot an ordinal biomarker's history", {
   skip_on_cran()
   skip_if_not_installed("ordinal")
