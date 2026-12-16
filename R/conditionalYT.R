@@ -38,6 +38,12 @@ conditionalYT = function(data_predict_all, long_fit_all, l_i, survival_variable,
                          time_variable, survival_variable_all, survival_trans_function){
   ### a sub-model sharing the frailty needs the frailty integrated over
   assert_not_frailty_linked(long_fit_all)
+  ### a two-part fit: the long-term survivors' sub-model beyond its tau
+  if (is_two_part(long_fit_all)) {
+    dens <- function(fit, l) conditionalYT(data_predict_all, fit, l, survival_variable, time_variable,
+                                           survival_variable_all, survival_trans_function)
+    return(two_part_logdens(long_fit_all, l_i, dens, function(fit) dens(fit, long_fit_all$event_time_cap)))
+  }
   #LME model fitting
   lfit = long_fit_all$lfit
   #variance-covariance matrix
@@ -74,7 +80,7 @@ conditionalYT = function(data_predict_all, long_fit_all, l_i, survival_variable,
 
   ### each biomarker's mean X(t) beta for every row and grid point at once
   ### (see fixed_mean_grid()); per patient, only the quadratic form is left
-  if (length(patient_ids) > 0) {
+  if (length(patient_ids) > 0 && !isTRUE(long_fit_all$long_term_survivors)) {
     for (i in seq_len(n_longitudinal)) {
       assert_uses_event_time(formula(lfit[[i]]), i, survival_variable, survival_variable_all)
     }

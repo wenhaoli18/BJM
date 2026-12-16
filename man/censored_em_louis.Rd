@@ -4,28 +4,34 @@
 \alias{censored_em_louis}
 \title{Observed information of the fixed effects after the EM}
 \usage{
-censored_em_louis(blk, E, st_subj, S, q, M, has_y)
+censored_em_louis(models, E, st_subj, S, M, has_y)
 }
 \arguments{
-\item{blk}{Per-biomarker designs and parameters (from \code{censored_em()}).}
+\item{models}{The models of \code{censored_em()}, each with its
+per-biomarker designs and estimates (\code{blk}) and number of random
+effects (\code{q}).}
 
-\item{E}{The E-step at the estimates.}
+\item{E}{The E-step at the estimates (\code{parts}: each model's
+\code{Minv} and \code{bhat}).}
 
 \item{st_subj}{Each state's subject.}
 
-\item{S, q, M}{Numbers of states, random effects and biomarkers.}
+\item{S, M}{Numbers of states and biomarkers.}
 
 \item{has_y}{Whether each state's subject has any measurement.}
 }
 \value{
-A list with one covariance matrix per biomarker (\code{NULL} if
-the information is singular).
+A list with, for each model, a list with one covariance matrix
+per biomarker (\code{NULL} if the information is singular).
 }
 \description{
 Louis' (1982) identity for the fixed effects with the
 variance components held at their estimates: the posterior expectation of
 the complete-data information \eqn{X_s^\top V_i^{-1} X_s} minus the
 posterior variance of the complete-data score \eqn{X_s^\top V_i^{-1}
-r_s} over each subject's states \eqn{s}.
+r_s} over each subject's states \eqn{s}. In the two-part model the fixed
+effects of both models are taken together: a state's complete-data score
+is that of its own model, and a subject's posterior over the states of
+both models links the two.
 }
 \keyword{internal}

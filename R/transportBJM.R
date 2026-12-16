@@ -115,6 +115,7 @@ transportBJM <- function(survival_fit_all, method = c("baseline", "recalibrate",
   if (!is.null(survival_fit_all$frailty)) {
     stop("transportBJM() does not support a survival sub-model with a frailty term.", call. = FALSE)
   }
+  if (!is.null(long_fit_all)) assert_not_two_part(long_fit_all, "transportBJM()")
   method <- match.arg(method)
   if (is_interval_censored(survival_fit_all)) {
     stop("transportBJM() does not support interval-censored fits yet.", call. = FALSE)

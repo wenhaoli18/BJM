@@ -217,6 +217,7 @@ predictRecurrentCount <- function(data_predict, long_fit_all, survival_fit_all,
     data_predict <- add_unknown_outcome(data_predict, survival_fit_all, length(long_fit_all$lfit))
   }
   assert_class(long_fit_all, "longitudinalSub.BJM", "long_fit_all", "longitudinalSub() or fitBJM")
+  assert_not_two_part(long_fit_all, "predictRecurrentCount()")
   assert_class(survival_fit_all, "survivalSub.BJM", "survival_fit_all", "survivalSub")
   assert_data_list(data_predict, "data_predict", length(long_fit_all$lfit), allow_bare_df = TRUE)
   assert_scalar_numeric(prediction_time, "prediction_time")

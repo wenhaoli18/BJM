@@ -123,6 +123,34 @@
 #' a message); write the direct terms through \code{survival_variable_all}
 #' to avoid this.
 #'
+#' \strong{Two-part model: long-term survivors.} Holding \eqn{f(Y \mid T)}
+#' at \eqn{\tau} beyond it says that a patient whose event comes long after
+#' the follow-up has the biomarkers of one whose event comes at \eqn{\tau}.
+#' With \code{long_sub_lts}, the biomarkers of the long-term survivors
+#' (\eqn{T > \tau}, \eqn{\tau} = \code{event_time_cap}) instead follow a
+#' sub-model of their own, \eqn{f(Y \mid T > \tau, X)}: a mixed model per
+#' biomarker with its own fixed effects, error variances and random-effects
+#' covariance, and no event time or type in it (the two-part model of Li et
+#' al., 2026). The main sub-model describes event times up to \eqn{\tau}
+#' only, so none of its terms is capped. Its data are the subjects with an
+#' event after \eqn{\tau} and those censored at or after it; in the EM, a
+#' subject censored before \eqn{\tau} has the states of the main sub-model
+#' up to \eqn{\tau} and one long-term survivor's state, of probability
+#' \eqn{S(\tau \mid X) / S(C \mid X)}, and \code{fit$lts_weight} is each
+#' subject's posterior probability of being one. \code{fit$loglik} is the
+#' observed-data log-likelihood of the two sub-models together (and the
+#' event-type model). It needs a finite \code{event_time_cap} (before which
+#' the main sub-model has enough events, and after which enough subjects
+#' are followed), \code{method = "em"}, continuous biomarkers and no
+#' frailty. A prediction then describes the biomarkers given the event time
+#' up to \eqn{\tau} and given only \eqn{T > \tau} beyond, so its window
+#' must end by \eqn{\tau}: \code{predict()} with \code{type = "risk"} or
+#' \code{"longitudinal"} and \code{prediction_time + horizon} at most
+#' \eqn{\tau}, where the long-term survivors' sub-model takes the place of
+#' \eqn{f(Y \mid \tau)} in the denominator. The other prediction types,
+#' \code{\link{simulateTrajectory}}, \code{\link{transportBJM}} and
+#' \code{\link{observedLongLogLik}} do not support it yet.
+#'
 #' \strong{How well it works.} In simulations from a joint model in which the
 #' biomarker drives the hazard (so that the backward model's
 #' \eqn{f(Y \mid T)} is only an approximation), with 60% of 500 subjects
@@ -225,6 +253,16 @@
 #'   \code{form_marginal_surv}, and need not be given.
 #' @param include_right_censored Interval-censored event times only; see
 #'   \code{\link{fitIntervalBJM}}.
+#' @param long_sub_lts For the two-part model (see Description), the
+#'   long-term survivors' fixed-effects formulas: one per biomarker (a
+#'   formula for a single biomarker), each with that biomarker's response,
+#'   and without the event time, its columns in
+#'   \code{survival_variable_all} or the event type, e.g.
+#'   \code{serBilir ~ year + age + sex}. \code{NULL} (default) for the usual
+#'   model.
+#' @param long_sub_lts_random The long-term survivors' random-effects
+#'   formulas, grouped by the same subject id; by default
+#'   \code{long_sub_random}.
 #'
 #' @return An object of class \code{"fitBJM"} (for interval-censored event
 #'   times, of class \code{c("fitIntervalBJM", "fitBJM")}; see
@@ -247,7 +285,17 @@
 #'   \code{survival_variable_all} and \code{survival_trans_function} (for
 #'   \code{predict()}). With \code{frailty_score}, \code{long_fit_all} has
 #'   the element \code{frailty_link}, as from
-#'   \code{longitudinalSub(frailty = )}. With \code{method = "sem"}, a list with
+#'   \code{longitudinalSub(frailty = )}. With \code{long_sub_lts},
+#'   \code{long_fit_all$lts} is the long-term survivors' sub-model (with its
+#'   own \code{varFix}), \code{posterior} has a column \code{lts} marking
+#'   the long-term survivor's state, \code{lts_weight} is each subject's
+#'   posterior probability of an event after \eqn{\tau} (named by id; 0 or 1
+#'   when known), and \code{settings$two_part} counts the subjects known to
+#'   be long-term survivors (\code{n_known_lts}), the events
+#'   (\code{n_events_before}) and censored subjects
+#'   (\code{n_censored_before}) before \eqn{\tau}, and the expected number
+#'   of long-term survivors among the latter
+#'   (\code{expected_lts_censored}). With \code{method = "sem"}, a list with
 #'   \code{survival_fit_all} (with competing risks and
 #'   \code{refit_event_type}, its event-type coefficients averaged over the
 #'   imputations; \code{survival_fit_all_list} has one per imputation);
@@ -258,6 +306,11 @@
 #'   \code{imputed_D}), censored subjects x imputations; \code{trace} (each
 #'   iteration's fixed effects, to check the chain has settled);
 #'   \code{settings}; and the three elements for \code{predict()}.
+#' @references Li, W., Wang, S., Yin, Z., Astor, B. C., Yang, W., Greene,
+#' T. H., and Li, L. (2026). Backward joint model for the joint dynamic
+#' prediction of time-to-event and longitudinal data: basic formulation and
+#' new developments. \emph{Lifetime Data Analysis}, 32(3), 46.
+#' \doi{10.1007/s10985-026-09725-x}
 #' @seealso \code{\link{predict.fitBJM}} for dynamic prediction;
 #'   \code{\link{observedLongLogLik}} to compare fits;
 #'   \code{\link{survivalSub}} and \code{\link{longitudinalSub}} to fit the
@@ -293,6 +346,16 @@
 #' observedLongLogLik(fit, pbc3_surv, pbc3, time_variable = "year")
 #' observedLongLogLik(list(long_fit_all = usual, survival_fit_all = fit$survival_fit_all),
 #'                    pbc3_surv, pbc3, time_variable = "year")
+#'
+#' # the two-part model: the bilirubin of a patient whose event comes after
+#' # 6 years follows a sub-model of its own; it predicts up to year 6
+#' fit_tp <- fitBJM(pbc3_surv, pbc3, Surv(years, status3) ~ age + sex,
+#'                  long_sub_fixed = serBilir ~ year + age + sex +
+#'                    I(exp(-years / 5)) + I(year * exp(-years / 5)),
+#'                  long_sub_random = ~ year | id, time_variable = "year",
+#'                  event_time_cap = 6, long_sub_lts = serBilir ~ year + age + sex)
+#' fit_tp
+#' predict(fit_tp, newdata = history, prediction_time = 3, horizon = 3)
 #' }
 #' @export
 fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
@@ -303,7 +366,8 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
                    n_burnin = 5, n_imputations = 3, n_thin = 1, n_grid = 40,
                    baseline = c("spline", "piecewise"), df = NULL,
                    survival_fit_all = NULL, refit_event_type = TRUE, max_iter = 1000, tol = 1e-9,
-                   seed = NULL, event_time = NULL, include_right_censored = FALSE) {
+                   seed = NULL, event_time = NULL, include_right_censored = FALSE,
+                   long_sub_lts = NULL, long_sub_lts_random = NULL) {
   method_given <- !missing(method)
   method <- match.arg(method)
   assert_positive_integer(n_thin, "n_thin")
@@ -317,7 +381,8 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
     not_used <- c(`method = "em"` = method_given && method == "em", event_time_cap = !is.null(event_time_cap),
                   biomarker_type = !is.null(biomarker_type), survival_fit_all = !is.null(survival_fit_all),
                   refit_event_type = !missing(refit_event_type), max_iter = !missing(max_iter),
-                  tol = !missing(tol))
+                  tol = !missing(tol), long_sub_lts = !is.null(long_sub_lts),
+                  long_sub_lts_random = !is.null(long_sub_lts_random))
     if (any(not_used)) {
       stop(sprintf(paste0("%s %s not apply to interval-censored event times, which fitIntervalBJM() ",
                           "imputes by stochastic EM."),
@@ -425,8 +490,37 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
   if (!is.numeric(tau) || length(tau) != 1 || is.na(tau) || tau <= 0) {
     stop("`event_time_cap` must be a single positive number (or Inf for no cap).", call. = FALSE)
   }
+  ### the two-part model (Li et al.): beyond tau the biomarkers follow the
+  ### long-term survivors' own sub-model, f(Y | T > tau), instead of the main
+  ### one held at tau
+  two_part <- !is.null(long_sub_lts)
+  if (!two_part && !is.null(long_sub_lts_random)) {
+    stop("`long_sub_lts_random` is for the two-part model: give long_sub_lts too.", call. = FALSE)
+  }
+  if (two_part) {
+    if (method != "em") stop("The two-part model (long_sub_lts) needs method = \"em\".", call. = FALSE)
+    if (!is.null(frail)) {
+      stop("The two-part model (long_sub_lts) does not support a survival sub-model with a frailty.", call. = FALSE)
+    }
+    if (is.null(event_time_cap) || !is.finite(tau)) {
+      stop(paste0("The two-part model (long_sub_lts) needs `event_time_cap`, the time tau beyond which the ",
+                  "long-term survivors' sub-model describes the biomarkers: a finite time within the follow-up, ",
+                  "with enough subjects followed beyond it."), call. = FALSE)
+    }
+    lts_formulas <- two_part_formulas(long_sub_lts, long_sub_lts_random, long_sub_fixed, long_sub_random,
+                                      c(event_time, event_type, unlist(survival_variable_all)), id)
+    known_lts <- keep & ((status == 1 & y[, "time"] > tau) | (status == 0 & y[, "time"] >= tau))
+    if (!any(known_lts)) {
+      stop(sprintf(paste0("No subject is known to be event-free at event_time_cap = %g (an event after it, or ",
+                          "censored at or after it), so the long-term survivors' sub-model has no data: ",
+                          "choose an earlier event_time_cap."), tau), call. = FALSE)
+    }
+  }
   if (method == "em") {
     M_types <- resolve_biomarker_type(biomarker_type, data_fit_all, long_sub_fixed, M)
+    if (two_part && any(M_types != "continuous")) {
+      stop("The two-part model (long_sub_lts) needs continuous biomarkers.", call. = FALSE)
+    }
     if (any(M_types != "continuous")) {
       if (!is.null(frail)) {
         stop("A survival sub-model with a frailty needs continuous biomarkers (method = \"em\").", call. = FALSE)
@@ -506,8 +600,13 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
   # start from the usual fit on the events; with few events it can be
   # singular, so then start from everyone, the censored placed one median
   # event time past their censoring time (jittered on retries)
+  ### (in the two-part model, the events up to tau: the main sub-model's own)
+  data_event_start <- if (two_part) {
+    early <- ids[keep & status == 1 & y[, "time"] <= tau]
+    lapply(data_fit_all, function(d) d[as.character(d[[id]]) %in% early, , drop = FALSE])
+  } else data_event
   start_long_fit <- function() {
-    long_fit_all <- tryCatch(fit_long(data_event, quiet = TRUE), error = function(e) e)
+    long_fit_all <- tryCatch(fit_long(data_event_start, quiet = TRUE), error = function(e) e)
     if (inherits(long_fit_all, "error") && nrow(bounds) > 0) {
       first_error <- conditionMessage(long_fit_all)
       gap <- stats::median(y[keep & status == 1, "time"])
@@ -523,7 +622,8 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
                      first_error, conditionMessage(long_fit_all)), call. = FALSE)
       }
       message(sprintf(paste0("The longitudinal fit on the %d subjects with an event failed (%s); ",
-                             "the fit starts from everyone instead."), length(event_ids), first_error))
+                             "the fit starts from everyone instead."),
+                      length(unique(as.character(data_event_start[[1]][[id]]))), first_error))
     }
     if (inherits(long_fit_all, "error")) {
       stop(sprintf("longitudinalSub() failed: %s", conditionMessage(long_fit_all)), call. = FALSE)
@@ -535,6 +635,26 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
     long_fit_all
   }
   long_fit_all <- start_long_fit()
+  ### the long-term survivors' sub-model starts from its fit on the subjects
+  ### known to be event-free at tau (Li et al.'s complete-case estimate)
+  lts <- NULL
+  if (two_part) {
+    lts_ids <- ids[known_lts]
+    data_lts <- lapply(data_fit_all, function(d) d[as.character(d[[id]]) %in% lts_ids, , drop = FALSE])
+    lts_start <- tryCatch(
+      withCallingHandlers(longitudinalSub(data_lts, lts_formulas$long_sub_fixed, lts_formulas$long_sub_random),
+                          warning = function(w) {
+                            if (grepl("Sigma_fit", conditionMessage(w))) invokeRestart("muffleWarning")
+                          }),
+      error = function(e) e)
+    if (inherits(lts_start, "error")) {
+      stop(sprintf(paste0("The long-term survivors' sub-model (long_sub_lts) could not be fit on the %d subjects ",
+                          "known to be event-free at event_time_cap = %g (%s): an earlier event_time_cap leaves ",
+                          "more of them, or a simpler long_sub_lts may do."),
+                   sum(known_lts), tau, conditionMessage(lts_start)), call. = FALSE)
+    }
+    lts <- c(lts_formulas, list(start_fit = lts_start))
+  }
 
   if (method == "em") {
     data_all <- if (has_cr) lapply(data_fit_all, function(d) { d[[event_type]][is.na(d[[event_type]])] <- 0; d })
@@ -545,7 +665,7 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
                   if (has_cr) set_event_time_cap_glm(survival_fit_all, tau) else survival_fit_all,
                   event_time, event_type, refit_event_type, survival_variable_all,
                   survival_trans_function, tau, n_grid, max_iter, tol, start,
-                  time_variable = time_variable)
+                  time_variable = time_variable, lts = lts)
     }
     em <- run_em(long_fit_all)
     ### the frailty score's error variance comes off the random intercepts;
@@ -581,6 +701,15 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
                                   n_events = length(event_ids), n_censored = nrow(bounds),
                                   refit_event_type = refit_event_type)),
              for_predict)
+    if (two_part) {
+      ### each subject's posterior probability of an event after tau
+      out$lts_weight <- em$lts_weight
+      early_cens <- keep & status == 0 & y[, "time"] < tau
+      out$settings$two_part <- list(n_known_lts = sum(known_lts),
+                                    n_events_before = sum(keep & status == 1 & y[, "time"] <= tau),
+                                    n_censored_before = sum(early_cens),
+                                    expected_lts_censored = sum(em$lts_weight[ids[early_cens]]))
+    }
     class(out) <- "fitBJM"
     return(out)
   }
@@ -738,7 +867,9 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
 #' event-time transformations, so they need not be passed again. A fit with
 #' a frailty (recurrent events) first goes through
 #' \code{\link{updateFrailty}} with the earlier episodes of the patients in
-#' \code{newdata}. The predictions are made by \code{\link{predictRisk}},
+#' \code{newdata}. A two-part fit (\code{fitBJM(long_sub_lts = )}) predicts
+#' \code{type = "risk"} and \code{"longitudinal"}, with
+#' \code{prediction_time + horizon} at most its \code{event_time_cap}. The predictions are made by \code{\link{predictRisk}},
 #' \code{\link{predictLongitudinal}}, \code{\link{predictEventTime}} and
 #' \code{\link{predictRecurrentCount}}, which take the sub-models directly
 #' and whose pages give every option and the details of the computation.
@@ -997,6 +1128,10 @@ observedLongLogLik <- function(fit, data_survival, data_fit_all, time_variable,
                                n_grid = 40) {
   survival_fit_all <- fit$survival_fit_all
   fits <- if (inherits(fit, "fitBJM")) fit$long_fit_all_list else list(fit$long_fit_all)
+  if (any(vapply(fits, is_two_part, logical(1)))) {
+    stop("observedLongLogLik() does not support a two-part fit (long_sub_lts); its $loglik is the observed-data log-likelihood.",
+         call. = FALSE)
+  }
   assert_class(survival_fit_all, "survivalSub.BJM", "fit$survival_fit_all", "survivalSub")
   if (is_interval_censored(survival_fit_all)) {
     stop("observedLongLogLik() supports right-censored survival fits only.", call. = FALSE)
@@ -1068,8 +1203,11 @@ print.fitBJM <- function(x, digits = 4, ...) {
   st <- x$settings
   if (identical(st$method, "em")) {
     cat("\nBackward joint model (fitBJM, exact EM)\n\n")
-    cat(sprintf("  %d subjects with an event, %d censored; event time held constant beyond %g\n",
-                st$n_events, st$n_censored, signif(st$event_time_cap, 4)))
+    ### (in the two-part model, the long-term survivors' sub-model takes over
+    ### beyond the cap instead; see below)
+    cat(sprintf("  %d subjects with an event, %d censored%s\n", st$n_events, st$n_censored,
+                if (is.null(st$two_part)) sprintf("; event time held constant beyond %g", signif(st$event_time_cap, 4))
+                else ""))
     cat(sprintf("  EM %s after %d iterations; observed-data log-likelihood %.2f (%d parameters)\n",
                 if (isTRUE(st$converged)) "converged" else "did NOT converge", st$iterations,
                 x$loglik, as.integer(x$n_parameters)))
@@ -1083,11 +1221,29 @@ print.fitBJM <- function(x, digits = 4, ...) {
         cat(sprintf("  Earlier episodes attached by updateFrailty() for %d patient(s)\n", nrow(frail$posterior)))
       }
     }
-    cat("\nLongitudinal sub-model, fixed effects (maximum likelihood):\n")
+    tp <- st$two_part
+    if (!is.null(tp)) {
+      cat(sprintf(paste0("  Two-part model: after %g the biomarkers follow the long-term survivors' sub-model ",
+                         "(%d subjects known to be event-free at %g; of the %d censored before it, %.1f expected ",
+                         "to be)\n"),
+                  signif(st$event_time_cap, 4), as.integer(tp$n_known_lts), signif(st$event_time_cap, 4),
+                  as.integer(tp$n_censored_before), tp$expected_lts_censored))
+    }
+    cat(sprintf("\nLongitudinal sub-model%s, fixed effects (maximum likelihood):\n",
+                if (is.null(tp)) "" else sprintf(" for events up to %g", signif(st$event_time_cap, 4))))
     for (k in seq_along(x$long_fit_all$lfit)) {
       est <- marker_estimates(x$long_fit_all$lfit[[k]])
       cat(sprintf("\n  [%d] %s\n", k, as.character(formula(x$long_fit_all$lfit[[k]])[[2]])))
       print(signif(cbind(estimate = est$estimate, std_error = est$std_error), digits))
+    }
+    if (!is.null(tp)) {
+      cat(sprintf("\nLong-term survivors' sub-model (events after %g), fixed effects (maximum likelihood):\n",
+                  signif(st$event_time_cap, 4)))
+      for (k in seq_along(x$long_fit_all$lts$lfit)) {
+        est <- marker_estimates(x$long_fit_all$lts$lfit[[k]])
+        cat(sprintf("\n  [%d] %s\n", k, as.character(formula(x$long_fit_all$lts$lfit[[k]])[[2]])))
+        print(signif(cbind(estimate = est$estimate, std_error = est$std_error), digits))
+      }
     }
     if (!is.null(x$survival_fit_all$glm_fit)) {
       cat("\nEvent-type model:\n")
@@ -1095,6 +1251,7 @@ print.fitBJM <- function(x, digits = 4, ...) {
     }
     cat("\npredict(x, newdata, prediction_time, horizon) makes dynamic predictions",
         if (!is.null(frail)) "; updateFrailty(x, earlier_episodes) first attaches the patients' earlier episodes",
+        if (!is.null(tp)) sprintf(" up to %g (prediction_time + horizon)", signif(st$event_time_cap, 4)),
         ".\n", sep = "")
     return(invisible(x))
   }

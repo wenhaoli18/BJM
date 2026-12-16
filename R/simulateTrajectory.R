@@ -198,6 +198,7 @@ simulateTrajectory <- function(data_predict_all, long_fit_all, survival_fit_all,
     survival_trans_function <- parts$survival_trans_function
     data_predict_all <- add_unknown_outcome(data_predict_all, survival_fit_all, length(long_fit_all$lfit))
   }
+  assert_not_two_part(long_fit_all, "simulateTrajectory()")
 
   assert_class(long_fit_all, "longitudinalSub.BJM", "long_fit_all", "longitudinalSub() or fitBJM")
   assert_class(survival_fit_all, "survivalSub.BJM", "survival_fit_all", "survivalSub")

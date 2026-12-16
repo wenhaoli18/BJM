@@ -45,6 +45,8 @@ are the patient's own, given \eqn{T > C}; see
 \code{frailty_cell_moments()}). Given \eqn{T > \tau}, the frailty is
 gamma with shape \eqn{a} and rate \eqn{b + r (\Lambda_0(\tau) -
   \Lambda_0(C))}. Averaged over the cells, they are the patient's own.
+\code{beyond} marks the cell holding \eqn{T > \tau} (the two-part
+model's long-term survivors, see \code{censored_em()}).
 }
 \description{
 The survival sub-model's distribution of \eqn{T} given

@@ -101,8 +101,7 @@ drop_missing_longitudinal <- function(data_predict_all, long_fit_all, survival_v
   all_ids <- unique(unlist(lapply(data_predict_all, function(d) as.character(d[[id]]))))
   unpredictable <- character(0)
   for (i in seq_along(data_predict_all)) {
-    vars <- unique(c(all.vars(long_fit_all$long_sub_fixed[[i]]),
-                     all.vars(long_fit_all$long_sub_random[[i]]), id))
+    vars <- longitudinal_row_vars(long_fit_all, i, id)
     vars <- setdiff(vars, c(survival_variable, unlist(survival_variable_all)))
     vars <- intersect(vars, names(data_predict_all[[i]]))
     complete <- rowSums(is.na(data_predict_all[[i]][vars])) == 0
@@ -282,8 +281,7 @@ split_no_measurement <- function(data_predict_all, long_fit_all, survival_variab
   id <- as.character(nlme::splitFormula(long_fit_all$long_sub_random[[1]], "|")[[2]])[2]
   complete <- lapply(seq_along(data_predict_all), function(i) {
     d <- data_predict_all[[i]]
-    vars <- unique(c(all.vars(long_fit_all$long_sub_fixed[[i]]),
-                     all.vars(long_fit_all$long_sub_random[[i]]), id))
+    vars <- longitudinal_row_vars(long_fit_all, i, id)
     vars <- setdiff(vars, c(survival_variable, unlist(survival_variable_all)))
     vars <- intersect(vars, names(d))
     rowSums(is.na(d[vars])) == 0
@@ -415,6 +413,12 @@ subset_at_risk <- function(data_predict_all, survival_variable, prediction_time,
 integration_upper_bound <- function(data_predict_all, long_fit_all, survival_fit_all,
                                     prediction_time, min_upper = prediction_time,
                                     tail_prob = 1e-4, max_multiple = 20, warn_prob = 0.01) {
+  ### a two-part fit: the open cell beyond tau is the long-term survivors'
+  ### (see prepare_infinity_grid())
+  if (is_two_part(long_fit_all)) {
+    assert_two_part_window(long_fit_all, min_upper, "The end of the event-time grid")
+    return(long_fit_all$event_time_cap)
+  }
   setup <- conditional_survival_setup(data_predict_all, long_fit_all, survival_fit_all)
   needed <- unlist(lapply(setup$groups, function(g)
     tail_time(g$cum_basehaz, setup$lp[g$patients], prediction_time, tail_prob,
@@ -594,6 +598,10 @@ prepare_infinity_grid <- function(data_predict_all, long_fit_all, survival_fit_a
   S_edges <- marginal_survival(data_predict_all, long_fit_all, survival_fit_all, l_i = edges)
   predict.time.infinity.1 = c(edges, Inf)
   predict.time.infinity = cell_points(predict.time.infinity.1)
+  ### a two-part fit, whose upper_bound is its tau: the open cell is the
+  ### long-term survivors', which the densities evaluate at T = Inf (see
+  ### two_part_logdens())
+  if (is_two_part(long_fit_all)) predict.time.infinity[length(predict.time.infinity)] <- Inf
   S_T_all_infinity = rbind(-diff(S_edges), S_edges[length(edges), , drop = FALSE])
 
   list(predict.time.infinity = predict.time.infinity,
