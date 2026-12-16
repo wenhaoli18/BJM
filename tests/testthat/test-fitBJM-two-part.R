@@ -324,3 +324,42 @@ test_that("fitBJM checks the two-part arguments", {
   expect_error(fit(event_time_cap = 5, long_sub_lts_random = ~ 1 | id), "give long_sub_lts too")
   expect_error(fit(event_time_cap = 100, long_sub_lts = y ~ year + x), "No subject is known to be event-free")
 })
+
+test_that("a patient without one biomarker gets the two-part risk of the model of the others", {
+  skip_on_cran()
+  old <- options(BJM.check_complete_case = FALSE)
+  on.exit(options(old))
+  data(pbc3, envir = environment())
+  ds <- pbc3[!duplicated(pbc3$id), ]
+  fit <- fitBJM(ds, pbc3, Surv(years, status3) ~ age + sex,
+                long_sub_fixed = list(serBilir ~ year + age + sex + I(exp(-years / 5)) + I(exp(-years / 5)):year,
+                                      albumin ~ year + age + sex + I(exp(-years / 5))),
+                long_sub_random = list(~ year | id, ~ year | id), time_variable = "year", event_time_cap = 6,
+                long_sub_lts = list(serBilir ~ year + age + sex, albumin ~ year + age + sex))
+  # biomarker k's part of both sub-models: its fits and blocks of Sigma_fit
+  submodel <- function(lf, k) {
+    out <- lf
+    for (field in c("lfit", "long_sub_fixed", "long_sub_random", "xlevels")) {
+      if (!is.null(lf[[field]])) out[[field]] <- lf[[field]][k]
+    }
+    q <- vapply(lf$long_sub_random, function(f)
+      ncol(model.matrix(nlme::splitFormula(f, "|")[[1]], data.frame(year = 1))), numeric(1))
+    idx <- unlist(split(seq_len(sum(q)), rep(seq_along(q), q))[k])
+    out$Sigma_fit <- lf$Sigma_fit[idx, idx, drop = FALSE]
+    if (!is.null(lf[["lts"]])) out$lts <- submodel(lf[["lts"]], k)
+    out
+  }
+  p6 <- pbc3[pbc3$id == 6 & pbc3$year <= 3, c("id", "year", "age", "sex", "serBilir", "albumin")]
+  p6$years <- NA_real_
+  risk <- function(d, lf) {
+    predictRisk(d, lf, fit$survival_fit_all, 3, 2, "year", list(), list(), 10, 20)$risk_prob_1
+  }
+  expect_equal(risk(transform(p6, albumin = NA_real_), fit$long_fit_all), risk(p6, submodel(fit$long_fit_all, 1)),
+               tolerance = 1e-12)
+  expect_equal(risk(transform(p6, serBilir = NA_real_), fit$long_fit_all), risk(p6, submodel(fit$long_fit_all, 2)),
+               tolerance = 1e-12)
+  # and the unmeasured biomarker is predicted from the other
+  pl <- predict(fit, newdata = transform(p6, albumin = NA_real_), prediction_time = 3, horizon = 2,
+                type = "longitudinal", bio_i = 2, bandcount2 = 20, bandcount3 = 30)
+  expect_true(all(is.finite(pl$Y_density)) && is.finite(pl$Y_predict))
+})
