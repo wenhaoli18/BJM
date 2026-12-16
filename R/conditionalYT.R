@@ -92,11 +92,14 @@ conditionalYT = function(data_predict_all, long_fit_all, l_i, survival_variable,
                     survival_variable_all, survival_trans_function)
   })
 
+  response_names <- longitudinal_response_names(long_fit_all)
   iii = 0
   for(num_i in patient_ids){
     iii = iii + 1
-    patient_data <- select_patient_longitudinal_data(data.long, num, num_i, n_longitudinal, time_variable)
-    if(is.null(patient_data)) next
+    ### the patient's measurements; a biomarker they have none of has no
+    ### rows (see select_patient_longitudinal_data())
+    patient_data <- select_patient_longitudinal_data(data.long, num, num_i, n_longitudinal, time_variable,
+                                                     response_names)
 
     design <- build_conditional_design(patient_data$rep_num_i_list, patient_data$data_num_i_list,
                                         lfit, Sigma, sigma.longitudinal, time_variable, n_longitudinal,
@@ -107,8 +110,7 @@ conditionalYT = function(data_predict_all, long_fit_all, l_i, survival_variable,
     ### form with the patient's whole covariance, cross-biomarker terms
     ### included (see NEWS.md)
     mu <- do.call(rbind, lapply(seq_len(n_longitudinal), function(i) {
-      rows <- which(as.character(data.long[[data_index[i]]][[num]]) == as.character(num_i))
-      mean_grid[[i]][rows, , drop = FALSE]
+      mean_grid[[i]][patient_data$rows[[i]], , drop = FALSE]
     }))
     resid_full <- rowSums(design$longitudinal_all_matrix) - mu
     ### log density (see predictRisk() for how it is exponentiated safely)

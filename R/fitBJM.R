@@ -1104,8 +1104,10 @@ same_trans_functions <- function(a, b) {
 #' contributes \eqn{\log f(Y \mid T, D)} at the observed \eqn{T} (and event
 #' type); a censored subject contributes
 #' \eqn{\log \int_C^\infty \sum_d f(Y \mid t, d) P(d \mid t) \, dF(t) -
-#' \log S(C)}, so the censored subjects count too. The factors
-#' \eqn{f(T)} and \eqn{P(D \mid T)} of the events do not involve the
+#' \log S(C)}, so the censored subjects count too. \eqn{Y} is the subject's
+#' measurements: a subject without any measurement of some biomarker
+#' contributes those of the others (such a subject used to be left out). The
+#' factors \eqn{f(T)} and \eqn{P(D \mid T)} of the events do not involve the
 #' longitudinal sub-model and are left out, so only differences between fits
 #' sharing \code{survival_fit_all} are meaningful. Higher is better; the fits
 #' compared should have the same number of parameters, or the difference be
@@ -1164,7 +1166,9 @@ observedLongLogLik <- function(fit, data_survival, data_fit_all, time_variable,
     for (j in seq_along(ids)) {
       if (is.na(y[j, "status"])) next
       data_j <- lapply(data_all, function(d) d[as.character(d[[id]]) == ids[j], , drop = FALSE])
-      if (!all(vapply(data_j, nrow, integer(1)) > 0)) next
+      # the biomarkers the subject has measurements of (a subject without
+      # any adds 0); the covariates are read from the first data frame
+      if (nrow(data_j[[1]]) == 0) next
       if (y[j, "status"] == 1) {
         log_f <- if (has_cr) {
           ydt_fun(data_j, long_fit_all, survival_fit_all, l_i = y[j, "time"], event_time,

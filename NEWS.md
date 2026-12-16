@@ -379,6 +379,36 @@
   histories (`data_source`), which cancels misfit common to both. The
   result replaces `survival_fit_all` everywhere in the package.
 
+* `predict()` -- `predictRisk()`, `predictLongitudinal()` and
+  `predictEventTime()` -- predicts a patient with no measurement at all of
+  some biomarker up to `prediction_time` from the biomarkers they have.
+  Given the event time, the patient's measurements and the unmeasured
+  biomarker's random effects are jointly normal, so those random effects
+  integrate out exactly: the prediction is that of the measured biomarkers'
+  part of the model (their mixed models and their block of `Sigma_fit`),
+  for continuous and ordinal biomarkers alike. `predictLongitudinal()` also
+  predicts the unmeasured biomarker itself, from the others through the
+  correlation of the random effects, and a patient without any measurement
+  from their covariates alone, given survival to `prediction_time` (with a
+  warning), as `predictRisk()` already did. Such a patient used to get no
+  prediction (`NA` with a warning, or an error when predicted alone). A
+  response column missing from `data_predict_all` is an error that says
+  so: the column must be there, with `NA` where the biomarker was not
+  measured. With one data frame per biomarker, a patient needs a row in
+  the first, which holds the survival sub-model's covariates.
+  `predictRecurrentCount()` with a longitudinal sub-model that shares the
+  frailty likewise uses the biomarkers a patient has; it used to skip such
+  a patient, or ignore their other biomarkers when the first was missing.
+* `fitBJM(method = "sem")` and `fitIntervalBJM()` draw the event time of a
+  subject with no measurement of some biomarker from the biomarkers it has;
+  they used to draw it from the survival sub-model alone. Likewise
+  `observedLongLogLik()` counts such a subject, which it used to leave out,
+  so its value changes for data with such subjects. `fitBJM()`'s exact EM
+  already used them.
+* `transportBJM(method = "unlabeled")` uses a patient with some missing
+  biomarker values from the measurements they have; it used to leave such
+  a patient out. A patient without any measurement is still left out, with
+  a warning, and a missing response column is an error.
 * `fitBJM(long_sub_lts = )` fits the two-part model (Li et al., 2026): the
   biomarkers of the long-term survivors, whose event comes after
   `event_time_cap` (tau), follow a sub-model of their own, `f(Y | T > tau)`,
@@ -517,6 +547,36 @@
   `fitBJM()` takes the labs of an episode longer than any seen to end to
   look like those of one that ends at the last follow-up time, and the data
   now agree. The article's outputs changed slightly.
+
+* The competing-risks, categorical-biomarkers and missing-data articles and
+  the nonlinear-terms vignette now fit with `fitBJM()` and predict with
+  `predict()`, so their models use the censored patients too, and they no
+  longer show the warning about a longitudinal sub-model fit to the
+  patients with an event only. The three articles enter the event time
+  through `exp(-years / 5)`, as `vignette("BJM-intro")` does: with the
+  censored patients in the fit, a term linear in `years` fits `pbc3` worse
+  and underestimates the risk. In the competing-risks article, patient 2's
+  3-year risk of death from year 5 is now 0.19, against 0.24 from the
+  earlier events-only fit and 0.12 from `fitBJM()` with `years` linear. The
+  categorical-biomarkers article fits by stochastic EM, which `fitBJM()`
+  uses with an ordinal biomarker; its binary biomarker, `ascites`, is now
+  fit with bilirubin only, as a model with two ordinal biomarkers takes
+  over half an hour to fit. The missing-data article now starts with
+  `fitBJM()`, which needs no imputation, with simulations of its own
+  (`simulations/missing-data`), one of them with values missing depending
+  on another biomarker: `fitBJM()`, which fits the biomarkers jointly,
+  stays unbiased there, while a `longitudinalSub()` fit does not, even
+  after imputation. `imputeLongitudinal()` treats the event time as a
+  covariate, so the article's imputation sections now apply to a
+  `longitudinalSub()` fit to the patients with an event.
+
+* The plotting article, too, fits with `fitBJM()`, the event time entering
+  through `exp(-years / 5)`, and passes the fit to the plotting functions.
+  Its diagnostics of the longitudinal sub-model are now those of the EM
+  fit, censored subjects included, and its evaluation on held-out patients
+  fits the training patients with `fitBJM()`. Patient 2's risk of death
+  within 3 years of year 5 is now 0.19, against 0.24 from the earlier
+  events-only fit, as in the competing-risks article.
 
 * The reference index on the package website starts with `fitBJM()` and
   `predict()`, then the sub-models and the lower-level prediction

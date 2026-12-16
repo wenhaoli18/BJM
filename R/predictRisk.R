@@ -112,6 +112,16 @@
 #' seed derived from the patient's id, so the results are the same on every
 #' run and for any \code{n_cores}, without \code{set.seed()}, and the
 #' caller's random-number state is left unchanged.
+#'
+#' A missing biomarker value leaves that measurement out, and the rest of the
+#' visit is used. A patient with no measurement at all of some biomarker up
+#' to \code{prediction_time} is predicted from the biomarkers they have:
+#' given the event time, their measurements and the unmeasured biomarker's
+#' random effects are jointly normal, so those random effects integrate out
+#' exactly, and the prediction is that of the measured biomarkers' part of
+#' the model (their mixed models and their block of \code{Sigma_fit}). A
+#' patient without any measurement is predicted from the survival sub-model
+#' alone, given their covariates, with a warning.
 #' 
 #' @param n_cores Number of CPU cores. With an ordinal biomarker the
 #' prediction's cost is per patient, and the patients are spread over
@@ -137,8 +147,8 @@
 #' }
 #' \strong{Interval-censored fits.} An event is then only detected at a visit,
 #' so at \code{prediction_time} \eqn{s} a patient is known to be event-free
-#' only up to their last visit \eqn{V} (the last time in their history up to
-#' \eqn{s}). \code{risk_prob_1} is then
+#' only up to their last visit \eqn{V} (the time of their last measurement
+#' up to \eqn{s}). \code{risk_prob_1} is then
 #' \eqn{P(s < T \le s + horizon \mid T > V, history)} and
 #' \code{prob_undetected_1} is \eqn{P(V < T \le s \mid T > V, history)} (with
 #' competing risks, each \code{_1}/\code{_2} value is that probability jointly

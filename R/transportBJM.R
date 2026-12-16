@@ -272,6 +272,8 @@ unlabeled_alpha <- function(source_fit, data_predict_all, long_fit_all, time_var
                             n_grid, upper, alpha_range, cap_event_time) {
   n_long <- length(long_fit_all$lfit)
   if (is.data.frame(data_predict_all)) data_predict_all <- rep(list(data_predict_all), n_long)
+  response_names <- longitudinal_response_names(long_fit_all)
+  check_response_columns(data_predict_all, response_names)
   survival_variable <- survival_time_variable(source_fit)
   ### the event time is unknown: it is integrated over
   data_predict_all <- lapply(data_predict_all, function(d) {
@@ -281,8 +283,13 @@ unlabeled_alpha <- function(source_fit, data_predict_all, long_fit_all, time_var
   id <- as.character(nlme::splitFormula(long_fit_all$long_sub_random[[1]], "|")[[2]])[2]
   ids <- unique(as.character(data_predict_all[[1]][[id]]))
 
-  ### time each patient is known to be event-free
-  last_time <- vapply(ids, function(i) max(unlist(lapply(data_predict_all, function(d)
+  ### a patient's measurements: rows with a non-missing response
+  measured_rows <- lapply(seq_len(n_long), function(k) {
+    d <- data_predict_all[[k]]
+    d[!is.na(d[[response_names[k]]]), c(id, time_variable), drop = FALSE]
+  })
+  ### time each patient is known to be event-free: their last measurement
+  last_time <- vapply(ids, function(i) max(unlist(lapply(measured_rows, function(d)
     d[[time_variable]][as.character(d[[id]]) == i])), -Inf, na.rm = TRUE), numeric(1))
   s <- if (is.null(landmark)) last_time else if (length(landmark) == 1) rep(landmark, length(ids)) else {
     if (is.null(names(landmark)) || !all(ids %in% names(landmark))) {
@@ -318,8 +325,12 @@ unlabeled_alpha <- function(source_fit, data_predict_all, long_fit_all, time_var
     logf <- yt(data_predict_all, long_fit_all, l_i = eval_T, survival_variable, time_variable,
                survival_variable_all, survival_trans_function)[[1]]
   }
-  ### patients with no usable measurement carry no information on alpha
-  usable <- colSums(is.finite(logf)) == nrow(logf)
+  ### patients with no usable measurement carry no information on alpha. A
+  ### missing value is skipped (the density covers the measurements taken),
+  ### so a patient with no measurement at all has a log density of 0 and is
+  ### left out explicitly
+  measured <- ids %in% unlist(lapply(measured_rows, function(d) as.character(d[[id]])))
+  usable <- colSums(is.finite(logf)) == nrow(logf) & measured
   if (!any(usable)) stop("No patient has a usable biomarker measurement.", call. = FALSE)
   if (!all(usable)) {
     warning(sprintf("%d patient(s) without a usable measurement were left out.", sum(!usable)),

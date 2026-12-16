@@ -173,19 +173,26 @@ test_that("a missing biomarker value only drops that measurement, not the predic
   expect_equal(out, predict_fixture_risk(f, without_row))
 })
 
-test_that("a patient with no observation of some biomarker is reported", {
+test_that("a patient with no observation of some biomarker is predicted from the others", {
   f <- setup_dp_fixture()
-  # alongside a predictable patient: a warning names the unpredictable one
+  # alongside another patient, and on their own (see test-missing-biomarker.R
+  # for the values)
   other <- pbc3[pbc3$id == 6 & pbc3$year <= 5, ]
   d <- lapply(f$data_predict_all, function(x) rbind(x, other))
   d[[2]]$albumin[d[[2]]$id == 2] <- NA
-  expect_warning(out <- predict_fixture_risk(f, d), "Patient\\(s\\) 2 have no non-missing measurement")
-  expect_true(is.na(out$risk_prob_1[["2"]]))
-  expect_true(is.finite(out$risk_prob_1[["6"]]))
-  # on its own: an error, not a failure deeper down
+  expect_no_warning(out <- predict_fixture_risk(f, d))
+  expect_valid_risk(out)
+  expect_named(out$risk_prob_1, c("2", "6"))
   d <- f$data_predict_all
   d[[2]]$albumin <- NA
-  expect_error(suppressWarnings(predict_fixture_risk(f, d)), "No patient in data_predict_all has a non-missing")
+  expect_no_warning(out <- predict_fixture_risk(f, d))
+  expect_valid_risk(out)
+  # without a row of the first data frame, which holds the survival
+  # covariates, there is nothing to predict from: an error, not a failure
+  # deeper down
+  d <- list(f$data_predict_all[[1]][0, ], f$data_predict_all[[2]])
+  expect_error(suppressWarnings(predict_fixture_risk(f, d)),
+               "No patient in data_predict_all has a non-missing")
 })
 
 test_that("no patient at risk at prediction_time is an error", {
@@ -454,11 +461,15 @@ test_that("auto bandcounts warn once about a patient that cannot be predicted", 
   skip_on_cran()
   surv <- survivalSub(pbc3[!duplicated(pbc3$id), ], Surv(years, status3) ~ age + sex, NULL)
   d <- pbc3[pbc3$id %in% c(2, 6) & pbc3$year <= 3, ]
-  d$albumin[d$id == 6] <- NA
+  # patient 6 has no row of the first data frame, which holds the survival
+  # covariates
+  d <- list(d[d$id != 6, ], d)
   n <- 0
   withCallingHandlers(predictRisk(d, pbc3_long_fit(), surv, 3, 3, "year", list(), list()),
                       warning = function(w) {
-                        if (grepl("no non-missing measurement", conditionMessage(w))) n <<- n + 1
+                        if (grepl("have no row in data_predict_all", conditionMessage(w), fixed = TRUE)) {
+                          n <<- n + 1
+                        }
                         invokeRestart("muffleWarning")
                       })
   expect_equal(n, 1)

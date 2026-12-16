@@ -36,6 +36,7 @@ them again; running this on its own output returns the same data, as
 \code{"auto"} bandcount tuning does.
 
 A patient with measurements of some biomarkers but not of others is
-still reported as unpredictable, as before.
+predicted from the biomarkers they have (see
+\code{drop_missing_longitudinal()}).
 }
 \keyword{internal}

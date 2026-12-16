@@ -162,9 +162,9 @@
 #' # change, so this is only a sensitivity check of the forecast's dependence
 #' # on age; a time-varying covariate such as ascites would be set the same
 #' # way, e.g. data.frame(year = 6, ascites = "Yes").
+#' older <- data.frame(year = 5, age = history$age[1] + 10)
 #' sims_older <- simulateTrajectory(history, fit, prediction_time = 3, times = seq(3, 8, by = 0.5),
-#'                                  n_sim = 200, seed = 1,
-#'                                  future_covariates = data.frame(year = 5, age = history$age[1] + 10))
+#'                                  n_sim = 200, seed = 1, future_covariates = older)
 #' tapply(sims_older$serBilir - sims$serBilir, sims$year, mean, na.rm = TRUE)
 #'
 #' # Probability of an event within 2 years, from the draws

@@ -25,7 +25,8 @@ covariates from), or \code{NULL} if there is none.
 \description{
 A patient none of whose rows, in any biomarker's data, has
 a complete measurement (\code{prepare_risk_data()} has already dropped
-the incomplete rows of every other patient) is predicted from the
+the incomplete rows of every other patient, but for the one row it keeps
+of a biomarker a patient has no measurement of) is predicted from the
 survival sub-model alone.
 }
 \keyword{internal}

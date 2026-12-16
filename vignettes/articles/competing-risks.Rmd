@@ -25,10 +25,9 @@ This article covers every step of an analysis with two competing event types:
 | Step | Function | With competing risks |
 |---|---|---|
 | Look at the data | `cifPlot()` | cumulative incidence of each event type |
-| Fit | `survivalSub()` | adds a model for the event type |
-| Fit | `longitudinalSub()` | unchanged; the biomarkers may depend on the event type |
-| Predict | `predictRisk()` | the risk of each event type |
-| Predict | `predictLongitudinal()` | the biomarker's future value, given no event of either type |
+| Fit | `fitBJM()` | `form_conditional_cr` adds a model for the event type; the biomarkers may depend on it |
+| Predict | `predict()` | the risk of each event type |
+| Predict | `predict(type = "longitudinal")` | the biomarker's future value, given no event of either type |
 | Predict | `predictPlot()`, `riskPlot()` | both risks in one plot |
 | Simulate | `simulateTrajectory()` | the event time *and* type of each simulated future |
 | Evaluate | `performancePlot()`, `calibrationPlot()` | AUC, Brier score and calibration per event type |
@@ -66,7 +65,7 @@ cifPlot(pbc3, survival_variable = "years", event_type_variable = "status5",
         event_labels = c("1" = "Death", "2" = "Transplant"))
 ```
 
-## Step 1: the survival sub-model
+## Step 1: fitting the model with `fitBJM()`
 
 The backward joint model writes the joint distribution of the event time $T$
 and the event type $D$ as
@@ -76,23 +75,51 @@ P(T, D) = f(T) \, P(D \mid T),
 $$
 
 a model for when *some* event happens, and a model for which event it is
-given when it happens. `survivalSub()` fits both, from one row per patient:
+given when it happens. `fitBJM()` fits both, from one row per patient, along
+with the biomarker models:
 
 * `form_marginal_surv`, a Cox model for the time to the first event of either
   type (`status3`);
-* `form_conditional_cr`, a logistic regression for the event type (`status4`)
-  among the patients who had an event. With the event time (`years`) in it,
-  the chance of each type can change over time; it may enter as a plain
-  term, a transformation or a spline. Beyond the last event time the model
-  was fit on, the time effect is held constant (see "Things to watch for").
+* `form_conditional_cr`, a logistic regression for the event type
+  (`status4`). With the event time (`years`) in it, the chance of each type
+  can change over time; it may enter as a plain term, a transformation or a
+  spline. Beyond the last event time the model was fit on, the time effect is
+  held constant (see "Things to watch for").
+
+The biomarker models are written as without competing risks, with the event
+time (`years`) as a covariate. As in `vignette("BJM-intro")`, it enters
+through $\exp(-T/5)$ and its interaction with the visit time: the
+biomarkers change most when the event is near and level off when it is far.
+
+```{r fit}
+long_sub_fixed <- list(
+  "serBilir" = serBilir ~ age + sex + year * I(exp(-years / 5)),
+  "albumin"  = albumin  ~ age + sex + year * I(exp(-years / 5))
+)
+long_sub_random <- list("serBilir" = ~ year | id, "albumin" = ~ year | id)
+fit <- fitBJM(first, pbc3,
+              form_marginal_surv = Surv(years, status3) ~ age + sex,
+              long_sub_fixed = long_sub_fixed, long_sub_random = long_sub_random,
+              time_variable = "year",
+              form_conditional_cr = status4 ~ years + age + sex)
+```
+
+`fitBJM()` uses every patient, the 143 censored ones included. A censored
+patient's event time and type are unknown: the fit averages the probability
+of their measurements over the event times after their censoring time and
+over the two types, weighted by the survival sub-model and the event-type
+model, and refits the event-type model with them too (see the
+[Censored subjects](censored-subjects.html) article). Fit on the patients
+with an event only, the biomarker models would learn the event-time effect
+from the early events alone and extrapolate it to the long event times of
+the censored patients. With `years` entering linearly that overstates the
+risk on `pbc3`; a bounded form such as $\exp(-T/5)$ corrects the average
+risk there, but in simulations not the individual ones (see that article).
+
+The survival sub-model inside the fit:
 
 ```{r survival-sub}
-survival_fit <- survivalSub(
-  first,
-  form_marginal_surv = Surv(years, status3) ~ age + sex,
-  form_conditional_cr = status4 ~ years + age + sex
-)
-survival_fit
+fit$survival_fit_all
 ```
 
 "Cause 1" is the event type coded 0, death, and "cause 2" the type coded 1,
@@ -102,45 +129,29 @@ patients are much less likely to be transplanted, while the timing of the
 event makes little difference (`years`, p = 0.75).
 
 ```{r plot-survival, fig.alt = "Forest plot in two panels: hazard ratios of the survival model, where age is slightly above 1 and sex is below 1 with a wide interval, and odds ratios of the event-type model for age, sex and event time, all close to 1 except age, slightly below 1."}
-plot(survival_fit)
+plot(fit$survival_fit_all)
 ```
 
 Without competing risks, leave `form_conditional_cr` out (or set it to
 `NULL`): every prediction below then refers to the single event.
 
-## Step 2: the longitudinal sub-models
-
-The biomarker models do not change. As usual, they are fit on the patients
-with an event, whose event time is known, and contain the event time
-(`years`) as a covariate:
-
-```{r longitudinal-sub}
-long_sub_fixed <- list(
-  "serBilir" = serBilir ~ year + age + sex + years + years:year,
-  "albumin"  = albumin  ~ year + age + sex + years + years:year
-)
-long_sub_random <- list("serBilir" = ~ year | id, "albumin" = ~ year | id)
-long_fit <- longitudinalSub(pbc3[pbc3$status3 == 1, ], long_sub_fixed, long_sub_random)
-```
-
 A biomarker may also depend on the event type, if its course before a death
 differs from its course before a transplant. Add the event-type column to the
 formula:
 
-```{r longitudinal-by-type}
-long_fit_by_type <- longitudinalSub(
-  pbc3[pbc3$status3 == 1, ],
-  list(serBilir ~ year + age + sex + years + years:year + status4,
-       albumin  ~ year + age + sex + years + years:year + status4),
-  long_sub_random
-)
+```{r fit-by-type}
+fit_by_type <- fitBJM(first, pbc3, Surv(years, status3) ~ age + sex,
+                      list(serBilir ~ age + sex + year * I(exp(-years / 5)) + status4,
+                           albumin  ~ age + sex + year * I(exp(-years / 5)) + status4),
+                      long_sub_random, time_variable = "year",
+                      form_conditional_cr = status4 ~ years + age + sex)
 ```
 
-The event type is unknown for a patient being predicted; the predictions
-average over it, so the prediction data does not even need a `status4`
-column.
+The event type is unknown for a censored patient in the fit and for a
+patient being predicted; both average over it, so the prediction data does
+not even need a `status4` column.
 
-## Step 3: the risk of each event type with `predictRisk()`
+## Step 2: the risk of each event type with `predict()`
 
 As in `vignette("BJM-intro")`, we predict for patient 2 from their visits up
 to year 5. The outcome columns are unknown at that time, so they are set to
@@ -152,15 +163,13 @@ patient$years <- NA
 patient$status4 <- NA
 ```
 
-`predictRisk()` returns one risk per event type: the probability that the
+`predict()` returns one risk per event type: the probability that the
 patient's *first* event happens within `horizon` years of `prediction_time`
 and is of that type, given that they were event-free at `prediction_time`
 and given their biomarker history.
 
 ```{r predict-risk}
-risk <- predictRisk(list(patient, patient), long_fit, survival_fit,
-                    prediction_time = 5, horizon = 3, time_variable = "year",
-                    survival_variable_all = list(), survival_trans_function = list())
+risk <- predict(fit, newdata = patient, prediction_time = 5, horizon = 3)
 risk
 ```
 
@@ -178,10 +187,9 @@ biomarker models do not depend on the event type, so summing over the types
 just gives back the single-event model:
 
 ```{r compare-total}
-survival_fit_any <- survivalSub(first, Surv(years, status3) ~ age + sex, NULL)
-risk_any <- predictRisk(list(patient, patient), long_fit, survival_fit_any,
-                        prediction_time = 5, horizon = 3, time_variable = "year",
-                        survival_variable_all = list(), survival_trans_function = list())
+fit_any <- fitBJM(first, pbc3, Surv(years, status3) ~ age + sex,
+                  long_sub_fixed, long_sub_random, time_variable = "year")
+risk_any <- predict(fit_any, newdata = patient, prediction_time = 5, horizon = 3)
 c(death = unname(risk$risk_prob_1), transplant = unname(risk$risk_prob_2),
   sum = unname(risk$risk_prob_1 + risk$risk_prob_2), any_event = unname(risk_any$risk_prob_1))
 ```
@@ -193,9 +201,7 @@ before `prediction_time` are left out.
 several <- pbc3[pbc3$id %in% c(2, 4, 5, 9) & pbc3$year <= 3, ]
 several$years <- NA
 several$status4 <- NA
-risk_several <- predictRisk(list(several, several), long_fit, survival_fit,
-                            prediction_time = 3, horizon = 3, time_variable = "year",
-                            survival_variable_all = list(), survival_trans_function = list())
+risk_several <- predict(fit, newdata = several, prediction_time = 3, horizon = 3)
 round(data.frame(death = risk_several$risk_prob_1, transplant = risk_several$risk_prob_2), 3)
 ```
 
@@ -204,66 +210,57 @@ risks differ a little, because the history now also says something about
 which event is coming:
 
 ```{r predict-risk-by-type}
-risk_by_type <- predictRisk(list(patient, patient), long_fit_by_type, survival_fit,
-                            prediction_time = 5, horizon = 3, time_variable = "year",
-                            survival_variable_all = list(), survival_trans_function = list())
+risk_by_type <- predict(fit_by_type, newdata = patient, prediction_time = 5, horizon = 3)
 c(death = unname(risk_by_type$risk_prob_1), transplant = unname(risk_by_type$risk_prob_2))
 ```
 
-## Step 4: future biomarker values with `predictLongitudinal()`
+## Step 3: future biomarker values with `predict(type = "longitudinal")`
 
-`predictLongitudinal()` predicts a biomarker's value at `prediction_time +
-horizon`, for a patient who is still event-free then. With competing risks
-this means free of *both* events; the prediction averages over the event
-types (and times) the patient may have later, weighted by how likely each
-is.
+`predict(type = "longitudinal")` predicts a biomarker's value at
+`prediction_time + horizon`, for a patient who is still event-free then.
+With competing risks this means free of *both* events; the prediction
+averages over the event types (and times) the patient may have later,
+weighted by how likely each is.
 
 ```{r predict-longitudinal}
-bilirubin <- predictLongitudinal(bio_i = 1, list(patient, patient), long_fit, survival_fit,
-                                 prediction_time = 5, horizon = 1, time_variable = "year",
-                                 survival_variable_all = list(), survival_trans_function = list())
+bilirubin <- predict(fit, newdata = patient, prediction_time = 5, horizon = 1,
+                     type = "longitudinal", bio_i = 1)
 bilirubin
 ```
 
 `bio_i` picks the biomarker (`1` is `serBilir`); with several, or `NULL`, all
 of them are predicted in one call.
 
-```{r plot-longitudinal, fig.height = 3.5, fig.alt = "Predicted density of patient 2's log bilirubin one year after year 5, a single bell-shaped curve with a dashed line at its most likely value, near 1.2."}
+```{r plot-longitudinal, fig.height = 3.5, fig.alt = "Predicted density of patient 2's log bilirubin one year after year 5, a single bell-shaped curve with a dashed line at its most likely value, near 1.1."}
 plot(bilirubin)
 ```
 
-## Step 5: plotting a patient's risks
+## Step 4: plotting a patient's risks
 
 `predictPlot()` fixes the landmark and lets the window grow: it shows the
 biomarker history, the predicted future biomarker, and the risk of each event
 type as the horizon increases (event type 1 is death, event type 2
 transplantation).
 
-```{r predict-plot, message = FALSE, warning = FALSE, fig.width = 10, fig.height = 5.5, fig.alt = "Prediction plot for patient 2 at year 5: the observed bilirubin history up to year 5, the predicted future bilirubin with widening uncertainty bands from year 5 to 8, and the predicted risk of the two event types growing with the horizon, death to about 0.25 by year 8 and transplantation staying near 0."}
-predictPlot(list(patient, patient), long_fit, survival_fit,
-            prediction_time = 5, horizon = seq(0, 3, 0.5), time_variable = "year",
-            survival_variable_all = list(), survival_trans_function = list())
+```{r predict-plot, message = FALSE, warning = FALSE, fig.width = 10, fig.height = 5.5, fig.alt = "Prediction plot for patient 2 at year 5: the observed bilirubin history up to year 5, the predicted future bilirubin with widening uncertainty bands from year 5 to 8, and the predicted risk of the two event types growing with the horizon, death to about 0.19 by year 8 and transplantation staying near 0."}
+predictPlot(patient, fit, prediction_time = 5, horizon = seq(0, 3, 0.5))
 ```
 
 `riskPlot()` instead fixes the window, here one year, and moves the landmark,
 so each risk uses more of the history:
 
 ```{r risk-plot, message = FALSE, warning = FALSE, fig.width = 10, fig.height = 5.5, fig.alt = "Patient 2's bilirubin history from year 0 to 5 together with the predicted one-year risks of the two event types at landmarks 1 to 5; the risk of death rises slowly as bilirubin increases, and the transplantation risk stays near 0."}
-riskPlot(list(patient, patient), long_fit, survival_fit,
-         prediction_time = c(1, 2, 3, 4, 5), bio_i = 1, horizon = 1, time_variable = "year",
-         survival_variable_all = list(), survival_trans_function = list())
+riskPlot(patient, fit, prediction_time = c(1, 2, 3, 4, 5), bio_i = 1, horizon = 1)
 ```
 
-## Step 6: simulated futures with `simulateTrajectory()`
+## Step 5: simulated futures with `simulateTrajectory()`
 
 `simulateTrajectory()` draws complete futures from the model. With competing
 risks each draw has an event time *and* an event type, in the `status4`
 column:
 
 ```{r simulate}
-sims <- simulateTrajectory(list(patient, patient), long_fit, survival_fit,
-                           prediction_time = 5, times = seq(5, 12, 0.5), time_variable = "year",
-                           survival_variable_all = list(), survival_trans_function = list(),
+sims <- simulateTrajectory(patient, fit, prediction_time = 5, times = seq(5, 12, 0.5),
                            n_sim = 500, seed = 1)
 draws <- sims[!duplicated(sims$sim), ]
 table(type = draws$status4, event = draws$event, useNA = "ifany")
@@ -272,11 +269,11 @@ table(type = draws$status4, event = draws$event, useNA = "ifany")
 The cumulative incidence of each event type computed from the draws is a
 patient-specific version of the `cifPlot()` above:
 
-```{r simulate-plot, fig.alt = "Cumulative incidence of death and transplantation for patient 2 after year 5, computed from 500 simulated event times: death rises to about 0.83 by year 14.3, mostly between years 8 and 11, and transplantation stays below 0.05."}
+```{r simulate-plot, fig.alt = "Cumulative incidence of death and transplantation for patient 2 after year 5, computed from 500 simulated event times: death rises to about 0.65 by year 14.3, mostly between years 6 and 11.5, and transplantation stays below 0.05."}
 plot(sims, which = "event")
 ```
 
-## Step 7: evaluating the predictions
+## Step 6: evaluating the predictions
 
 `performancePlot()` and `calibrationPlot()` report the time-dependent AUC,
 the Brier score and the calibration of each event type separately; see the
@@ -289,23 +286,33 @@ the Brier score and the calibration of each event type separately; see the
   against the rest.
 * **The coding of the event type** decides which risk is `risk_prob_1`
   (value 0, or the first factor level) and which is `risk_prob_2`.
-* **Censored patients** have an `NA` event type. They are used by the Cox
-  model but not by the event-type model, and not by the biomarker models,
-  which are fit on the patients with an event.
+* **How the event time enters the biomarker models.** With the censored
+  patients in the fit, the biomarker models also describe the long event
+  times. A term linear in `years` has the biomarkers keep changing at the
+  same rate however far away the event is: on `pbc3` it fits clearly worse
+  than $\exp(-T/5)$ and underestimated the risk of death in
+  cross-validation. Compare forms with `fit$loglik` (see
+  `vignette("BJM-intro")`).
+* **Censored patients** have an `NA` event type. `fitBJM()` uses them in
+  the Cox model and, averaging over their unknown event time and type, in
+  the biomarker models and (with the default `refit_event_type = TRUE`) in
+  the event-type model.
 * **The event time in the event-type model, beyond the follow-up.** The
   predictions integrate over event times after the last follow-up, where the
-  event-type model has no data. There `survivalSub()` holds the time effect
-  at its value at the last event time the model was fit on
-  (`cr_time_cap = "auto"`, reported by `print()`) instead of extrapolating
-  it. In a hold-out on `pbc3` with 3 years of follow-up, extrapolating a
+  event-type model has no data. There the survival sub-model holds the time
+  effect at its value at the last event time the model was fit on
+  (`cr_time_cap = "auto"` in `survivalSub()`, reported by `print()`)
+  instead of extrapolating it. In a hold-out on `pbc3` with 3 years of follow-up, extrapolating a
   linear `years` effect doubled the predicted 8-10-year incidence of
   transplantation and cut that of death by a third; held constant, both
   were within 14% of the observed. `cr_time_cap = 5` holds it constant from
-  5 years on, `cr_time_cap = Inf` extrapolates it.
-* **Few events of one type.** `survivalSub()` warns when one event type has
-  fewer than 10 events. The risk of each type (not the all-cause risk) is
-  then unreliable whatever the form of the event-type model; an external
-  cohort with longer follow-up, through `survivalSubExternal()`, can supply
-  the missing information.
+  5 years on, `cr_time_cap = Inf` extrapolates it: fit the survival
+  sub-model with `survivalSub()` and pass it to `fitBJM()` as
+  `survival_fit_all`.
+* **Few events of one type.** `fitBJM()` (through `survivalSub()`) warns
+  when one event type has fewer than 10 events. The risk of each type (not
+  the all-cause risk) is then unreliable whatever the form of the event-type
+  model; an external cohort with longer follow-up, through
+  `survivalSubExternal()`, can supply the missing information.
 * **The outcome columns are unknown for a new patient.** Set `years` and
   `status4` to `NA` in the prediction data, or leave `status4` out.

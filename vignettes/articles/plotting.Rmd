@@ -25,11 +25,11 @@ and save it with `ggplot2::ggsave()`.
 | Data | `spaghettiPlot()` | each patient's biomarker trajectory |
 | Data | `cmtPlot()` | mean trajectory of patients with the same event time |
 | Data | `cifPlot()` | cumulative incidence of each event type |
-| Fitted models | `plot(survival_fit_all)` | hazard and odds ratios, baseline hazard |
-| Fitted models | `plot(long_fit_all)` | residual and random-effect diagnostics |
+| Fitted models | `plot(fit$survival_fit_all)` | hazard and odds ratios, baseline hazard |
+| Fitted models | `plot(fit$long_fit_all)` | residual and random-effect diagnostics |
 | One patient | `predictPlot()` | risk and biomarker as the horizon grows |
 | One patient | `riskPlot()` | risk as the landmark time moves |
-| One patient | `plot(predictLongitudinal(...))` | predicted biomarker distribution |
+| One patient | `plot(predict(fit, type = "longitudinal"))` | predicted biomarker distribution |
 | Simulated futures | `plot(simulateTrajectory(...))` | simulated trajectories, or event incidence |
 | Performance | `performancePlot()` | AUC and Brier score across landmarks |
 | Performance | `calibrationPlot()` | predicted versus observed risk |
@@ -102,76 +102,70 @@ cifPlot(pbc3, survival_variable = "years", event_type_variable = "status2",
 
 ## Checking the fitted sub-models
 
-We fit the sub-models as in `vignette("BJM-intro")`: a Cox model for the
-overall event with a logistic model for the event type, and two
-biomarkers.
+We fit the model with `fitBJM()`, as in `vignette("BJM-intro")`: a Cox
+model for the overall event with a logistic model for the event type, and
+two biomarkers whose course depends on the event time `years` through
+$\exp(-T/5)$. `fitBJM()` uses every patient, the censored ones included
+(see the [Censored subjects](censored-subjects.html) article).
 
 ```{r fit}
-survival_fit_all <- survivalSub(
-  pbc3[!duplicated(pbc3$id), ],
-  form_marginal_surv = Surv(years, status3) ~ age + sex,
-  form_conditional_cr = status4 ~ years + age + sex
-)
-
 long_sub_fixed <- list(
-  "serBilir" = serBilir ~ year + age + sex + years + years * year,
-  "albumin"  = albumin  ~ year + age + sex + years + years * year
+  "serBilir" = serBilir ~ age + sex + year * I(exp(-years / 5)),
+  "albumin"  = albumin  ~ age + sex + year * I(exp(-years / 5))
 )
 long_sub_random <- list("serBilir" = ~ year | id, "albumin" = ~ year | id)
-long_fit_all <- longitudinalSub(pbc3[pbc3$status3 == 1, ], long_sub_fixed, long_sub_random)
+fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3,
+              form_marginal_surv = Surv(years, status3) ~ age + sex,
+              long_sub_fixed = long_sub_fixed, long_sub_random = long_sub_random,
+              time_variable = "year",
+              form_conditional_cr = status4 ~ years + age + sex)
 ```
 
-### Survival sub-model: `plot(survival_fit_all)`
+The fit holds the two sub-models, `fit$survival_fit_all` and
+`fit$long_fit_all`, each with a `plot()` method.
+
+### Survival sub-model: `plot(fit$survival_fit_all)`
 
 A forest plot of the hazard ratios of the survival model and, with
 competing risks, the odds ratios of the event-type model (here the odds of
 transplantation, `status4 = 1`, versus death).
 
 ```{r plot-survival, fig.alt = "Forest plot in two panels: hazard ratios of the survival model, where age is slightly above 1 and sex is below 1 with a wide interval, and odds ratios of the event-type model for age, sex and event time, all close to 1 except age, slightly below 1."}
-plot(survival_fit_all)
+plot(fit$survival_fit_all)
 ```
 
 `which = "basehaz"` shows the Cox model's baseline cumulative hazard.
 
 ```{r plot-basehaz, fig.alt = "Step curve of the Cox model's baseline cumulative hazard, increasing steadily from 0 to about 0.65 over 15 years of follow-up."}
-plot(survival_fit_all, which = "basehaz")
+plot(fit$survival_fit_all, which = "basehaz")
 ```
 
-### Longitudinal sub-models: `plot(long_fit_all)`
+### Longitudinal sub-models: `plot(fit$long_fit_all)`
 
 Standardized residuals against fitted values, one panel per biomarker. A
-trend in the red smoother, or a funnel shape, points to a misspecified mean
-or non-constant variance.
+trend in a smoother, or a funnel shape, points to a misspecified mean or
+non-constant variance. The residuals and random effects are those of the
+EM fit. A censored subject's are averaged over its unknown event time,
+given its data, and drawn in a second color with their own smoother: they
+are judged separately.
 
-```{r plot-residuals, fig.alt = "Standardized residuals against fitted values for bilirubin and albumin, one panel each; points scatter around zero and the red smoothers stay close to zero, with mild curvature at the extremes."}
-plot(long_fit_all)
+```{r plot-residuals, fig.alt = "Standardized residuals against fitted values for bilirubin and albumin, one panel each, subjects with an event in black and censored subjects in orange, each group with its own smoother; the smoothers stay near zero over most of the range and bend away from it at the extremes: the censored subjects' at the highest fitted values, and for albumin that of the subjects with an event at the lowest."}
+plot(fit$long_fit_all)
 ```
 
 `which = "qq"` checks the residuals' normality, and `which = "ranef"` that
 of the predicted random effects.
 
-```{r plot-ranef, fig.height = 6, fig.alt = "Normal Q-Q plots of the predicted random intercepts and slopes of bilirubin and albumin, four panels; the intercepts follow the reference line closely, while the slopes have somewhat heavier tails."}
-plot(long_fit_all, which = "ranef")
+```{r plot-ranef, fig.height = 6, fig.alt = "Normal Q-Q plots of the predicted random intercepts and slopes of bilirubin and albumin, four panels, subjects with an event in black and censored subjects in orange, each group with its own reference line; the intercepts follow their lines closely, the slopes of the subjects with an event have somewhat heavier tails, and the censored subjects' predicted effects vary less, with flatter lines."}
+plot(fit$long_fit_all, which = "ranef")
 ```
 
 `which = "corr"` shows the correlations of the random effects across
 biomarkers, estimated by the multivariate mixed model: here, patients whose
 bilirubin rises faster tend to have albumin that falls faster.
 
-```{r plot-corr, fig.width = 6, fig.height = 5, fig.alt = "Heat map of the correlations between the random intercepts and slopes of bilirubin and albumin; the strongest is -0.50, between the bilirubin slope and the albumin slope."}
-plot(long_fit_all, which = "corr")
-```
-
-The longitudinal sub-model of a `fitBJM()` fit, fit to every subject, is
-checked the same way. Its residuals and random effects are those of the
-EM fit. A censored subject's are averaged over its unknown event time,
-given its data, and drawn in a second color with their own smoother.
-
-```{r plot-residuals-em, fig.alt = "Standardized residuals against fitted values for bilirubin and albumin, subjects with an event in black and censored subjects in orange, each group with its own smoother; the smoothers stay near zero over most of the range, and the censored subjects' bends away from zero at the highest fitted values."}
-fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + sex,
-              long_sub_fixed, long_sub_random, time_variable = "year",
-              form_conditional_cr = status4 ~ years + age + sex)
-plot(fit$long_fit_all)
+```{r plot-corr, fig.width = 6, fig.height = 5, fig.alt = "Heat map of the correlations between the random intercepts and slopes of bilirubin and albumin; the strongest is -0.58, between the bilirubin slope and the albumin slope."}
+plot(fit$long_fit_all, which = "corr")
 ```
 
 ## Predictions for one patient
@@ -191,10 +185,8 @@ The landmark is fixed at year 5 and the prediction window grows. The plot
 shows the patient's bilirubin history, the predicted risk of each event
 type, and the predicted future bilirubin.
 
-```{r predict-plot, message = FALSE, warning = FALSE, fig.width = 10, fig.height = 5.5, fig.alt = "Prediction plot for patient 2 at year 5: the observed bilirubin history up to year 5, the predicted future bilirubin with widening uncertainty bands from year 5 to 8, and the predicted risk of the two event types growing with the horizon, death to about 0.25 by year 8 and transplantation staying near 0."}
-predictPlot(list(patient, patient), long_fit_all, survival_fit_all,
-            prediction_time = 5, horizon = seq(0, 3, 0.5), time_variable = "year",
-            NULL, NULL,
+```{r predict-plot, message = FALSE, warning = FALSE, fig.width = 10, fig.height = 5.5, fig.alt = "Prediction plot for patient 2 at year 5: the observed bilirubin history up to year 5, the predicted future bilirubin with widening uncertainty bands from year 5 to 8, and the predicted risk of the two event types growing with the horizon, death to about 0.19 by year 8 and transplantation staying near 0."}
+predictPlot(patient, fit, prediction_time = 5, horizon = seq(0, 3, 0.5),
             bandcount1 = 10, bandcount2 = 20, bandcount3 = 50)
 ```
 
@@ -204,12 +196,11 @@ Here the window is fixed at one year and the landmark moves, so each point
 uses more of the patient's history.
 
 ```{r risk-plot, message = FALSE, warning = FALSE, fig.width = 10, fig.height = 5.5, fig.alt = "Patient 2's bilirubin history from year 0 to 5 together with the predicted one-year risks of the two event types at landmarks 1 to 5; the risk of death rises slowly as bilirubin increases, and the transplantation risk stays near 0."}
-riskPlot(list(patient, patient), long_fit_all, survival_fit_all,
-         prediction_time = c(1, 2, 3, 4, 5), bio_i = 1, horizon = 1,
-         time_variable = "year", NULL, NULL, bandcount1 = 10, bandcount2 = 20)
+riskPlot(patient, fit, prediction_time = c(1, 2, 3, 4, 5), bio_i = 1, horizon = 1,
+         bandcount1 = 10, bandcount2 = 20)
 ```
 
-### Predicted biomarker distribution: `plot(predictLongitudinal(...))`
+### Predicted biomarker distribution: `plot(predict(fit, type = "longitudinal"))`
 
 The predicted distribution of bilirubin one year after the landmark, for
 three patients, with the most likely value marked by a dashed line.
@@ -218,10 +209,8 @@ three patients, with the most likely value marked by a dashed line.
 three <- pbc3[pbc3$id %in% c(2, 4, 5) & pbc3$year <= 3, ]
 three$years <- NA
 three$status4 <- NA
-pred <- predictLongitudinal(list(three, three), long_fit_all, survival_fit_all,
-                            prediction_time = 3, horizon = 1, time_variable = "year",
-                            NULL, NULL,
-                            bio_i = 1, bandcount2 = 20, bandcount3 = 50)
+pred <- predict(fit, newdata = three, prediction_time = 3, horizon = 1,
+                type = "longitudinal", bio_i = 1, bandcount2 = 20, bandcount3 = 50)
 plot(pred)
 ```
 
@@ -237,9 +226,7 @@ Patient 2's history up to year 5, as above, with 500 futures over years
 5 to 12.
 
 ```{r simulate-patient}
-sims <- simulateTrajectory(list(patient, patient), long_fit_all, survival_fit_all,
-                           prediction_time = 5, times = seq(5, 12, 0.5), time_variable = "year",
-                           NULL, NULL,
+sims <- simulateTrajectory(patient, fit, prediction_time = 5, times = seq(5, 12, 0.5),
                            n_sim = 500, seed = 1)
 ```
 
@@ -248,7 +235,7 @@ sims <- simulateTrajectory(list(patient, patient), long_fit_all, survival_fit_al
 draws are conditioned on as points. A draw stops at its event, so at later
 times the band describes the draws still event-free.
 
-```{r simulate-trajectory-plot, fig.alt = "Simulated futures of patient 2 from year 5 to 12, one panel per biomarker: the observed measurements up to year 5 as points, 30 simulated trajectories as grey lines, and the median and 90% interval of the draws as a blue line and band. The median bilirubin rises from about 1 at year 5 to about 2 at year 12, and the median albumin falls from about 3.3 to about 2.4, with the band widening over time."}
+```{r simulate-trajectory-plot, fig.alt = "Simulated futures of patient 2 from year 5 to 12, one panel per biomarker: the observed measurements up to year 5 as points, 30 simulated trajectories as grey lines, and the median and 90% interval of the draws as a blue line and band. The median bilirubin rises from about 0.9 at year 5 to about 2.2 at year 12, and the median albumin falls from about 3.3 to about 2.7, with the band widening over time."}
 plot(sims)
 ```
 
@@ -257,7 +244,7 @@ type (`status4 = 0` is death, `status4 = 1` transplantation) computed from
 the drawn event times. Draws whose event comes after the last follow-up
 time (14.3 years) are counted as event-free through it.
 
-```{r simulate-event-plot, fig.alt = "Cumulative incidence of death and transplantation for patient 2 after year 5, computed from 500 simulated event times: death rises to about 0.83 by year 14.3, mostly between years 8 and 11, and transplantation stays below 0.05; 14% of the draws are event-free through year 14.3."}
+```{r simulate-event-plot, fig.alt = "Cumulative incidence of death and transplantation for patient 2 after year 5, computed from 500 simulated event times: death rises to about 0.65 by year 14.3, mostly between years 6 and 11.5, and transplantation stays below 0.05; 34% of the draws are event-free through year 14.3."}
 plot(sims, which = "event")
 ```
 
@@ -275,9 +262,7 @@ cohort$id <- paste0("synthetic", seq_len(nrow(cohort)))
 cohort$year <- 0
 cohort$serBilir <- NA
 cohort$albumin <- NA
-synthetic <- simulateTrajectory(cohort, long_fit_all, survival_fit_all,
-                                prediction_time = 0, times = 0:10, time_variable = "year",
-                                NULL, NULL,
+synthetic <- simulateTrajectory(cohort, fit, prediction_time = 0, times = 0:10,
                                 n_sim = 1, seed = 1)
 ```
 
@@ -285,11 +270,11 @@ The plot now pools one draw from each of the 200 patients, so it shows
 the spread of the cohort rather than one patient's uncertainty. Use `id` to
 plot a subset of the patients.
 
-```{r synthetic-trajectory-plot, fig.alt = "Simulated trajectories of a synthetic cohort of 200 patients from year 0 to 10, one panel per biomarker, with 30 trajectories as grey lines and the median and 90% interval of the cohort in blue: median bilirubin stays near 0 and falls slightly after year 7, median albumin stays between about 3.5 and 3.9, and both bands are wide throughout."}
+```{r synthetic-trajectory-plot, fig.alt = "Simulated trajectories of a synthetic cohort of 200 patients from year 0 to 10, one panel per biomarker, with 30 trajectories as grey lines and the median and 90% interval of the cohort in blue: median bilirubin stays between about 0.4 and 0.7, median albumin falls from about 3.55 at year 0 to about 3.25 at year 10, and both bands are wide throughout."}
 plot(synthetic)
 ```
 
-```{r synthetic-event-plot, fig.alt = "Cumulative incidence of death and transplantation in the synthetic cohort from year 0 to 14.3: death rises steadily to about 0.5 and transplantation to about 0.12; 37% of the synthetic patients are event-free through year 14.3."}
+```{r synthetic-event-plot, fig.alt = "Cumulative incidence of death and transplantation in the synthetic cohort from year 0 to 14.3: death rises steadily to about 0.55 and transplantation to about 0.17; 28% of the synthetic patients are event-free through year 14.3."}
 plot(synthetic, which = "event")
 ```
 
@@ -300,8 +285,8 @@ handled.
 ## Evaluating the predictions
 
 Performance measured on the data the model was fit on is optimistic. Here
-we split the patients at random, fit the sub-models on two thirds of them,
-and evaluate on the remaining third.
+we split the patients at random, fit the model on two thirds of them, and
+evaluate on the remaining third.
 
 ```{r split}
 set.seed(2026)
@@ -310,10 +295,11 @@ train_ids <- sample(ids, round(2 / 3 * length(ids)))
 train <- pbc3[pbc3$id %in% train_ids, ]
 test <- pbc3[!pbc3$id %in% train_ids, ]
 
-survival_train <- survivalSub(train[!duplicated(train$id), ],
-                              Surv(years, status3) ~ age + sex,
-                              status4 ~ years + age + sex)
-long_train <- longitudinalSub(train[train$status3 == 1, ], long_sub_fixed, long_sub_random)
+fit_train <- fitBJM(train[!duplicated(train$id), ], train,
+                    form_marginal_surv = Surv(years, status3) ~ age + sex,
+                    long_sub_fixed = long_sub_fixed, long_sub_random = long_sub_random,
+                    time_variable = "year",
+                    form_conditional_cr = status4 ~ years + age + sex)
 ```
 
 ### Discrimination and accuracy: `performancePlot()`
@@ -326,9 +312,7 @@ Brier score is the mean squared error of the risks (lower is better).
 Censoring is handled by inverse probability of censoring weighting.
 
 ```{r performance, warning = FALSE, fig.alt = "Time-dependent AUC and Brier score at landmarks 1 to 5 for death and transplantation on the test patients; AUCs are well above the chance line of 0.5 and Brier scores stay below 0.1, with the transplantation AUC missing at landmark 1."}
-performancePlot(test, long_train, survival_train,
-                prediction_time = c(1, 2, 3, 4, 5), horizon = 2, time_variable = "year",
-                NULL, NULL,
+performancePlot(test, fit_train, prediction_time = c(1, 2, 3, 4, 5), horizon = 2,
                 bandcount1 = 20, bandcount2 = 80)
 ```
 
@@ -346,9 +330,7 @@ Points near the diagonal mean the predictions are accurate; below it, the
 model overestimates the risk, above it, it underestimates it.
 
 ```{r calibration, warning = FALSE, fig.height = 6, fig.alt = "Calibration plots for landmarks 2 and 4 and the two event types: mean predicted against observed risk in four risk groups with 95% confidence intervals; the points lie near the diagonal, with wide intervals where few events occurred."}
-calibrationPlot(test, long_train, survival_train,
-                prediction_time = c(2, 4), horizon = 2, time_variable = "year",
-                NULL, NULL,
+calibrationPlot(test, fit_train, prediction_time = c(2, 4), horizon = 2,
                 n_groups = 4, bandcount1 = 20, bandcount2 = 80)
 ```
 

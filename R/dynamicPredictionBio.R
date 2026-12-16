@@ -388,9 +388,11 @@ dynamicPredictionBio = function(bio_i, data_predict_all, long_fit_all, survival_
                                 survival_trans_function)
   data_predict_all <- drop_after_prediction_time(data_predict_all, time_variable, prediction_time)
   data_predict_all <- align_ordinal_levels(data_predict_all, long_fit_all)
+  ### a patient without measurements of some biomarker, or of any, is
+  ### predicted from what they have (see drop_missing_longitudinal())
   data_predict_all <- drop_missing_longitudinal(data_predict_all, long_fit_all,
                                                outcome_variables(survival_fit_all),
-                                               survival_variable_all)
+                                               survival_variable_all, keep_unmeasured = TRUE)
 
   # bandcount2/bandcount3 = "auto" (the default): see predictRisk()
   # for the rationale; same doubling-until-stable check, applied here to
@@ -443,8 +445,10 @@ dynamicPredictionBio = function(bio_i, data_predict_all, long_fit_all, survival_
 #' passes:
 #' \enumerate{
 #'   \item A coarse grid over a deliberately wide range -- 5 spans either
-#'   side of the patients' observed values, the span being their range but
-#'   at least the biomarker's SD in the training data -- with a step of the
+#'   side of the patients' observed values (or, if none of them has a
+#'   measurement of the biomarker, of the values it was fitted to), the span
+#'   being their range but at least the biomarker's SD in the training
+#'   data -- with a step of the
 #'   biomarker's residual SD \eqn{\sigma}, at least 30 and at most 100
 #'   points. A predicted future measurement includes its measurement error,
 #'   so every predictive density has an SD of at least \eqn{\sigma}: within
@@ -474,6 +478,10 @@ dynamicPredictionBio = function(bio_i, data_predict_all, long_fit_all, survival_
 continuous_value_grid <- function(shared, bio_i, bio_i_name, long_fit_all, bandcount3,
                                   density_fun, rel_tol = 1e-6) {
   observed <- shared$data_predict_all[[bio_i]][[bio_i_name]]
+  observed <- observed[is.finite(observed)]
+  ### no patient predicted has a measurement of the biomarker: the range of
+  ### the data it was fitted to
+  if (length(observed) == 0) observed <- nlme::getResponse(long_fit_all$lfit[[bio_i]])
   Y_upper <- max(observed, na.rm = TRUE)
   Y_lower <- min(observed, na.rm = TRUE)
   ### with a single observation (or all values equal) the range is 0 and the
