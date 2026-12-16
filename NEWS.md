@@ -566,6 +566,16 @@
   within 3 years of year 5 is now 0.19, against 0.24 from the earlier
   events-only fit, as in the competing-risks article.
 
+* The digital-twins article, too, fits with `fitBJM()`, the event time
+  entering through `exp(-years / 5)`, and passes the fit to
+  `simulateTrajectory()`, so the twins' biomarker models use the censored
+  patients too. Patient 2's twin built at year 1 now puts the risk of an
+  event within 3 years at 0.016, against 0.038 from the earlier events-only
+  fit, and the twin built at year 5 at 0.23, against 0.21. The virtual
+  patients, whose event times come from the survival sub-model alone, are
+  unchanged. The article's list of what a twin assumes now says how
+  `fitBJM()` treats event times beyond the end of follow-up.
+
 * The reference index on the package website starts with `fitBJM()` and
   `predict()`, then the sub-models and the lower-level prediction
   functions.
