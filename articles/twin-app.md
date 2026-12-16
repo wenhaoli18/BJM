@@ -8,9 +8,9 @@ runs in the browser with no R needed. Pick a patient from the `pbc3`
 data, or upload one patient’s follow-up visits as a CSV file. The
 interface is available in English and Chinese.
 
-- [](_w_cb748b308f834421abdea9491054a9fa/#tab-2806-1)
-- [](_w_cb748b308f834421abdea9491054a9fa/#tab-2806-2)
-- [](_w_cb748b308f834421abdea9491054a9fa/#tab-2806-3)
+- [](_w_61cbcf1f715d4192be6cfaf1c8255ea9/#tab-2309-1)
+- [](_w_61cbcf1f715d4192be6cfaf1c8255ea9/#tab-2309-2)
+- [](_w_61cbcf1f715d4192be6cfaf1c8255ea9/#tab-2309-3)
 
 log(serum bilirubin) Albumin log(prothrombin time)
 
@@ -109,9 +109,9 @@ shiny::runApp("shiny/bjm-twin")
 The demo is for illustrating the method only. Its models are fit on the
 PBC data set and must not be used for clinical decisions.
 
-- [](_w_cb748b308f834421abdea9491054a9fa/#tab-2806-1)
-- [](_w_cb748b308f834421abdea9491054a9fa/#tab-2806-2)
-- [](_w_cb748b308f834421abdea9491054a9fa/#tab-2806-3)
+- [](_w_61cbcf1f715d4192be6cfaf1c8255ea9/#tab-2309-1)
+- [](_w_61cbcf1f715d4192be6cfaf1c8255ea9/#tab-2309-2)
+- [](_w_61cbcf1f715d4192be6cfaf1c8255ea9/#tab-2309-3)
 
 log(serum bilirubin) Albumin log(prothrombin time)
 

@@ -546,6 +546,17 @@
 
 ### Bug fixes
 
+- [`predictPlot()`](https://wenhaoli18.github.io/BJM/reference/predictPlot.md)
+  failed when drawn, with “Discrete value supplied to a continuous
+  scale”, if its history panel (`bio_his`) showed a biomarker the
+  patient was never measured on, which
+  [`predict()`](https://rdrr.io/r/stats/predict.html) now handles
+  (above);
+  [`riskPlot()`](https://wenhaoli18.github.io/BJM/reference/riskPlot.md)
+  warned about [`max()`](https://rdrr.io/r/base/Extremes.html) there.
+  Such a history is now left empty, and a missing value in it is
+  skipped.
+
 - Every prediction that integrates over the event time beyond the
   prediction time
   ([`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
