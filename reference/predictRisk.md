@@ -162,7 +162,7 @@ An object of class `"predictRisk.BJM"`, a named list with elements:
 
 **Interval-censored fits.** An event is then only detected at a visit,
 so at `prediction_time` \\s\\ a patient is known to be event-free only
-up to their last visit \\V\\ (the last time in their history up to
+up to their last visit \\V\\ (the time of their last measurement up to
 \\s\\). `risk_prob_1` is then \\P(s \< T \le s + horizon \mid T \> V,
 history)\\ and `prob_undetected_1` is \\P(V \< T \le s \mid T \> V,
 history)\\ (with competing risks, each `_1`/`_2` value is that
@@ -220,6 +220,16 @@ Carlo draws use a fixed seed derived from the patient's id, so the
 results are the same on every run and for any `n_cores`, without
 [`set.seed()`](https://rdrr.io/r/base/Random.html), and the caller's
 random-number state is left unchanged.
+
+A missing biomarker value leaves that measurement out, and the rest of
+the visit is used. A patient with no measurement at all of some
+biomarker up to `prediction_time` is predicted from the biomarkers they
+have: given the event time, their measurements and the unmeasured
+biomarker's random effects are jointly normal, so those random effects
+integrate out exactly, and the prediction is that of the measured
+biomarkers' part of the model (their mixed models and their block of
+`Sigma_fit`). A patient without any measurement is predicted from the
+survival sub-model alone, given their covariates, with a warning.
 
 ## Examples
 

@@ -157,7 +157,10 @@ floating-point rounding.</p>
 
 
 <dt id="arg-r-diag">r_diag<a class="anchor" aria-label="anchor" href="#arg-r-diag"></a></dt>
-<dd><p>Residual variances, length <code>N</code>.</p></dd>
+<dd><p>Residual variances, length <code>N</code>.
+With no observation at all (<code>N = 0</code>, a patient none of whose
+biomarkers was measured) the density is that of an empty vector, 1:
+<code><a href="cov_logdens.html">cov_logdens()</a></code> then returns 0.</p></dd>
 
 
 <dt id="arg-method">method<a class="anchor" aria-label="anchor" href="#arg-method"></a></dt>

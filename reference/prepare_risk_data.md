@@ -23,7 +23,8 @@ separates them again; running this on its own output returns the same
 data, as `"auto"` bandcount tuning does.
 
 A patient with measurements of some biomarkers but not of others is
-still reported as unpredictable, as before.
+predicted from the biomarkers they have (see
+[`drop_missing_longitudinal()`](https://wenhaoli18.github.io/BJM/reference/drop_missing_longitudinal.md)).
 
 ## Usage
 

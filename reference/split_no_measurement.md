@@ -3,7 +3,8 @@
 A patient none of whose rows, in any biomarker's data, has a complete
 measurement
 ([`prepare_risk_data()`](https://wenhaoli18.github.io/BJM/reference/prepare_risk_data.md)
-has already dropped the incomplete rows of every other patient) is
+has already dropped the incomplete rows of every other patient, but for
+the one row it keeps of a biomarker a patient has no measurement of) is
 predicted from the survival sub-model alone.
 
 ## Usage

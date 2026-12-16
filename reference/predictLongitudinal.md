@@ -255,6 +255,14 @@ results are the same on every run and for any `n_cores`, without
 [`set.seed()`](https://rdrr.io/r/base/Random.html), and the caller's
 random-number state is left unchanged.
 
+A missing biomarker value leaves that measurement out. A patient with no
+measurement at all of some biomarker up to `prediction_time` is
+predicted from the biomarkers they have (their random effects integrate
+out the unmeasured biomarker's), and that biomarker is predicted from
+the others through the correlation of the random effects. A patient
+without any measurement is predicted from their covariates alone, given
+survival to `prediction_time`, with a warning.
+
 ## See also
 
 [`plot.predictLongitudinal.BJM`](https://wenhaoli18.github.io/BJM/reference/plot.predictLongitudinal.BJM.md):

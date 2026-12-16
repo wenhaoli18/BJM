@@ -388,6 +388,13 @@ fourth significant digit. Each patient's Monte Carlo draws use a fixed
 seed derived from the patient's id, so the results are the same on every
 run and for any <code>n_cores</code>, without <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code>, and the
 caller's random-number state is left unchanged.</p>
+<p>A missing biomarker value leaves that measurement out. A patient with no
+measurement at all of some biomarker up to <code>prediction_time</code> is
+predicted from the biomarkers they have (their random effects integrate
+out the unmeasured biomarker's), and that biomarker is predicted from the
+others through the correlation of the random effects. A patient without
+any measurement is predicted from their covariates alone, given survival
+to <code>prediction_time</code>, with a warning.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

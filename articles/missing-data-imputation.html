@@ -225,10 +225,7 @@ albumin, because every patient contributes to <code>Sigma_fit</code>.
 The script is in <code>simulations/missing-data</code> of the <a href="https://github.com/wenhaoli18/BJM" class="external-link">source repository</a>.</p>
 <p>A patient’s own history is used as observed, missing values and all:
 <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> drops a missing value and keeps the rest of the
-visit. It does need at least one value of every biomarker up to
-<code>prediction_time</code>: a patient with none of some biomarker gets
-no prediction (<code>NA</code>, with a warning), so predict for them
-with a model without that biomarker.</p>
+visit.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">patient</span> <span class="op">&lt;-</span> <span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span> <span class="op">==</span> <span class="fl">2</span> <span class="op">&amp;</span> <span class="va">pbc3</span><span class="op">$</span><span class="va">year</span> <span class="op">&lt;=</span> <span class="fl">5</span>, <span class="op">]</span></span>
 <span><span class="va">patient</span><span class="op">$</span><span class="va">years</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span>
@@ -247,6 +244,52 @@ with a model without that biomarker.</p>
 <span><span class="co">#&gt;        2     0.156</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; =================================================================</span></span></code></pre></div>
+<p>A patient with no value at all of some biomarker up to
+<code>prediction_time</code> is predicted from the biomarkers they have.
+Given the event time, their bilirubin values and their unmeasured
+albumin are jointly normal, so leaving albumin out is exact: the
+prediction uses the bilirubin part of the model, its mixed model and its
+block of <code>Sigma_fit</code>. <code>type = "longitudinal"</code> also
+predicts the albumin they never had, from their bilirubin and the
+correlation of the two biomarkers’ random effects:</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">no_albumin</span> <span class="op">&lt;-</span> <span class="va">patient</span></span>
+<span><span class="va">no_albumin</span><span class="op">$</span><span class="va">albumin</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit_missing</span>, newdata <span class="op">=</span> <span class="va">no_albumin</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; =================================================================</span></span>
+<span><span class="co">#&gt;  Dynamic Prediction - Event Risk</span></span>
+<span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
+<span><span class="co">#&gt;   Competing risks   : No</span></span>
+<span><span class="co">#&gt;   Subjects          : 1</span></span>
+<span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;  Subject Risk Prob</span></span>
+<span><span class="co">#&gt;        2    0.2443</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; =================================================================</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit_missing</span>, newdata <span class="op">=</span> <span class="va">no_albumin</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">2</span>,</span>
+<span>        type <span class="op">=</span> <span class="st">"longitudinal"</span>, bio_i <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; =================================================================</span></span>
+<span><span class="co">#&gt;  Dynamic Prediction - Future Biomarker</span></span>
+<span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
+<span><span class="co">#&gt;   Y grid range      : [0.08908, 6.022]  (201 points)</span></span>
+<span><span class="co">#&gt;   Subjects          : 1</span></span>
+<span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;  Subject MAP(Biomarker) Post.Mean Post.SD  2.5%  97.5%</span></span>
+<span><span class="co">#&gt;        2         2.9559    2.9554  0.4644 2.047 3.8565</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt;   MAP = mode of the predictive density (Maximum A Posteriori)</span></span>
+<span><span class="co">#&gt;   Posterior summaries from density grid of 201 points.</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; =================================================================</span></span></code></pre></div>
+<p>Patient 2’s albumin, between 3.3 and 4.1 up to year 5, lowered their
+risk: without it, the 2-year risk is 0.244 instead of 0.156. Their
+albumin at year 7 is predicted at 2.96 (95% interval 2.05 to 3.86); they
+measured 2.73 at year 6.9. A patient without any biomarker value is
+predicted from their covariates alone (with a warning).</p>
 </div>
 <div class="section level2">
 <h2 id="imputing-for-a-longitudinalsub-fit">Imputing for a <code>longitudinalSub()</code> fit<a class="anchor" aria-label="anchor" href="#imputing-for-a-longitudinalsub-fit"></a>
@@ -458,7 +501,7 @@ unbiased.</li>
 </h3>
 <p>We keep the deletion above, for the patients with an event; the share
 of them who never had albumin:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">complete</span> <span class="op">&lt;-</span> <span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">status3</span> <span class="op">==</span> <span class="fl">1</span>, <span class="op">]</span></span>
 <span><span class="va">events</span> <span class="op">&lt;-</span> <span class="va">whole</span><span class="op">[</span><span class="va">whole</span><span class="op">$</span><span class="va">status3</span> <span class="op">==</span> <span class="fl">1</span>, <span class="op">]</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">events</span><span class="op">$</span><span class="va">id</span><span class="op">)</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="va">never</span><span class="op">)</span></span>
@@ -472,7 +515,7 @@ the other biomarkers through <code>Sigma_fit</code>. For each completion
 the model’s parameters are first drawn from their approximate posterior,
 so the completions also carry the uncertainty about the fit. It needs no
 extra package and takes a second or two.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">imputed</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/imputeLongitudinal.html">imputeLongitudinal</a></span><span class="op">(</span><span class="va">events</span>, <span class="va">fixed</span>, <span class="va">random</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
 <span>                              impute <span class="op">=</span> <span class="st">"multiple"</span>, n_imputations <span class="op">=</span> <span class="fl">5</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">imputed</span><span class="op">)</span></span>
@@ -481,7 +524,7 @@ extra package and takes a second or two.</p>
 each a list with one data frame per biomarker, ready for
 <code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code> with the same formulas. Fit each, and
 pool the fits:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">imputed</span><span class="op">$</span><span class="va">data_fit_all_list</span>, <span class="kw">function</span><span class="op">(</span><span class="va">d</span><span class="op">)</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span><span class="va">d</span>, <span class="va">fixed</span>, <span class="va">random</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">pooled</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/poolLongitudinalSub.html">poolLongitudinalSub</a></span><span class="op">(</span><span class="va">fits</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">pooled</span><span class="op">$</span><span class="va">pooled</span><span class="op">$</span><span class="va">albumin</span>, <span class="fl">4</span><span class="op">)</span></span>
@@ -505,7 +548,7 @@ of a coefficient’s variance that is due to the missing values.
 fixed effects, and the averages of the fits’ residual variances and
 <code>Sigma_fit</code>. Compared with the complete-data fit and the fit
 without imputation:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit_events_complete</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span><span class="va">complete</span>, <span class="va">fixed</span>, <span class="va">random</span><span class="op">)</span></span>
 <span><span class="va">fit_events_none</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span><span class="va">events</span>, <span class="va">fixed</span>, <span class="va">random</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span>complete_data <span class="op">=</span> <span class="fu">summarise</span><span class="op">(</span><span class="va">fit_events_complete</span><span class="op">)</span>,</span>
@@ -521,7 +564,7 @@ averages over 20 deletions, is what the advice rests on.</p>
 <p><code>diagnostics</code> compares, for each biomarker, the observed
 values with the imputed ones (the means of the draws), and with a
 classical baseline (each biomarker regressed on the covariates):</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">d</span> <span class="op">&lt;-</span> <span class="va">imputed</span><span class="op">$</span><span class="va">diagnostics</span><span class="op">$</span><span class="va">albumin</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span>mixed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">deep_generative</span><span class="op">)</span>, baseline <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">classical_baseline</span><span class="op">)</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt;          n_observed n_imputed observed_mean observed_sd imputed_mean imputed_sd</span></span>
@@ -535,7 +578,7 @@ classical baseline (each biomarker regressed on the covariates):</p>
 <code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code> fit, with a survival sub-model from
 <code><a href="../reference/survivalSub.html">survivalSub()</a></code>. Only the data the models are fit on are
 imputed; the patient’s own history is used as observed, as above:</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">survival_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/survivalSub.html">survivalSub</a></span><span class="op">(</span><span class="va">first</span>, <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">years</span>, <span class="va">status3</span><span class="op">)</span> <span class="op">~</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span>, <span class="cn">NULL</span><span class="op">)</span></span>
 <span><span class="va">risk_pooled</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/predictRisk.html">predictRisk</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">patient</span><span class="op">)</span>, <span class="va">pooled</span><span class="op">$</span><span class="va">long_fit_all</span>, <span class="va">survival_fit</span>,</span>
 <span>                           prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">2</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
@@ -587,16 +630,16 @@ longitudinal data they did not do better than the mixed model, and could
 bias the model. They need the <strong>torch</strong> package and its
 backend (<code>install.packages("torch")</code>, then
 <code><a href="https://torch.mlverse.org/docs/reference/install_torch.html" class="external-link">torch::install_torch()</a></code>).</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">torch_available</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"torch"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op">&amp;&amp;</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/Logic.html" class="external-link">isTRUE</a></span><span class="op">(</span><span class="kw"><a href="https://rdrr.io/r/base/conditions.html" class="external-link">tryCatch</a></span><span class="op">(</span><span class="fu">torch</span><span class="fu">::</span><span class="fu"><a href="https://torch.mlverse.org/docs/reference/torch_is_installed.html" class="external-link">torch_is_installed</a></span><span class="op">(</span><span class="op">)</span>, error <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">e</span><span class="op">)</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">imputed_miwae</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/imputeLongitudinal.html">imputeLongitudinal</a></span><span class="op">(</span><span class="va">events</span>, <span class="va">fixed</span>, <span class="va">random</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
 <span>                                    method <span class="op">=</span> <span class="st">"miwae"</span>, impute <span class="op">=</span> <span class="st">"multiple"</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">fits_miwae</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">imputed_miwae</span><span class="op">$</span><span class="va">data_fit_all_list</span>, <span class="kw">function</span><span class="op">(</span><span class="va">d</span><span class="op">)</span> <span class="fu"><a href="../reference/longitudinalSub.html">longitudinalSub</a></span><span class="op">(</span><span class="va">d</span>, <span class="va">fixed</span>, <span class="va">random</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu">summarise</span><span class="op">(</span><span class="fu"><a href="../reference/poolLongitudinalSub.html">poolLongitudinalSub</a></span><span class="op">(</span><span class="va">fits_miwae</span><span class="op">)</span><span class="op">$</span><span class="va">long_fit_all</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt; albumin_intercept_var    albumin_event_time        cor_intercepts </span></span>
-<span><span class="co">#&gt;                 0.046                -0.963                -0.290</span></span></code></pre></div>
+<span><span class="co">#&gt;                 0.046                -0.966                -0.299</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="things-to-watch-for">Things to watch for<a class="anchor" aria-label="anchor" href="#things-to-watch-for"></a>

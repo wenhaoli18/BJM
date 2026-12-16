@@ -46,7 +46,11 @@ cov_factor(A, D, r_diag, method = c("auto", "woodbury", "dense"))
 
 - r_diag:
 
-  Residual variances, length `N`.
+  Residual variances, length `N`. With no observation at all (`N = 0`, a
+  patient none of whose biomarkers was measured) the density is that of
+  an empty vector, 1:
+  [`cov_logdens()`](https://wenhaoli18.github.io/BJM/reference/cov_logdens.md)
+  then returns 0.
 
 - method:
 

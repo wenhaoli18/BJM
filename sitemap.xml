@@ -44,6 +44,7 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/backward_time_variables.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/bandcount_auto_start.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/barnard_rubin_df.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/biomarker_frame.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/box_prob_quadrature.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/breslow_basehaz.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/buildRecurrentEpisodes.html</loc></url>
@@ -68,6 +69,7 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/check_beyond_followup.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/check_complete_case_fit.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/check_future_covariates.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/check_response_columns.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/check_survival_trans_training.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/cifPlot.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/cif_event_labels.html</loc></url>
@@ -165,6 +167,7 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/longitudinalSubGaussian.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/longitudinalSubVar.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/longitudinalSubVarCopula.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/longitudinal_response_names.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/marginalT.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/marginal_survival.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/marker_estimates.html</loc></url>

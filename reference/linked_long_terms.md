@@ -36,5 +36,5 @@ linked_long_terms(
 ## Value
 
 A list with `l0` and `u`, each a list of one matrix per event type
-(rows: `l_i`, columns: patients; `NA` for a patient without measurements
-of every biomarker), `w` (one per patient) and `patient_ids`.
+(rows: `l_i`, columns: patients; from the biomarkers the patient has
+measurements of), `w` (one per patient) and `patient_ids`.

@@ -3,8 +3,8 @@
 Interval-censored fits only. With interval censoring an event is only
 detected at the next visit, so at `prediction_time` \\s\\ a patient is
 known to be event-free only up to their last visit \\V \le s\\ (taken to
-be the last time in their biomarker history up to \\s\\), not up to
-\\s\\ itself. Conditioning on \\T \> V\\ instead of \\T \> s\\ adds the
+be the time of their last measurement up to \\s\\), not up to \\s\\
+itself. Conditioning on \\T \> V\\ instead of \\T \> s\\ adds the
 stretch \\(V, s\]\\ to the denominator of every prediction. This builds,
 for each patient, `n` equal intervals tiling their own \\(V, s\]\\ – the
 stretch differs per patient, so the grid does too – and the survival

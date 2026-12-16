@@ -262,8 +262,8 @@ competing) event already happened between the patient's last visit and
 
 </dl><p><strong>Interval-censored fits.</strong> An event is then only detected at a visit,
 so at <code>prediction_time</code> \(s\) a patient is known to be event-free
-only up to their last visit \(V\) (the last time in their history up to
-\(s\)). <code>risk_prob_1</code> is then
+only up to their last visit \(V\) (the time of their last measurement
+up to \(s\)). <code>risk_prob_1</code> is then
 \(P(s &lt; T \le s + horizon \mid T &gt; V, history)\) and
 <code>prob_undetected_1</code> is \(P(V &lt; T \le s \mid T &gt; V, history)\) (with
 competing risks, each <code>_1</code>/<code>_2</code> value is that probability jointly
@@ -313,6 +313,15 @@ fourth significant digit. Each patient's Monte Carlo draws use a fixed
 seed derived from the patient's id, so the results are the same on every
 run and for any <code>n_cores</code>, without <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code>, and the
 caller's random-number state is left unchanged.</p>
+<p>A missing biomarker value leaves that measurement out, and the rest of the
+visit is used. A patient with no measurement at all of some biomarker up
+to <code>prediction_time</code> is predicted from the biomarkers they have:
+given the event time, their measurements and the unmeasured biomarker's
+random effects are jointly normal, so those random effects integrate out
+exactly, and the prediction is that of the measured biomarkers' part of
+the model (their mixed models and their block of <code>Sigma_fit</code>). A
+patient without any measurement is predicted from the survival sub-model
+alone, given their covariates, with a warning.</p>
     </div>
 
     <div class="section level2">

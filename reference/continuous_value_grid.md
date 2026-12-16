@@ -7,14 +7,15 @@ predictive density is tabulated on, shared by all patients predicted.
 Built in two passes:
 
 1.  A coarse grid over a deliberately wide range – 5 spans either side
-    of the patients' observed values, the span being their range but at
-    least the biomarker's SD in the training data – with a step of the
-    biomarker's residual SD \\\sigma\\, at least 30 and at most 100
-    points. A predicted future measurement includes its measurement
-    error, so every predictive density has an SD of at least \\\sigma\\:
-    within half a step of its mode it is still above 88% of its peak,
-    far above `rel_tol`, so no patient's density falls between coarse
-    points.
+    of the patients' observed values (or, if none of them has a
+    measurement of the biomarker, of the values it was fitted to), the
+    span being their range but at least the biomarker's SD in the
+    training data – with a step of the biomarker's residual SD
+    \\\sigma\\, at least 30 and at most 100 points. A predicted future
+    measurement includes its measurement error, so every predictive
+    density has an SD of at least \\\sigma\\: within half a step of its
+    mode it is still above 88% of its peak, far above `rel_tol`, so no
+    patient's density falls between coarse points.
 
 2.  `bandcount3` + 1 equally spaced points over the part of the coarse
     grid where some patient's density exceeds `rel_tol` times that

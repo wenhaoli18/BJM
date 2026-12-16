@@ -103,10 +103,7 @@ repository](https://github.com/wenhaoli18/BJM).
 
 A patient’s own history is used as observed, missing values and all:
 [`predict()`](https://rdrr.io/r/stats/predict.html) drops a missing
-value and keeps the rest of the visit. It does need at least one value
-of every biomarker up to `prediction_time`: a patient with none of some
-biomarker gets no prediction (`NA`, with a warning), so predict for them
-with a model without that biomarker.
+value and keeps the rest of the visit.
 
 ``` r
 
@@ -128,6 +125,57 @@ risk
 #> 
 #> =================================================================
 ```
+
+A patient with no value at all of some biomarker up to `prediction_time`
+is predicted from the biomarkers they have. Given the event time, their
+bilirubin values and their unmeasured albumin are jointly normal, so
+leaving albumin out is exact: the prediction uses the bilirubin part of
+the model, its mixed model and its block of `Sigma_fit`.
+`type = "longitudinal"` also predicts the albumin they never had, from
+their bilirubin and the correlation of the two biomarkers’ random
+effects:
+
+``` r
+
+no_albumin <- patient
+no_albumin$albumin <- NA
+predict(fit_missing, newdata = no_albumin, prediction_time = 5, horizon = 2)
+#> 
+#> =================================================================
+#>  Dynamic Prediction - Event Risk
+#> -----------------------------------------------------------------
+#>   Competing risks   : No
+#>   Subjects          : 1
+#> -----------------------------------------------------------------
+#> 
+#>  Subject Risk Prob
+#>        2    0.2443
+#> 
+#> =================================================================
+predict(fit_missing, newdata = no_albumin, prediction_time = 5, horizon = 2,
+        type = "longitudinal", bio_i = 2)
+#> 
+#> =================================================================
+#>  Dynamic Prediction - Future Biomarker
+#> -----------------------------------------------------------------
+#>   Y grid range      : [0.08908, 6.022]  (201 points)
+#>   Subjects          : 1
+#> -----------------------------------------------------------------
+#> 
+#>  Subject MAP(Biomarker) Post.Mean Post.SD  2.5%  97.5%
+#>        2         2.9559    2.9554  0.4644 2.047 3.8565
+#> 
+#>   MAP = mode of the predictive density (Maximum A Posteriori)
+#>   Posterior summaries from density grid of 201 points.
+#> 
+#> =================================================================
+```
+
+Patient 2’s albumin, between 3.3 and 4.1 up to year 5, lowered their
+risk: without it, the 2-year risk is 0.244 instead of 0.156. Their
+albumin at year 7 is predicted at 2.96 (95% interval 2.05 to 3.86); they
+measured 2.73 at year 6.9. A patient without any biomarker value is
+predicted from their covariates alone (with a warning).
 
 ## Imputing for a `longitudinalSub()` fit
 
@@ -390,7 +438,7 @@ imputed_miwae <- imputeLongitudinal(events, fixed, random, time_variable = "year
 fits_miwae <- lapply(imputed_miwae$data_fit_all_list, function(d) longitudinalSub(d, fixed, random))
 round(summarise(poolLongitudinalSub(fits_miwae)$long_fit_all), 3)
 #> albumin_intercept_var    albumin_event_time        cor_intercepts 
-#>                 0.046                -0.963                -0.290
+#>                 0.046                -0.966                -0.299
 ```
 
 ## Things to watch for
