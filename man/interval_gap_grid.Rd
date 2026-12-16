@@ -42,7 +42,7 @@ may also return a (nested) list of such columns, in which case
 Interval-censored fits only. With interval censoring an
 event is only detected at the next visit, so at \code{prediction_time}
 \eqn{s} a patient is known to be event-free only up to their last visit
-\eqn{V \le s} (taken to be the last time in their biomarker history up to
+\eqn{V \le s} (taken to be the time of their last measurement up to
 \eqn{s}), not up to \eqn{s} itself. Conditioning on \eqn{T > V} instead of
 \eqn{T > s} adds the stretch \eqn{(V, s]} to the denominator of every
 prediction. This builds, for each patient, \code{n} equal intervals

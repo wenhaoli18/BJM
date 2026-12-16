@@ -39,8 +39,10 @@ an event against \code{\link{fitBJM}}. A subject with an event
 contributes \eqn{\log f(Y \mid T, D)} at the observed \eqn{T} (and event
 type); a censored subject contributes
 \eqn{\log \int_C^\infty \sum_d f(Y \mid t, d) P(d \mid t) \, dF(t) -
-\log S(C)}, so the censored subjects count too. The factors
-\eqn{f(T)} and \eqn{P(D \mid T)} of the events do not involve the
+\log S(C)}, so the censored subjects count too. \eqn{Y} is the subject's
+measurements: a subject without any measurement of some biomarker
+contributes those of the others (such a subject used to be left out). The
+factors \eqn{f(T)} and \eqn{P(D \mid T)} of the events do not involve the
 longitudinal sub-model and are left out, so only differences between fits
 sharing \code{survival_fit_all} are meaningful. Higher is better; the fits
 compared should have the same number of parameters, or the difference be

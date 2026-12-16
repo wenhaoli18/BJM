@@ -15,9 +15,12 @@ process_variance(
 }
 \value{
 The result of \code{cov_factor()}, or \code{NA} if the patient has
-no rows for some biomarker.
+no row at all in \code{bio_i}'s data.
 }
 \description{
-Factor one patient's joint longitudinal covariance for conditionalYTBio()/conditionalYDTBio()
+The covariance of the patient's measurements and of the
+predicted measurement of \code{bio_i} at \code{time_new}, the rows
+\code{select_patient_longitudinal_data_bio()} gives: a biomarker the
+patient has no measurement of contributes no rows.
 }
 \keyword{internal}

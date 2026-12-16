@@ -42,9 +42,12 @@ conditionalYTCopula <- function(data_predict_all, long_fit_all, l_i, survival_va
 
   ### one patient at a time, possibly on several cores (see patient_lapply())
   patient_ids <- unlist(data.long[[1]][!duplicated(data.long[[1]][num]), ][num])
+  response_names <- longitudinal_response_names(long_fit_all)
   results <- patient_lapply(patient_ids, function(num_i) {
-    patient_data <- select_patient_longitudinal_data(data.long, num, num_i, n_longitudinal, time_variable)
-    if (is.null(patient_data)) return(NULL)
+    ### the patient's measurements; a biomarker they have none of has no
+    ### rows (see select_patient_longitudinal_data())
+    patient_data <- select_patient_longitudinal_data(data.long, num, num_i, n_longitudinal, time_variable,
+                                                     response_names)
     ### all grid points at once (see copula_logdens_grid())
     copula_logdens_grid(patient_data$data_num_i_list, patient_data$rep_num_i_list, long_fit_all, l_i,
                         survival_variable, time_variable, survival_variable_all,

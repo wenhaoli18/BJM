@@ -11,7 +11,10 @@ cov_factor(A, D, r_diag, method = c("auto", "woodbury", "dense"))
 
 \item{D}{Random-effects covariance matrix, \code{r x r}.}
 
-\item{r_diag}{Residual variances, length \code{N}.}
+\item{r_diag}{Residual variances, length \code{N}.
+With no observation at all (\code{N = 0}, a patient none of whose
+biomarkers was measured) the density is that of an empty vector, 1:
+\code{cov_logdens()} then returns 0.}
 
 \item{method}{\code{"auto"}, \code{"woodbury"} or \code{"dense"}.}
 }

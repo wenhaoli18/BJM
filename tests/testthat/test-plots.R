@@ -289,7 +289,8 @@ test_that("a subject without a prediction is left out of performancePlot(), not 
   f <- setup_dp_fixture()
   ids <- unique(pbc3$id)[1:60]
   d <- pbc3[pbc3$id %in% ids, ]
-  d$albumin[d$id == ids[3]] <- NA  # never has albumin: predictRisk() gives NA
+  # no age, a covariate of both sub-models: predictRisk() gives NA
+  d$age[d$id == ids[3]] <- NA
   expect_message(
     p <- suppressWarnings(performancePlot(d, f$long_fit_all, f$survival_fit_all, prediction_time = 2,
                                           horizon = 2, time_variable = "year", f$survival_variable_all,

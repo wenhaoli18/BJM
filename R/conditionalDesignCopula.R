@@ -47,12 +47,13 @@ build_conditional_design_copula <- function(rep_num_i_list, data_num_i_list, lfi
   for (i in 1:n_longitudinal) {
     ni <- nrow(data_num_i_list[[i]])
     length_y[i + 1] <- length_y[i] + ni
-    idx <- (length_y[i] + 1):length_y[i + 1]
+    ### a biomarker the patient has no measurement of has no rows
+    idx <- length_y[i] + seq_len(ni)
     row_marker_type[idx] <- biomarker_type[i]
 
     if (biomarker_type[i] == "continuous") {
       longname <- as.character(formula(lfit[[i]]))[2]
-      y_all_vec[idx] <- unlist(data_num_i_list[[i]][, longname])
+      y_all_vec[idx] <- as.numeric(data_num_i_list[[i]][[longname]])
     } else {
       ### ordinal marker: only the observed category is known, so record the
       ### pair of thresholds bracketing its (unobserved) latent Gaussian
@@ -324,6 +325,8 @@ copula_mean_grid <- function(i, data_i, long_fit_all, l_i, survival_variable, su
   beta <- lfit_i$beta
   n <- nrow(data_i)
   K <- length(l_i)
+  ### a biomarker the patient has no measurement of
+  if (n == 0 || K == 0) return(matrix(NA_real_, n, K))
   for (name in names(fixed_values)) data_i[[name]] <- fixed_values[[name]]
   ### the event time held at the fit's cap, as in fixed_mean_grid()
   l_raw <- l_i

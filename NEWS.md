@@ -379,6 +379,37 @@
   histories (`data_source`), which cancels misfit common to both. The
   result replaces `survival_fit_all` everywhere in the package.
 
+* `predict()` -- `predictRisk()`, `predictLongitudinal()` and
+  `predictEventTime()` -- predicts a patient with no measurement at all of
+  some biomarker up to `prediction_time` from the biomarkers they have.
+  Given the event time, the patient's measurements and the unmeasured
+  biomarker's random effects are jointly normal, so those random effects
+  integrate out exactly: the prediction is that of the measured biomarkers'
+  part of the model (their mixed models and their block of `Sigma_fit`),
+  for continuous and ordinal biomarkers alike. `predictLongitudinal()` also
+  predicts the unmeasured biomarker itself, from the others through the
+  correlation of the random effects, and a patient without any measurement
+  from their covariates alone, given survival to `prediction_time` (with a
+  warning), as `predictRisk()` already did. Such a patient used to get no
+  prediction (`NA` with a warning, or an error when predicted alone). A
+  response column missing from `data_predict_all` is an error that says
+  so: the column must be there, with `NA` where the biomarker was not
+  measured. With one data frame per biomarker, a patient needs a row in
+  the first, which holds the survival sub-model's covariates.
+  `predictRecurrentCount()` with a longitudinal sub-model that shares the
+  frailty likewise uses the biomarkers a patient has; it used to skip such
+  a patient, or ignore their other biomarkers when the first was missing.
+* `fitBJM(method = "sem")` and `fitIntervalBJM()` draw the event time of a
+  subject with no measurement of some biomarker from the biomarkers it has;
+  they used to draw it from the survival sub-model alone. Likewise
+  `observedLongLogLik()` counts such a subject, which it used to leave out,
+  so its value changes for data with such subjects. `fitBJM()`'s exact EM
+  already used them.
+* `transportBJM(method = "unlabeled")` uses a patient with some missing
+  biomarker values from the measurements they have; it used to leave such
+  a patient out. A patient without any measurement is still left out, with
+  a warning, and a missing response column is an error.
+
 ## Bug fixes
 
 * Every prediction that integrates over the event time beyond the

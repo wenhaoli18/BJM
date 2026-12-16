@@ -21,9 +21,9 @@ the event type, whose values 0 and 1 give the list's two elements.}
 }
 \value{
 A list with \code{l0} and \code{u}, each a list of one matrix per
-event type (rows: \code{l_i}, columns: patients; \code{NA} for a
-patient without measurements of every biomarker), \code{w} (one per
-patient) and \code{patient_ids}.
+event type (rows: \code{l_i}, columns: patients; from the biomarkers
+the patient has measurements of), \code{w} (one per patient) and
+\code{patient_ids}.
 }
 \description{
 With the frailty score a main effect with coefficients

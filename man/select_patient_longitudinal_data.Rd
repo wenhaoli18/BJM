@@ -9,17 +9,31 @@ select_patient_longitudinal_data(
   num,
   num_i,
   n_longitudinal,
-  time_variable
+  time_variable,
+  response_names = NULL
 )
 }
+\arguments{
+\item{response_names}{Each biomarker's response column
+(\code{longitudinal_response_names()}); \code{NULL} takes every row of
+the patient.}
+}
 \value{
-A list with \code{rep_num_i_list} and \code{data_num_i_list}, or
-\code{NULL} if any biomarker has zero rows for this patient (caller should
-skip the patient in that case).
+A list with \code{rep_num_i_list}, \code{data_num_i_list} and
+\code{rows}, the indices of the rows used in each biomarker's data
+frame.
 }
 \description{
-Shared helper for \code{conditionalYT} and \code{conditionalYDT}:
-extracts each biomarker's rows for one patient ID, replicating the shared
-data frame across biomarkers when only one was supplied.
+Shared helper for the conditional densities
+(\code{conditionalYT()}, \code{conditionalYDT()}, their copula versions
+and \code{linked_long_terms()}): each biomarker's measurements of one
+patient ID, i.e. the patient's rows of that biomarker's data whose
+response is not missing. A biomarker the patient has no measurement of
+contributes no rows, so the density is that of the measurements the
+patient has: the joint distribution of the random effects integrates out
+those of the unmeasured biomarker. (The row
+\code{drop_missing_longitudinal()} keeps for such a patient has a
+missing response and is skipped here.) A patient without any measurement
+gets empty data frames, whose density is 1.
 }
 \keyword{internal}

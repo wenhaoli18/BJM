@@ -100,6 +100,14 @@
 #' run and for any \code{n_cores}, without \code{set.seed()}, and the
 #' caller's random-number state is left unchanged.
 #'
+#' A missing biomarker value leaves that measurement out. A patient with no
+#' measurement at all of some biomarker up to \code{prediction_time} is
+#' predicted from the biomarkers they have (their random effects integrate
+#' out the unmeasured biomarker's), and that biomarker is predicted from the
+#' others through the correlation of the random effects. A patient without
+#' any measurement is predicted from their covariates alone, given survival
+#' to \code{prediction_time}, with a warning.
+#'
 #' @param bio_i Integer vector of biomarkers to predict. May include
 #' continuous and/or ordinal biomarkers (see Details). Defaults to
 #' \code{NULL}, meaning every biomarker in \code{long_fit_all}. Naming

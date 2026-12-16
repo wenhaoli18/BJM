@@ -1,35 +1,56 @@
 #' Filter longitudinal data down to a single patient
 #'
-#' @description Shared helper for \code{conditionalYT} and \code{conditionalYDT}:
-#' extracts each biomarker's rows for one patient ID, replicating the shared
-#' data frame across biomarkers when only one was supplied.
+#' @description Shared helper for the conditional densities
+#' (\code{conditionalYT()}, \code{conditionalYDT()}, their copula versions
+#' and \code{linked_long_terms()}): each biomarker's measurements of one
+#' patient ID, i.e. the patient's rows of that biomarker's data whose
+#' response is not missing. A biomarker the patient has no measurement of
+#' contributes no rows, so the density is that of the measurements the
+#' patient has: the joint distribution of the random effects integrates out
+#' those of the unmeasured biomarker. (The row
+#' \code{drop_missing_longitudinal()} keeps for such a patient has a
+#' missing response and is skipped here.) A patient without any measurement
+#' gets empty data frames, whose density is 1.
 #'
-#' @return A list with \code{rep_num_i_list} and \code{data_num_i_list}, or
-#' \code{NULL} if any biomarker has zero rows for this patient (caller should
-#' skip the patient in that case).
+#' @param response_names Each biomarker's response column
+#'   (\code{longitudinal_response_names()}); \code{NULL} takes every row of
+#'   the patient.
+#' @return A list with \code{rep_num_i_list}, \code{data_num_i_list} and
+#'   \code{rows}, the indices of the rows used in each biomarker's data
+#'   frame.
 #' @keywords internal
-select_patient_longitudinal_data <- function(data.long, num, num_i, n_longitudinal, time_variable) {
-  rep_num_i_list <- list()
-  data_num_i_list <- list()
+select_patient_longitudinal_data <- function(data.long, num, num_i, n_longitudinal, time_variable,
+                                             response_names = NULL) {
+  rows <- lapply(seq_len(n_longitudinal), function(i) {
+    df <- data.long[[biomarker_frame(data.long, i)]]
+    measured <- if (is.null(response_names)) TRUE else !is.na(df[[response_names[i]]])
+    which(as.character(df[[num]]) == as.character(num_i) & measured)
+  })
+  data_num_i_list <- lapply(seq_len(n_longitudinal), function(i)
+    data.long[[biomarker_frame(data.long, i)]][rows[[i]], , drop = FALSE])
+  list(rep_num_i_list = lapply(rows, function(r) rep(1, length(r))),
+       data_num_i_list = data_num_i_list, rows = rows)
+}
 
-  for (i in 1:n_longitudinal) {
-    df <- data.long[[i]]
-    selected_data <- df[which(as.character(df[[num]]) == as.character(num_i)), , drop = FALSE]
-    rep_num_i_list[[i]] <- rep(1, length(unlist(selected_data[time_variable])))
-    data_num_i_list[[i]] <- selected_data
-  }
-  if (length(data.long) == 1) {
-    for (i in 1:n_longitudinal) {
-      rep_num_i_list[[i]] <- rep_num_i_list[[1]]
-      data_num_i_list[[i]] <- data_num_i_list[[1]]
-    }
-  }
+#' Which data frame holds a biomarker's rows
+#'
+#' @description \code{data.long} has one data frame per biomarker, or a
+#' single one for all of them.
+#' @return An index into \code{data.long}.
+#' @keywords internal
+biomarker_frame <- function(data.long, i) {
+  if (length(data.long) == 1) 1L else i
+}
 
-  if (any(sapply(data_num_i_list, nrow) == 0)) {
-    return(NULL)
-  }
-
-  list(rep_num_i_list = rep_num_i_list, data_num_i_list = data_num_i_list)
+#' Response column of each biomarker
+#'
+#' @description The left-hand side of each \code{long_sub_fixed} formula.
+#' @param long_fit_all Output of \code{longitudinalSub()} (or a fit's
+#'   \code{long_fit_all}).
+#' @return A character vector, one name per biomarker.
+#' @keywords internal
+longitudinal_response_names <- function(long_fit_all) {
+  vapply(long_fit_all$long_sub_fixed, function(f) all.vars(f)[1], character(1))
 }
 
 #' Random-effects design matrix for one patient, across all biomarkers
@@ -86,9 +107,10 @@ build_conditional_design <- function(rep_num_i_list, data_num_i_list, lfit, Sigm
   length_y = rep(0, n_longitudinal + 1)
   for (i in 1:n_longitudinal) {
     longname = as.character(formula(lfit[[i]]))[2]
-    length_y[i + 1] = length_y[i] + length(c(unlist(data_num_i_list[[i]][, longname])))
-    longitudinal_all_matrix[c((length_y[i] + 1):length_y[i + 1]), i] <-
-      unlist(data_num_i_list[[i]][, longname])
+    ### a biomarker the patient has no measurement of has no rows
+    length_y[i + 1] = length_y[i] + nrow(data_num_i_list[[i]])
+    longitudinal_all_matrix[length_y[i] + seq_len(nrow(data_num_i_list[[i]])), i] <-
+      as.numeric(data_num_i_list[[i]][[longname]])
   }
 
   ####constructing the regression parameters' matrix
@@ -124,51 +146,51 @@ build_conditional_design <- function(rep_num_i_list, data_num_i_list, lfit, Sigm
 #' Filter longitudinal data down to a single patient, substituting the
 #' candidate biomarker prediction value
 #'
-#' @description Shared helper for \code{conditionalYTBio} and
-#' \code{conditionalYDTBio}: extracts each biomarker's rows for one patient
-#' ID, and for the biomarker being predicted (\code{bio_i}), appends a row at
-#' \code{time_new} with each candidate value in \code{Y_all} substituted in
-#' turn.
+#' @description Shared helper for \code{conditionalYTBio()},
+#' \code{conditionalYDTBio()}, their copula versions and
+#' \code{process_variance()}: each biomarker's measurements of one patient
+#' ID (\code{select_patient_longitudinal_data()}), and for the biomarker
+#' being predicted (\code{bio_i}), a row at \code{time_new} with each
+#' candidate value in \code{Y_all} substituted in turn. That row is a copy
+#' of the patient's last measurement of \code{bio_i}, or, for a patient
+#' without one, of their last row of its data (kept by
+#' \code{drop_missing_longitudinal()}), so the covariates of the predicted
+#' measurement are the patient's latest.
 #'
 #' @return A list with \code{rep_num_i_list}, \code{data_num_i_list}, and
 #' \code{Y_select_all} (a matrix of the substituted biomarker values, one
-#' column per element of \code{Y_all}), or \code{NULL} if any biomarker has
-#' zero rows for this patient (caller should skip the patient in that case).
+#' column per element of \code{Y_all}), or \code{NULL} if the patient has
+#' no row at all in \code{bio_i}'s data (caller should skip the patient in
+#' that case).
 #' @keywords internal
 select_patient_longitudinal_data_bio <- function(data.long, num, num_i, n_longitudinal, time_variable,
                                                   bio_i, time_new, Y_all, long_fit_all) {
-  rep_num_i_list <- list()
-  data_num_i_list <- list()
-  Y_select_all <- NULL
-
-  for (i in 1:n_longitudinal) {
-    df <- data.long[[i]]
+  response_names <- longitudinal_response_names(long_fit_all)
+  patient <- select_patient_longitudinal_data(data.long, num, num_i, n_longitudinal, time_variable,
+                                              response_names)
+  selected_data <- patient$data_num_i_list[[bio_i]]
+  if (nrow(selected_data) == 0) {
+    df <- data.long[[biomarker_frame(data.long, bio_i)]]
     selected_data <- df[which(as.character(df[[num]]) == as.character(num_i)), , drop = FALSE]
-
-    if (i == bio_i) {
-      selected_data <- rbind(selected_data, selected_data[nrow(selected_data), ])
-      selected_data[time_variable][nrow(selected_data), ] = time_new
-      bio_i_name = as.character(formula(long_fit_all$long_sub_fixed[[i]])[[2]])
-      Y_select_all = c()
-      for (Y_new in Y_all) {
-        selected_data[bio_i_name][nrow(selected_data), ] = Y_new
-        Y_select_all = cbind(Y_select_all, unlist(selected_data[bio_i_name]))
-      }
-    }
-    rep_num_i_list[[i]] <- rep(1, length(unlist(selected_data[time_variable])))
-    data_num_i_list[[i]] <- selected_data
+    if (nrow(selected_data) == 0) return(NULL)
+    template <- selected_data[nrow(selected_data), , drop = FALSE]
+    selected_data <- selected_data[0, , drop = FALSE]
+  } else {
+    template <- selected_data[nrow(selected_data), , drop = FALSE]
   }
-  if (length(data.long) == 1) {
-    for (i in 1:n_longitudinal) {
-      rep_num_i_list[[i]] <- rep_num_i_list[[1]]
-      data_num_i_list[[i]] <- data_num_i_list[[1]]
-    }
+  selected_data <- rbind(selected_data, template)
+  last <- nrow(selected_data)
+  selected_data[[time_variable]][last] <- time_new
+  bio_i_name <- response_names[bio_i]
+  Y_select_all <- c()
+  for (Y_new in Y_all) {
+    selected_data[[bio_i_name]][last] <- Y_new
+    Y_select_all <- cbind(Y_select_all, unlist(selected_data[bio_i_name]))
   }
-
-  if (any(sapply(data_num_i_list, nrow) == 0)) {
-    return(NULL)
-  }
-
+  rep_num_i_list <- patient$rep_num_i_list
+  data_num_i_list <- patient$data_num_i_list
+  rep_num_i_list[[bio_i]] <- rep(1, last)
+  data_num_i_list[[bio_i]] <- selected_data
   list(rep_num_i_list = rep_num_i_list, data_num_i_list = data_num_i_list, Y_select_all = Y_select_all)
 }
 
@@ -209,9 +231,13 @@ build_longitudinal_matrix_bio <- function(data_num_i_list, lfit, bio_i, Y_select
 #' @keywords internal
 set_survival_columns <- function(df, survival_variable, l, survival_variable_all,
                                  survival_trans_function) {
-  df[[survival_variable]] <- l
+  ### rep_len(): a data frame without rows (a biomarker a patient has no
+  ### measurement of) cannot take a value of length 1
+  n <- nrow(df)
+  df[[survival_variable]] <- rep_len(l, n)
   for (surv_i in seq_along(survival_variable_all)) {
-    df[[survival_variable_all[[surv_i]]]] <- apply_survival_trans(survival_trans_function[[surv_i]], l, surv_i)
+    df[[survival_variable_all[[surv_i]]]] <-
+      rep_len(apply_survival_trans(survival_trans_function[[surv_i]], l, surv_i), n)
   }
   df
 }

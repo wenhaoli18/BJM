@@ -63,69 +63,144 @@ outcome_variables <- function(survival_fit_all) {
   out
 }
 
+#' Check that each biomarker's response column is present
+#'
+#' @description Errors if a data frame of \code{data_predict_all} has no
+#'   column for the response of its biomarker. A biomarker that was not
+#'   measured has the column, with \code{NA}.
+#' @param data_predict_all List of data frames, one per biomarker.
+#' @param response_names Response column of each biomarker
+#'   (\code{longitudinal_response_names()}).
+#' @keywords internal
+check_response_columns <- function(data_predict_all, response_names) {
+  for (i in seq_along(data_predict_all)) {
+    if (!response_names[i] %in% names(data_predict_all[[i]])) {
+      stop(sprintf(paste0(
+        "data_predict_all[[%d]] has no column `%s`, the response of biomarker %d. Add it, ",
+        "with NA where the biomarker was not measured."), i, response_names[i], i), call. = FALSE)
+    }
+  }
+  invisible(NULL)
+}
+
 #' Drop prediction rows with a missing biomarker value or covariate
 #'
 #' @description Shared helper for \code{predictRisk},
-#' \code{dynamicPredictionBio}, and \code{dynamicPredictionBioAll}: a
-#' patient's conditional density only involves the measurements actually
-#' observed, so for each biomarker, rows of its \code{data_predict_all}
-#' element with a missing response, or a missing covariate/time/ID used by
-#' that biomarker's \code{long_sub_fixed}/\code{long_sub_random} formulas,
-#' are removed. Previously such a row put an \code{NA} into the stacked
-#' outcome vector (or misaligned the design matrix) and made that patient's
-#' whole prediction \code{NA}. The outcome variables
-#' (\code{survival_variable}: the survival time and, with competing risks,
-#' the event type -- see \code{outcome_variables()}) and
-#' \code{survival_variable_all} are not checked: they are overwritten with
-#' each integration grid point / event type before use, and are unknown
-#' (typically \code{NA}) for a patient still at risk. The event type used
-#' to be checked, so with the event type in \code{long_sub_fixed} every
-#' at-risk patient was dropped. A patient left with no rows for some
-#' biomarker cannot be predicted; a warning names them, and it is an error
-#' if that leaves no patient at all.
+#' \code{dynamicPredictionBio}, \code{dynamicPredictionBioAll} and the
+#' fitting code: a patient's conditional density only involves the
+#' measurements actually observed, so for each biomarker, rows of its
+#' \code{data_predict_all} element with a missing response, or a missing
+#' covariate/time/ID used by that biomarker's
+#' \code{long_sub_fixed}/\code{long_sub_random} formulas, are removed.
+#' Previously such a row put an \code{NA} into the stacked outcome vector
+#' (or misaligned the design matrix) and made that patient's whole
+#' prediction \code{NA}. The outcome variables (\code{survival_variable}:
+#' the survival time and, with competing risks, the event type -- see
+#' \code{outcome_variables()}) and \code{survival_variable_all} are not
+#' checked: they are overwritten with each integration grid point / event
+#' type before use, and are unknown (typically \code{NA}) for a patient
+#' still at risk. The event type used to be checked, so with the event type
+#' in \code{long_sub_fixed} every at-risk patient was dropped.
 #'
-#' With \code{no_measurement_ok = TRUE} (\code{predictRisk()}), a patient
-#' left with no rows for \emph{any} biomarker is not reported: it is
-#' predicted from the survival sub-model alone (see
-#' \code{prepare_risk_data()}). It is then an error only if no patient has
-#' measurements of every biomarker, none is left without any measurement,
-#' and \code{n_other} (the patients without any row up to
-#' \code{prediction_time}, already removed) is 0.
+#' A patient left without any measurement of some biomarker, but with
+#' measurements of another, keeps one row of that biomarker's data, with
+#' its response set to \code{NA}: their last row whose covariates are
+#' complete (their last row if there is none). The densities skip it
+#' (\code{select_patient_longitudinal_data()}), so the prediction uses the
+#' biomarkers the patient has, the unmeasured biomarker's random effects
+#' integrated out by their joint distribution; the row carries the
+#' patient's covariates (those of the survival sub-model are read from
+#' \code{data_predict_all[[1]]}) and, in
+#' \code{select_patient_longitudinal_data_bio()}, those of a predicted
+#' measurement of that biomarker. Such a patient used to get no prediction.
+#' Rows keep their order, and running this on its own output returns the
+#' same data, as \code{"auto"} bandcount tuning does.
+#'
+#' A patient without a measurement of any biomarker is dropped and named in
+#' a warning, and so is one without any row in
+#' \code{data_predict_all[[1]]} (whose survival covariates are unknown). It
+#' is an error if that leaves no patient at all. With
+#' \code{no_measurement_ok = TRUE} (\code{predictRisk()}), a patient
+#' without a measurement of any biomarker is not reported: it is predicted
+#' from the survival sub-model alone (see \code{prepare_risk_data()}), and
+#' the error needs \code{n_other} (the patients without any row up to
+#' \code{prediction_time}, already removed) to be 0 as well. With
+#' \code{keep_unmeasured = TRUE} (\code{dynamicPredictionBio()}), such a
+#' patient keeps one row of each biomarker's data, as above, and the
+#' warning says that their prediction uses their covariates alone.
 #'
 #' @return \code{data_predict_all}, filtered per element.
 #' @keywords internal
 drop_missing_longitudinal <- function(data_predict_all, long_fit_all, survival_variable,
                                        survival_variable_all, no_measurement_ok = FALSE,
-                                       n_other = 0) {
+                                       n_other = 0, keep_unmeasured = FALSE) {
   id <- as.character(nlme::splitFormula(long_fit_all$long_sub_random[[1]], "|")[[2]])[2]
-  all_ids <- unique(unlist(lapply(data_predict_all, function(d) as.character(d[[id]]))))
-  unpredictable <- character(0)
-  for (i in seq_along(data_predict_all)) {
+  response_names <- longitudinal_response_names(long_fit_all)
+  ids_of <- function(d) as.character(d[[id]])
+  all_ids <- unique(unlist(lapply(data_predict_all, ids_of)))
+  all_ids <- all_ids[!is.na(all_ids)]
+  check_response_columns(data_predict_all, response_names)
+  ### per biomarker: complete measurements, and rows whose covariates
+  ### (everything but the response) are complete
+  checks <- lapply(seq_along(data_predict_all), function(i) {
+    d <- data_predict_all[[i]]
     vars <- unique(c(all.vars(long_fit_all$long_sub_fixed[[i]]),
                      all.vars(long_fit_all$long_sub_random[[i]]), id))
     vars <- setdiff(vars, c(survival_variable, unlist(survival_variable_all)))
-    vars <- intersect(vars, names(data_predict_all[[i]]))
-    complete <- rowSums(is.na(data_predict_all[[i]][vars])) == 0
-    data_predict_all[[i]] <- data_predict_all[[i]][complete, , drop = FALSE]
-    unpredictable <- c(unpredictable,
-                       setdiff(all_ids, as.character(data_predict_all[[i]][[id]])))
+    vars <- intersect(vars, names(d))
+    list(complete = rowSums(is.na(d[vars])) == 0,
+         covariates = rowSums(is.na(d[setdiff(vars, response_names[i])])) == 0)
+  })
+  measured <- unique(unlist(lapply(seq_along(data_predict_all), function(i)
+    ids_of(data_predict_all[[i]])[checks[[i]]$complete])))
+  unmeasured <- setdiff(all_ids, measured)
+  kept <- if (keep_unmeasured) all_ids else measured
+  for (i in seq_along(data_predict_all)) {
+    d <- data_predict_all[[i]]
+    keep <- checks[[i]]$complete
+    ### one row, with the response set to NA, for each patient kept who has
+    ### no measurement of this biomarker
+    lacking <- setdiff(intersect(kept, ids_of(d)), ids_of(d)[keep])
+    if (length(lacking) > 0) {
+      by_patient <- split(seq_len(nrow(d)), factor(ids_of(d), levels = lacking))
+      placeholder <- vapply(by_patient, function(r) {
+        usable <- r[checks[[i]]$covariates[r]]
+        if (length(usable) > 0) usable[length(usable)] else r[length(r)]
+      }, integer(1))
+      keep[placeholder] <- TRUE
+      d[[response_names[i]]][placeholder] <- NA
+    }
+    data_predict_all[[i]] <- d[keep, , drop = FALSE]
   }
-  unpredictable <- unique(unpredictable)
-  if (no_measurement_ok) {
-    measured <- unique(unlist(lapply(data_predict_all, function(d) as.character(d[[id]]))))
-    unpredictable <- setdiff(unpredictable, setdiff(all_ids, measured))
-  }
+  ### the survival sub-model's covariates are read from the first data frame
+  no_first <- setdiff(kept, ids_of(data_predict_all[[1]]))
+  unpredictable <- if (no_measurement_ok || keep_unmeasured) no_first else union(unmeasured, no_first)
   if (length(all_ids) > 0 && all(all_ids %in% unpredictable) && n_other == 0) {
     stop(paste0(
-      "No patient in data_predict_all has a non-missing measurement of every biomarker (and of ",
-      "the covariates its long_sub_fixed/long_sub_random formulas use) up to prediction_time, ",
-      "so no prediction can be made."), call. = FALSE)
+      "No patient in data_predict_all has a non-missing measurement of any biomarker (and of ",
+      "the covariates its long_sub_fixed/long_sub_random formulas use) up to prediction_time",
+      if (length(no_first) > 0) ", with a row in data_predict_all[[1]] for their survival covariates",
+      ", so no prediction can be made."), call. = FALSE)
   }
-  if (length(unpredictable) > 0) {
+  report <- setdiff(unpredictable, no_first)
+  if (length(report) > 0) {
     warning(sprintf(paste0(
-      "Patient(s) %s have no non-missing measurement of at least one biomarker up to ",
-      "prediction_time, so no prediction can be made for them."),
-      paste(unpredictable, collapse = ", ")), call. = FALSE)
+      "Patient(s) %s have no non-missing measurement of any biomarker up to prediction_time, ",
+      "so no prediction can be made for them."),
+      paste(report, collapse = ", ")), call. = FALSE)
+  }
+  if (length(no_first) > 0) {
+    warning(sprintf(paste0(
+      "Patient(s) %s have no row in data_predict_all[[1]], from which the survival sub-model's ",
+      "covariates are read, so no prediction can be made for them."),
+      paste(no_first, collapse = ", ")), call. = FALSE)
+  }
+  covariates_only <- if (keep_unmeasured) setdiff(unmeasured, no_first) else character(0)
+  if (length(covariates_only) > 0) {
+    warning(sprintf(paste0(
+      "Patient(s) %s have no biomarker measurement up to prediction_time; their prediction ",
+      "uses their covariates alone, given survival to prediction_time."),
+      paste(covariates_only, collapse = ", ")), call. = FALSE)
   }
   data_predict_all
 }
@@ -205,7 +280,8 @@ prediction_patient_ids <- function(data_predict_all, long_fit_all) {
 #' \code{"auto"} bandcount tuning does.
 #'
 #' A patient with measurements of some biomarkers but not of others is
-#' still reported as unpredictable, as before.
+#' predicted from the biomarkers they have (see
+#' \code{drop_missing_longitudinal()}).
 #'
 #' @return \code{data_predict_all}, filtered, with the added rows in the
 #'   position of each patient's earliest row.
@@ -266,7 +342,8 @@ prepare_risk_data <- function(data_predict_all, long_fit_all, survival_fit_all, 
 #'
 #' @description A patient none of whose rows, in any biomarker's data, has
 #' a complete measurement (\code{prepare_risk_data()} has already dropped
-#' the incomplete rows of every other patient) is predicted from the
+#' the incomplete rows of every other patient, but for the one row it keeps
+#' of a biomarker a patient has no measurement of) is predicted from the
 #' survival sub-model alone.
 #'
 #' @param survival_variable The outcome variables of the survival sub-model
@@ -295,8 +372,10 @@ split_no_measurement <- function(data_predict_all, long_fit_all, survival_variab
   if (length(no_measurement) == 0) {
     return(list(measured = data_predict_all, no_measurement = NULL))
   }
-  measured <- lapply(seq_along(data_predict_all), function(i)
-    data_predict_all[[i]][complete[[i]], , drop = FALSE])
+  ### every row of the other patients, including the row kept for a
+  ### biomarker one of them has no measurement of
+  measured <- lapply(data_predict_all, function(d)
+    d[as.character(d[[id]]) %in% measured_ids, , drop = FALSE])
   rows <- lapply(no_measurement, function(p) {
     for (d in data_predict_all) {
       r <- d[as.character(d[[id]]) == p, , drop = FALSE]
@@ -862,6 +941,7 @@ auto_tune_bandcount <- function(predict_fun, args, auto_names, tol = 0.01, max_r
     withCallingHandlers(predict_fun(...), warning = function(w) {
       if (grepl("have no non-missing measurement", conditionMessage(w), fixed = TRUE) ||
           grepl("have no biomarker measurement up to", conditionMessage(w), fixed = TRUE) ||
+          grepl("have no row in data_predict_all[[1]]", conditionMessage(w), fixed = TRUE) ||
           grepl("was fit with the frailty of a survival sub-model", conditionMessage(w), fixed = TRUE)) {
         invokeRestart("muffleWarning")
       }
@@ -966,7 +1046,7 @@ auto_tune_marker_bandcount3 <- function(shared, bio_i, long_fit_all, survival_fi
 #' @description Interval-censored fits only. With interval censoring an
 #' event is only detected at the next visit, so at \code{prediction_time}
 #' \eqn{s} a patient is known to be event-free only up to their last visit
-#' \eqn{V \le s} (taken to be the last time in their biomarker history up to
+#' \eqn{V \le s} (taken to be the time of their last measurement up to
 #' \eqn{s}), not up to \eqn{s} itself. Conditioning on \eqn{T > V} instead of
 #' \eqn{T > s} adds the stretch \eqn{(V, s]} to the denominator of every
 #' prediction. This builds, for each patient, \code{n} equal intervals
@@ -999,9 +1079,21 @@ interval_gap_grid <- function(data_predict_all, long_fit_all, survival_fit_all,
   if (!is_interval_censored(survival_fit_all)) return(NULL)
   id <- as.character(nlme::splitFormula(long_fit_all$long_sub_random[[1]], "|")[[2]])[2]
   patient_ids <- prediction_patient_ids(data_predict_all, long_fit_all)
-  times <- do.call(rbind, lapply(data_predict_all, function(d)
-    data.frame(id = as.character(d[[id]]), time = d[[time_variable]], stringsAsFactors = FALSE)))
-  last_visit <- tapply(times$time, times$id, max)[patient_ids]
+  response_names <- longitudinal_response_names(long_fit_all)
+  times <- do.call(rbind, lapply(seq_along(data_predict_all), function(i) {
+    d <- data_predict_all[[i]]
+    measured <- if (response_names[i] %in% names(d)) !is.na(d[[response_names[i]]]) else
+      rep(FALSE, nrow(d))
+    data.frame(id = as.character(d[[id]]), time = d[[time_variable]], measured = measured,
+               stringsAsFactors = FALSE)
+  }))
+  ### the last measurement: not the row kept for a biomarker the patient
+  ### has no measurement of (see drop_missing_longitudinal()), except for a
+  ### patient without any measurement, whose one row prepare_risk_data() set
+  ### to their last visit
+  last_visit <- tapply(times$time[times$measured], times$id[times$measured], max)[patient_ids]
+  any_row <- tapply(times$time, times$id, max)[patient_ids]
+  last_visit[is.na(last_visit)] <- any_row[is.na(last_visit)]
   last_visit <- pmin(last_visit, prediction_time)
   has_gap <- last_visit < prediction_time
   if (!any(has_gap)) return(NULL)
