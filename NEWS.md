@@ -552,6 +552,14 @@
   covariate, so the article's imputation sections now apply to a
   `longitudinalSub()` fit to the patients with an event.
 
+* The plotting article, too, fits with `fitBJM()`, the event time entering
+  through `exp(-years / 5)`, and passes the fit to the plotting functions.
+  Its diagnostics of the longitudinal sub-model are now those of the EM
+  fit, censored subjects included, and its evaluation on held-out patients
+  fits the training patients with `fitBJM()`. Patient 2's risk of death
+  within 3 years of year 5 is now 0.19, against 0.24 from the earlier
+  events-only fit, as in the competing-risks article.
+
 * The reference index on the package website starts with `fitBJM()` and
   `predict()`, then the sub-models and the lower-level prediction
   functions.
