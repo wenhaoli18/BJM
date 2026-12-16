@@ -158,6 +158,11 @@ predictPlot = function(data_predict_all_one, long_fit_all, survival_fit_all,
     DP_data_bio$longitudinal <- if (is.null(training_levels)) as.integer(DP_data_bio$longitudinal) else
       match(as.character(DP_data_bio$longitudinal), training_levels)
   }
+  ### a missing value is not drawn; a biomarker the patient was never
+  ### measured on leaves no history (an all-NA column is logical, which
+  ### ggplot2 took for a discrete scale)
+  DP_data_bio$longitudinal <- as.numeric(DP_data_bio$longitudinal)
+  DP_data_bio <- DP_data_bio[!is.na(DP_data_bio$longitudinal), , drop = FALSE]
   ### an ordinal biomarker: its axis is labelled with the categories, and its
   ### prediction drawn as each category's probability (quantile bands of a
   ### handful of categories came out as overlapping blocks)
