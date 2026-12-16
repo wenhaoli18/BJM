@@ -9,7 +9,8 @@ assert_not_two_part(long_fit_all, what)
 \arguments{
 \item{long_fit_all}{A longitudinal sub-model.}
 
-\item{what}{The function, for the message.}
+\item{what}{What the user called, for the message: a function, or
+\code{predict(type = ...)} when \code{predict()} calls it.}
 }
 \value{
 Invisibly \code{TRUE}; an error for a two-part fit.

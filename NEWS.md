@@ -423,10 +423,12 @@
   (Louis' method) and their joint log-likelihood, comparable with that of
   the usual fit. `predict()` with `type = "risk"` or `"longitudinal"` uses
   the long-term survivors' sub-model beyond tau, for windows that end by
-  tau. On `pbc3` with tau = 6 years, the log-likelihood penalized by the
-  number of parameters was -1388.9 against -1426.7 for the fit held at
-  tau, and the mean predicted risk up to year 6 from landmarks 1, 2 and 3
-  years was within 0.008 of Kaplan-Meier (0.015 held at tau; in sample).
+  tau; its other types, `simulateTrajectory()`, `transportBJM()` and
+  `observedLongLogLik()` stop with an error for such a fit. On `pbc3` with
+  tau = 6 years, the log-likelihood penalized by the number of parameters
+  was -1388.9 against -1426.7 for the fit held at tau, and the mean
+  predicted risk up to year 6 from landmarks 1, 2 and 3 years was within
+  0.008 of Kaplan-Meier (0.015 held at tau; in sample).
 
 ## Bug fixes
 

@@ -981,6 +981,9 @@ predict.fitBJM <- function(object, newdata, prediction_time, horizon,
       "supports type = \"risk\" and \"recurrent_count\" for it, not \"%s\"."),
       long_fit_all$frailty_link$variable, type), call. = FALSE)
   }
+  if (type %in% c("event_time_distribution", "recurrent_count")) {
+    assert_not_two_part(long_fit_all, sprintf("predict(type = \"%s\")", type))
+  }
   newdata <- add_unknown_outcome(newdata, survival_fit_all, length(long_fit_all$lfit))
   switch(type,
          risk = predictRisk(newdata, long_fit_all, survival_fit_all, prediction_time = prediction_time,

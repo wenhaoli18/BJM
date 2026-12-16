@@ -300,8 +300,10 @@ test_that("functions without two-part support refuse a two-part fit", {
   d <- sim_two_part(n = 150, seed = 2)
   fit <- fit_two_part(d, cr = FALSE)
   hist <- d$long[d$long$id %in% 1:3 & d$long$year <= 2, c("id", "year", "x", "y")]
-  expect_error(predict(fit, newdata = hist, prediction_time = 2, horizon = 1, type = "event_time_distribution"),
-               "does not support a two-part fit")
+  for (type in c("event_time_distribution", "recurrent_count")) {
+    expect_error(predict(fit, newdata = hist, prediction_time = 2, horizon = 1, type = type),
+                 sprintf("^predict\\(type = \"%s\"\\) does not support a two-part fit .*type = \"risk\" or \"longitudinal\" does", type))
+  }
   expect_error(simulateTrajectory(hist, fit, prediction_time = 2, times = 3), "does not support a two-part fit")
   expect_error(observedLongLogLik(fit, d$surv, d$long, "year"), "does not support a two-part fit")
   printed <- capture.output(print(fit))

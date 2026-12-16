@@ -62,14 +62,15 @@ is_two_part <- function(long_fit_all) is.list(long_fit_all) && !is.null(long_fit
 #' Refuse a computation a two-part fit does not support
 #'
 #' @param long_fit_all A longitudinal sub-model.
-#' @param what The function, for the message.
+#' @param what What the user called, for the message: a function, or
+#'   \code{predict(type = ...)} when \code{predict()} calls it.
 #' @return Invisibly \code{TRUE}; an error for a two-part fit.
 #' @keywords internal
 assert_not_two_part <- function(long_fit_all, what) {
   if (is_two_part(long_fit_all)) {
     stop(sprintf(paste0(
-      "%s does not support a two-part fit (fitBJM() with long_sub_lts) yet; predictRisk() and ",
-      "predictLongitudinal() (predict() with type = \"risk\" or \"longitudinal\") do."), what), call. = FALSE)
+      "%s does not support a two-part fit (fitBJM() with long_sub_lts) yet; predict() with ",
+      "type = \"risk\" or \"longitudinal\" does."), what), call. = FALSE)
   }
   invisible(TRUE)
 }
