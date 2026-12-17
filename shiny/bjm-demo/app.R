@@ -2,8 +2,8 @@
 #
 # Run from R:  shiny::runApp("shiny/bjm-demo")
 #
-# The models are fit once on pbc3 at start-up; each prediction then only
-# calls predictRisk()/predictLongitudinal() for one patient, which is fast.
+# The model is fit once on pbc3 at start-up, with fitBJM(); each prediction
+# then only calls predict() for one patient, which is fast.
 # Research demo only -- not for clinical use.
 
 library(shiny)
@@ -64,15 +64,19 @@ bio_labels <- list(
   en = c("log(serum bilirubin)", "Albumin", "log(prothrombin time)"),
   zh = c("log(血清胆红素)", "白蛋白", "log(凝血酶原时间)"))
 
+# death or transplantation (status3), and three biomarkers whose course
+# depends on the event time `years` through exp(-years / 5), as in
+# vignette("BJM-intro"); fitBJM() uses every patient, the censored ones
+# included
 long_fixed <- lapply(bio_vars, function(b)
-  as.formula(paste(b, "~ year + age + sex + years + years * year")))
+  as.formula(paste(b, "~ age + sex + year * I(exp(-years / 5))")))
 long_random <- rep(list(~ year | id), length(bio_vars))
 names(long_fixed) <- names(long_random) <- bio_vars
 
-surv_fit <- survivalSub(pbc3[!duplicated(pbc3$id), ],
-                        Surv(years, status3) ~ age + sex, NULL)
-long_fit <- longitudinalSub(pbc3[pbc3$status3 == 1, ], long_fixed, long_random)
-trans    <- survivalTrans(c(1, 3, 5, 7))
+fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3,
+              form_marginal_surv = Surv(years, status3) ~ age + sex,
+              long_sub_fixed = long_fixed, long_sub_random = long_random,
+              time_variable = "year")
 
 required_cols <- c("year", "age", "sex", bio_vars)
 
@@ -83,24 +87,17 @@ required_cols <- c("year", "age", "sex", bio_vars)
 risk_curve <- function(dat, t, horizons) {
   data.frame(horizon = horizons, time = t + horizons,
              risk = vapply(horizons, function(h)
-               unname(predictRisk(dat, long_fit, surv_fit,
-                                  prediction_time = t, horizon = h,
-                                  time_variable = "year",
-                                  trans$survival_variable_all,
-                                  trans$survival_trans_function,
-                                  bandcount1 = 10, bandcount2 = 10)$risk_prob_1),
+               unname(predict(fit, dat, prediction_time = t, horizon = h,
+                              bandcount1 = 10, bandcount2 = 10)$risk_prob_1),
                numeric(1)))
 }
 
 # predicted mean and 95% interval of one biomarker at future times
 bio_curve <- function(dat, t, horizons, bio_i) {
   do.call(rbind, lapply(horizons, function(h) {
-    p <- predictLongitudinal(bio_i = bio_i, dat, long_fit, surv_fit,
-                             prediction_time = t, horizon = h,
-                             time_variable = "year",
-                             trans$survival_variable_all,
-                             trans$survival_trans_function,
-                             bandcount2 = 40, bandcount3 = 400)
+    p <- predict(fit, dat, prediction_time = t, horizon = h,
+                 type = "longitudinal", bio_i = bio_i,
+                 bandcount2 = 40, bandcount3 = 400)
     cdf <- cumsum(p$Y_density[, 1]); cdf <- cdf / cdf[length(cdf)]
     q <- function(a) p$Y_all[which(cdf >= a)[1]]
     data.frame(time = t + h, mean = unname(p$Y_predict),

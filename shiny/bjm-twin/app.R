@@ -142,9 +142,11 @@ i18n <- list(
 tr <- function(key, lang) unname(i18n[[key]][lang])
 
 ## ---------------------------------------------------------------
-## Model fitting (once, at start-up), as in the Digital twins article:
-## death or transplantation (status3), which of the two (status4:
-## 0 death, 1 transplantation), and three biomarkers
+## Model fitting (once, at start-up), with fitBJM() as in the Digital
+## twins article: death or transplantation (status3), which of the two
+## (status4: 0 death, 1 transplantation), and three biomarkers whose
+## course depends on the event time `years` through exp(-years / 5).
+## fitBJM() uses every patient, the censored ones included.
 ## ---------------------------------------------------------------
 bio_vars <- c("serBilir", "albumin", "prothrombin")
 bio_labels <- list(
@@ -152,15 +154,15 @@ bio_labels <- list(
   zh = c("log(血清胆红素)", "白蛋白", "log(凝血酶原时间)"))
 
 long_fixed <- lapply(bio_vars, function(b)
-  as.formula(paste(b, "~ year + age + sex + years + years * year")))
+  as.formula(paste(b, "~ age + sex + year * I(exp(-years / 5))")))
 long_random <- rep(list(~ year | id), length(bio_vars))
 names(long_fixed) <- names(long_random) <- bio_vars
 
-surv_fit <- survivalSub(pbc3[!duplicated(pbc3$id), ],
-                        form_marginal_surv = Surv(years, status3) ~ age + sex,
-                        form_conditional_cr = status4 ~ years + age + sex)
-long_fit <- longitudinalSub(pbc3[pbc3$status3 == 1, ], long_fixed, long_random)
-trans    <- survivalTrans(c(1, 3, 5, 7))
+fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3,
+              form_marginal_surv = Surv(years, status3) ~ age + sex,
+              long_sub_fixed = long_fixed, long_sub_random = long_random,
+              time_variable = "year",
+              form_conditional_cr = status4 ~ years + age + sex)
 
 # simulateTrajectory() reports events after the last follow-up as
 # event-free through it, so forecasts stop there
@@ -180,9 +182,8 @@ baseline_twins$years <- NA
 baseline_twins$status3 <- NA
 baseline_twins$status4 <- NA
 trial_sims <- as.data.frame(simulateTrajectory(
-  baseline_twins, long_fit, surv_fit, prediction_time = 0, times = trial_years,
-  time_variable = "year", trans$survival_variable_all,
-  trans$survival_trans_function, n_sim = 200, truncate = FALSE, seed = 1))
+  baseline_twins, fit, prediction_time = 0, times = trial_years,
+  n_sim = 200, truncate = FALSE, seed = 1))
 trial_sims$event_by <- trial_sims$event == 1 & trial_sims$event_time <= trial_sims$year
 # one row per participant and year: the twin's mean biomarkers and risk
 twin_pred <- aggregate(cbind(serBilir, albumin, prothrombin, event_by) ~ id + year,
@@ -242,9 +243,8 @@ build_twin <- function(patient, landmark, horizon, n_sim) {
   history$status4 <- NA
   times <- seq(landmark, min(landmark + horizon, max_follow_up), by = 0.25)
   sims <- as.data.frame(simulateTrajectory(
-    history, long_fit, surv_fit, prediction_time = landmark, times = times,
-    time_variable = "year", trans$survival_variable_all,
-    trans$survival_trans_function, n_sim = n_sim, seed = 1))
+    history, fit, prediction_time = landmark, times = times,
+    n_sim = n_sim, seed = 1))
   futures <- sims[!duplicated(sims$sim), ]
   list(sims = sims, futures = futures, landmark = landmark, times = times,
        end = max(times))
@@ -270,8 +270,16 @@ event_colours <- function(lang)
 ## ---------------------------------------------------------------
 # every static piece of text is an output, so it follows input$lang
 # (renderUI rather than renderText: renderText goes through cat(), which
-# escapes Chinese to <U+XXXX> in a non-UTF-8 locale)
-txt <- function(key) uiOutput(paste0("txt_", key), inline = TRUE)
+# escapes Chinese to <U+XXXX> in a non-UTF-8 locale). Output IDs must be
+# unique, so a text used in more than one place gets a numbered ID for each
+# use after the first; txt_outputs maps every ID to its text's key.
+txt_outputs <- character(0)
+txt <- function(key) {
+  id <- paste0("txt_", key)
+  if (id %in% names(txt_outputs)) id <- paste0(id, "_", sum(txt_outputs == key) + 1)
+  txt_outputs[id] <<- key
+  uiOutput(id, inline = TRUE)
+}
 
 source_choices <- function(lang)
   setNames(c("demo", "upload"), c(tr("src_demo", lang), tr("src_upload", lang)))
@@ -404,9 +412,9 @@ server <- function(input, output, session) {
 
   lang <- reactive(if (identical(input$lang, "zh")) "zh" else "en")
 
-  for (key in names(i18n)) local({
-    k <- key
-    output[[paste0("txt_", k)]] <- renderUI(tr(k, lang()))
+  for (id in names(txt_outputs)) local({
+    i <- id
+    output[[i]] <- renderUI(tr(txt_outputs[[i]], lang()))
   })
 
   # choice labels can't be outputs, so relabel them in place
