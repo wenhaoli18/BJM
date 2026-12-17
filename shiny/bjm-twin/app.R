@@ -270,8 +270,16 @@ event_colours <- function(lang)
 ## ---------------------------------------------------------------
 # every static piece of text is an output, so it follows input$lang
 # (renderUI rather than renderText: renderText goes through cat(), which
-# escapes Chinese to <U+XXXX> in a non-UTF-8 locale)
-txt <- function(key) uiOutput(paste0("txt_", key), inline = TRUE)
+# escapes Chinese to <U+XXXX> in a non-UTF-8 locale). Output IDs must be
+# unique, so a text used in more than one place gets a numbered ID for each
+# use after the first; txt_outputs maps every ID to its text's key.
+txt_outputs <- character(0)
+txt <- function(key) {
+  id <- paste0("txt_", key)
+  if (id %in% names(txt_outputs)) id <- paste0(id, "_", sum(txt_outputs == key) + 1)
+  txt_outputs[id] <<- key
+  uiOutput(id, inline = TRUE)
+}
 
 source_choices <- function(lang)
   setNames(c("demo", "upload"), c(tr("src_demo", lang), tr("src_upload", lang)))
@@ -404,9 +412,9 @@ server <- function(input, output, session) {
 
   lang <- reactive(if (identical(input$lang, "zh")) "zh" else "en")
 
-  for (key in names(i18n)) local({
-    k <- key
-    output[[paste0("txt_", k)]] <- renderUI(tr(k, lang()))
+  for (id in names(txt_outputs)) local({
+    i <- id
+    output[[i]] <- renderUI(tr(txt_outputs[[i]], lang()))
   })
 
   # choice labels can't be outputs, so relabel them in place
