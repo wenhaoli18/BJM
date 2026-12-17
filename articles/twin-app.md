@@ -19,10 +19,14 @@ can take up to a minute to start.
 
 ## What the demo shows
 
-The app fits the sub-models once, when it starts, on `pbc3`: a Cox model
-for death or transplantation (`status3`), a logistic model for which of
-the two occurred (`status4`), and linear mixed models for three
-biomarkers (log serum bilirubin, albumin and log prothrombin time). The
+The app fits the model once, when it starts, on `pbc3` with
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md),
+which uses every patient, the censored ones included: a Cox model for
+death or transplantation (`status3`), a logistic model for which of the
+two occurred (`status4`), and linear mixed models for three biomarkers
+(log serum bilirubin, albumin and log prothrombin time), whose course
+depends on the event time through $`\exp(-T/5)`$, as in [Digital
+twins](https://wenhaoli18.github.io/BJM/articles/digital-twins.md). The
 twin is a set of futures drawn from the model, conditional on the
 patient’s measurements up to the year it is built at.
 
@@ -77,18 +81,22 @@ disease.
 The CSV needs one row per visit and the columns `year`, `age`, `sex`,
 `serBilir`, `albumin` and `prothrombin`, on the same scales as `pbc3`.
 The app has a template you can download. Visits after the year the twin
-is built at are not used by the twin, but are shown as open points.
+is built at are not used by the twin, but are shown as open points. A
+biomarker the patient was never measured on can be left empty.
 
 ## Running the app locally
 
 The app’s source is in the
 [`shiny/bjm-twin`](https://github.com/wenhaoli18/BJM/tree/master/shiny/bjm-twin)
-folder of the repository. To run it on your own computer, clone the
-repository and run:
+folder of the repository. It uses
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md), new
+in BJM 0.3.2. To run it on your own computer, clone the repository and,
+from the root of the clone, run:
 
 ``` r
 
-install.packages(c("shiny", "bslib"))
+install.packages(c("shiny", "bslib", "devtools"))
+devtools::install_local(".")  # BJM from the clone
 shiny::runApp("shiny/bjm-twin")
 ```
 

@@ -104,11 +104,15 @@ using it, so the first visit can take up to a minute to start.</p>
 <div class="section level2">
 <h2 id="what-the-demo-shows">What the demo shows<a class="anchor" aria-label="anchor" href="#what-the-demo-shows"></a>
 </h2>
-<p>The app fits the two sub-models once, when it starts, on
-<code>pbc3</code>: a Cox model for death (<code>status3</code>) with age
-and sex, and linear mixed models for three biomarkers (log serum
-bilirubin, albumin and log prothrombin time). For the selected patient
-it then uses only the visits up to the prediction time
+<p>The app fits the model once, when it starts, on <code>pbc3</code>
+with <code><a href="../reference/fitBJM.html">fitBJM()</a></code>, which uses every patient, the censored ones
+included: a Cox model for death or transplantation
+(<code>status3</code>) with age and sex, and linear mixed models for
+three biomarkers (log serum bilirubin, albumin and log prothrombin
+time), whose course depends on the event time through
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mi>T</mi><mi>/</mi><mn>5</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\exp(-T/5)</annotation></semantics></math>,
+as in <code><a href="../articles/BJM-intro.html">vignette("BJM-intro")</a></code>. For the selected patient it
+then uses only the visits up to the prediction time
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>t</mi><annotation encoding="application/x-tex">t</annotation></semantics></math>
 and shows:</p>
 <table class="table">
@@ -127,17 +131,17 @@ and shows:</p>
 for
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>h</mi><annotation encoding="application/x-tex">h</annotation></semantics></math>
 up to the window</td>
-<td><code><a href="../reference/predictRisk.html">predictRisk()</a></code></td>
+<td><code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code></td>
 </tr>
 <tr class="even">
 <td>Predicted mean and 95% interval of each biomarker at the end of the
 window</td>
-<td><code><a href="../reference/predictLongitudinal.html">predictLongitudinal()</a></code></td>
+<td><code>predict(type = "longitudinal")</code></td>
 </tr>
 <tr class="odd">
 <td>Observed history and predicted future trajectory of each
 biomarker</td>
-<td><code><a href="../reference/predictLongitudinal.html">predictLongitudinal()</a></code></td>
+<td><code>predict(type = "longitudinal")</code></td>
 </tr>
 </tbody>
 </table>
@@ -152,16 +156,19 @@ model predicts jointly with the event risk.</p>
 <code>age</code>, <code>sex</code>, <code>serBilir</code>,
 <code>albumin</code> and <code>prothrombin</code>, on the same scales as
 <code>pbc3</code>. The app has a template you can download. The event
-time is not needed: BJM integrates over it.</p>
+time is not needed: BJM integrates over it. A biomarker the patient was
+never measured on can be left empty.</p>
 </div>
 <div class="section level2">
 <h2 id="running-the-app-locally">Running the app locally<a class="anchor" aria-label="anchor" href="#running-the-app-locally"></a>
 </h2>
 <p>The app’s source is in the <a href="https://github.com/wenhaoli18/BJM/tree/master/shiny/bjm-demo" class="external-link"><code>shiny/bjm-demo</code></a>
-folder of the repository. To run it on your own computer, clone the
-repository and run:</p>
+folder of the repository. It uses <code><a href="../reference/fitBJM.html">fitBJM()</a></code>, new in BJM
+0.3.2. To run it on your own computer, clone the repository and, from
+the root of the clone, run:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"shiny"</span>, <span class="st">"bslib"</span><span class="op">)</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"shiny"</span>, <span class="st">"bslib"</span>, <span class="st">"devtools"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">devtools</span><span class="fu">::</span><span class="fu">install_local</span><span class="op">(</span><span class="st">"."</span><span class="op">)</span>  <span class="co"># BJM from the clone</span></span>
 <span><span class="fu">shiny</span><span class="fu">::</span><span class="fu">runApp</span><span class="op">(</span><span class="st">"shiny/bjm-demo"</span><span class="op">)</span></span></code></pre></div>
 <p>The demo is for illustrating the method only. Its models are fit on
 the PBC data set and must not be used for clinical decisions.</p>

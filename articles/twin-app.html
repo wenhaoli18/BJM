@@ -103,12 +103,16 @@ using it, so the first visit can take up to a minute to start.</p>
 <div class="section level2">
 <h2 id="what-the-demo-shows">What the demo shows<a class="anchor" aria-label="anchor" href="#what-the-demo-shows"></a>
 </h2>
-<p>The app fits the sub-models once, when it starts, on
-<code>pbc3</code>: a Cox model for death or transplantation
+<p>The app fits the model once, when it starts, on <code>pbc3</code>
+with <code><a href="../reference/fitBJM.html">fitBJM()</a></code>, which uses every patient, the censored ones
+included: a Cox model for death or transplantation
 (<code>status3</code>), a logistic model for which of the two occurred
 (<code>status4</code>), and linear mixed models for three biomarkers
-(log serum bilirubin, albumin and log prothrombin time). The twin is a
-set of futures drawn from the model, conditional on the patient’s
+(log serum bilirubin, albumin and log prothrombin time), whose course
+depends on the event time through
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">exp</mi><mo>⁡</mo></mrow><mo stretchy="false" form="prefix">(</mo><mi>−</mi><mi>T</mi><mi>/</mi><mn>5</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\exp(-T/5)</annotation></semantics></math>,
+as in <a href="digital-twins.html">Digital twins</a>. The twin is a set
+of futures drawn from the model, conditional on the patient’s
 measurements up to the year it is built at.</p>
 <p><strong>Replay the twin.</strong> Move the “Twin built at year”
 slider, or press its play button, and the twin is rebuilt from the
@@ -162,16 +166,19 @@ disease.</p>
 <code>albumin</code> and <code>prothrombin</code>, on the same scales as
 <code>pbc3</code>. The app has a template you can download. Visits after
 the year the twin is built at are not used by the twin, but are shown as
-open points.</p>
+open points. A biomarker the patient was never measured on can be left
+empty.</p>
 </div>
 <div class="section level2">
 <h2 id="running-the-app-locally">Running the app locally<a class="anchor" aria-label="anchor" href="#running-the-app-locally"></a>
 </h2>
 <p>The app’s source is in the <a href="https://github.com/wenhaoli18/BJM/tree/master/shiny/bjm-twin" class="external-link"><code>shiny/bjm-twin</code></a>
-folder of the repository. To run it on your own computer, clone the
-repository and run:</p>
+folder of the repository. It uses <code><a href="../reference/fitBJM.html">fitBJM()</a></code>, new in BJM
+0.3.2. To run it on your own computer, clone the repository and, from
+the root of the clone, run:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"shiny"</span>, <span class="st">"bslib"</span><span class="op">)</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"shiny"</span>, <span class="st">"bslib"</span>, <span class="st">"devtools"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">devtools</span><span class="fu">::</span><span class="fu">install_local</span><span class="op">(</span><span class="st">"."</span><span class="op">)</span>  <span class="co"># BJM from the clone</span></span>
 <span><span class="fu">shiny</span><span class="fu">::</span><span class="fu">runApp</span><span class="op">(</span><span class="st">"shiny/bjm-twin"</span><span class="op">)</span></span></code></pre></div>
 <p>The demo is for illustrating the method only. Its models are fit on
 the PBC data set and must not be used for clinical decisions.</p>

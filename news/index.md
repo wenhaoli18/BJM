@@ -761,6 +761,19 @@
   [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
   treats event times beyond the end of follow-up.
 
+- The two interactive demos (`shiny/bjm-demo` and `shiny/bjm-twin`) also
+  fit with
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md),
+  the event time entering through `exp(-years / 5)`, and predict with
+  [`predict()`](https://rdrr.io/r/stats/predict.html) and
+  [`simulateTrajectory()`](https://wenhaoli18.github.io/BJM/reference/simulateTrajectory.md)
+  on the fit. In the prediction demo, patient 2’s risk of death or
+  transplantation within 3 years of year 3 is now 9.6%, against 8.5%
+  from the earlier events-only fit. In the twin demo, two pairs of
+  labels shared an output ID. With some versions of shiny this stopped
+  the page from loading; with others, one label of each pair stayed
+  empty. Each label now has its own ID.
+
 - The reference index on the package website starts with
   [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) and
   [`predict()`](https://rdrr.io/r/stats/predict.html), then the
