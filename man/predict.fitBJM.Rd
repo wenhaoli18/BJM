@@ -120,7 +120,9 @@ The fit supplies the two sub-models, the visit-time variable and the
 event-time transformations, so they need not be passed again. A fit with
 a frailty (recurrent events) first goes through
 \code{\link{updateFrailty}} with the earlier episodes of the patients in
-\code{newdata}. The predictions are made by \code{\link{predictRisk}},
+\code{newdata}. A two-part fit (\code{fitBJM(long_sub_lts = )}) predicts
+\code{type = "risk"} and \code{"longitudinal"}, with
+\code{prediction_time + horizon} at most its \code{event_time_cap}. The predictions are made by \code{\link{predictRisk}},
 \code{\link{predictLongitudinal}}, \code{\link{predictEventTime}} and
 \code{\link{predictRecurrentCount}}, which take the sub-models directly
 and whose pages give every option and the details of the computation.

@@ -40,6 +40,13 @@ conditionalYTBio = function(Y_all, time_new, bio_i, data_predict_all,
                             long_fit_all, l_i, survival_variable, 
                             time_variable, survival_variable_all, survival_trans_function){
   assert_not_frailty_linked(long_fit_all)
+  ### a two-part fit: the long-term survivors' sub-model beyond its tau
+  if (is_two_part(long_fit_all)) {
+    dens <- function(fit, l) conditionalYTBio(Y_all, time_new, bio_i, data_predict_all, fit, l,
+                                              survival_variable, time_variable, survival_variable_all,
+                                              survival_trans_function)
+    return(two_part_logdens(long_fit_all, l_i, dens, function(fit) dens(fit, long_fit_all$event_time_cap)))
+  }
   #LME model fitting
   lfit = long_fit_all$lfit
   #patient ID
@@ -99,7 +106,7 @@ conditionalYTBio = function(Y_all, time_new, bio_i, data_predict_all,
     ### then the log density of every candidate value at every grid point;
     ### the covariance is the same at every grid point, so it is factored
     ### once per patient (by process_variance())
-    for (i in seq_len(n_longitudinal)) {
+    if (!isTRUE(long_fit_all$long_term_survivors)) for (i in seq_len(n_longitudinal)) {
       assert_uses_event_time(formula(lfit[[i]]), i, survival_variable, survival_variable_all)
     }
     mu <- patient_mean_grid(data_num_i_list, long_fit_all, l_i, survival_variable,

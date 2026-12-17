@@ -58,6 +58,7 @@ predictEventTime <- function(data_predict_all, long_fit_all, survival_fit_all, p
   if (is_interval_censored(survival_fit_all)) {
     stop("predictEventTime() supports right-censored survival fits only.", call. = FALSE)
   }
+  assert_not_two_part(long_fit_all, "predictEventTime()")
   assert_scalar_numeric(prediction_time, "prediction_time")
   if (!is.numeric(horizons) || length(horizons) == 0 || anyNA(horizons) || any(horizons <= 0)) {
     stop("`horizons` must be positive numbers.", call. = FALSE)

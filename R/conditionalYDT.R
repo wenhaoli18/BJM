@@ -39,6 +39,18 @@ conditionalYDT = function(data_predict_all, long_fit_all, survival_fit_all,
                           time_variable, survival_variable_all, survival_trans_function){
   ### a sub-model sharing the frailty needs the frailty integrated over
   assert_not_frailty_linked(long_fit_all)
+  ### a two-part fit: beyond its tau, the long-term survivors' sub-model,
+  ### the same for both event types
+  if (is_two_part(long_fit_all)) {
+    return(two_part_logdens(long_fit_all, l_i, function(fit, l) {
+      conditionalYDT(data_predict_all, fit, survival_fit_all, l, survival_variable, time_variable,
+                     survival_variable_all, survival_trans_function)
+    }, function(fit) {
+      f <- conditionalYT(data_predict_all, fit, long_fit_all$event_time_cap, survival_variable, time_variable,
+                         survival_variable_all, survival_trans_function)[[1]]
+      list(f, f)
+    }))
+  }
   #LME model fitting
   lfit = long_fit_all$lfit
   #variance-covariance matrix

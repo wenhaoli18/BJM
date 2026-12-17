@@ -29,7 +29,9 @@ fitBJM(
   tol = 1e-09,
   seed = NULL,
   event_time = NULL,
-  include_right_censored = FALSE
+  include_right_censored = FALSE,
+  long_sub_lts = NULL,
+  long_sub_lts_random = NULL
 )
 }
 \arguments{
@@ -117,6 +119,18 @@ event-time column used in \code{long_sub_fixed}, as in
 
 \item{include_right_censored}{Interval-censored event times only; see
 \code{\link{fitIntervalBJM}}.}
+
+\item{long_sub_lts}{For the two-part model (see Description), the
+long-term survivors' fixed-effects formulas: one per biomarker (a
+formula for a single biomarker), each with that biomarker's response,
+and without the event time, its columns in
+\code{survival_variable_all} or the event type, e.g.
+\code{serBilir ~ year + age + sex}. \code{NULL} (default) for the usual
+model.}
+
+\item{long_sub_lts_random}{The long-term survivors' random-effects
+formulas, grouped by the same subject id; by default
+\code{long_sub_random}.}
 }
 \value{
 An object of class \code{"fitBJM"} (for interval-censored event
@@ -140,7 +154,17 @@ cells and event types; with a frailty, also the log frailty's mean,
 \code{survival_variable_all} and \code{survival_trans_function} (for
 \code{predict()}). With \code{frailty_score}, \code{long_fit_all} has
 the element \code{frailty_link}, as from
-\code{longitudinalSub(frailty = )}. With \code{method = "sem"}, a list with
+\code{longitudinalSub(frailty = )}. With \code{long_sub_lts},
+\code{long_fit_all$lts} is the long-term survivors' sub-model (with its
+own \code{varFix}), \code{posterior} has a column \code{lts} marking
+the long-term survivor's state, \code{lts_weight} is each subject's
+posterior probability of an event after \eqn{\tau} (named by id; 0 or 1
+when known), and \code{settings$two_part} counts the subjects known to
+be long-term survivors (\code{n_known_lts}), the events
+(\code{n_events_before}) and censored subjects
+(\code{n_censored_before}) before \eqn{\tau}, and the expected number
+of long-term survivors among the latter
+(\code{expected_lts_censored}). With \code{method = "sem"}, a list with
 \code{survival_fit_all} (with competing risks and
 \code{refit_event_type}, its event-type coefficients averaged over the
 imputations; \code{survival_fit_all_list} has one per imputation);
@@ -276,6 +300,34 @@ through the backward time keeps \eqn{\min(T, \tau)} for every term (with
 a message); write the direct terms through \code{survival_variable_all}
 to avoid this.
 
+\strong{Two-part model: long-term survivors.} Holding \eqn{f(Y \mid T)}
+at \eqn{\tau} beyond it says that a patient whose event comes long after
+the follow-up has the biomarkers of one whose event comes at \eqn{\tau}.
+With \code{long_sub_lts}, the biomarkers of the long-term survivors
+(\eqn{T > \tau}, \eqn{\tau} = \code{event_time_cap}) instead follow a
+sub-model of their own, \eqn{f(Y \mid T > \tau, X)}: a mixed model per
+biomarker with its own fixed effects, error variances and random-effects
+covariance, and no event time or type in it (the two-part model of Li et
+al., 2026). The main sub-model describes event times up to \eqn{\tau}
+only, so none of its terms is capped. Its data are the subjects with an
+event after \eqn{\tau} and those censored at or after it; in the EM, a
+subject censored before \eqn{\tau} has the states of the main sub-model
+up to \eqn{\tau} and one long-term survivor's state, of probability
+\eqn{S(\tau \mid X) / S(C \mid X)}, and \code{fit$lts_weight} is each
+subject's posterior probability of being one. \code{fit$loglik} is the
+observed-data log-likelihood of the two sub-models together (and the
+event-type model). It needs a finite \code{event_time_cap} (before which
+the main sub-model has enough events, and after which enough subjects
+are followed), \code{method = "em"}, continuous biomarkers and no
+frailty. A prediction then describes the biomarkers given the event time
+up to \eqn{\tau} and given only \eqn{T > \tau} beyond, so its window
+must end by \eqn{\tau}: \code{predict()} with \code{type = "risk"} or
+\code{"longitudinal"} and \code{prediction_time + horizon} at most
+\eqn{\tau}, where the long-term survivors' sub-model takes the place of
+\eqn{f(Y \mid \tau)} in the denominator. The other prediction types,
+\code{\link{simulateTrajectory}}, \code{\link{transportBJM}} and
+\code{\link{observedLongLogLik}} do not support it yet.
+
 \strong{How well it works.} In simulations from a joint model in which the
 biomarker drives the hazard (so that the backward model's
 \eqn{f(Y \mid T)} is only an approximation), with 60\% of 500 subjects
@@ -341,7 +393,24 @@ usual <- longitudinalSub(pbc3[pbc3$status3 == 1, ],
 observedLongLogLik(fit, pbc3_surv, pbc3, time_variable = "year")
 observedLongLogLik(list(long_fit_all = usual, survival_fit_all = fit$survival_fit_all),
                    pbc3_surv, pbc3, time_variable = "year")
+
+# the two-part model: the bilirubin of a patient whose event comes after
+# 6 years follows a sub-model of its own; it predicts up to year 6
+fit_tp <- fitBJM(pbc3_surv, pbc3, Surv(years, status3) ~ age + sex,
+                 long_sub_fixed = serBilir ~ year + age + sex +
+                   I(exp(-years / 5)) + I(year * exp(-years / 5)),
+                 long_sub_random = ~ year | id, time_variable = "year",
+                 event_time_cap = 6, long_sub_lts = serBilir ~ year + age + sex)
+fit_tp
+predict(fit_tp, newdata = history, prediction_time = 3, horizon = 3)
 }
+}
+\references{
+Li, W., Wang, S., Yin, Z., Astor, B. C., Yang, W., Greene,
+T. H., and Li, L. (2026). Backward joint model for the joint dynamic
+prediction of time-to-event and longitudinal data: basic formulation and
+new developments. \emph{Lifetime Data Analysis}, 32(3), 46.
+\doi{10.1007/s10985-026-09725-x}
 }
 \seealso{
 \code{\link{predict.fitBJM}} for dynamic prediction;

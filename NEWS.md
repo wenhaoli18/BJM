@@ -409,6 +409,26 @@
   biomarker values from the measurements they have; it used to leave such
   a patient out. A patient without any measurement is still left out, with
   a warning, and a missing response column is an error.
+* `fitBJM(long_sub_lts = )` fits the two-part model (Li et al., 2026): the
+  biomarkers of the long-term survivors, whose event comes after
+  `event_time_cap` (tau), follow a sub-model of their own, `f(Y | T > tau)`,
+  with its own fixed effects, error variances and random-effects
+  covariance and no event-time terms, instead of the main sub-model held at
+  tau, which says that a patient whose event comes long after the
+  follow-up has the biomarkers of one whose event comes at tau. In the EM,
+  a subject censored before tau has the main sub-model's states up to tau
+  and one long-term survivor's state of probability `S(tau) / S(C)`; the
+  fit reports each subject's posterior probability of being one
+  (`$lts_weight`), the standard errors of both sub-models' fixed effects
+  (Louis' method) and their joint log-likelihood, comparable with that of
+  the usual fit. `predict()` with `type = "risk"` or `"longitudinal"` uses
+  the long-term survivors' sub-model beyond tau, for windows that end by
+  tau; its other types, `simulateTrajectory()`, `transportBJM()` and
+  `observedLongLogLik()` stop with an error for such a fit. On `pbc3` with
+  tau = 6 years, the log-likelihood penalized by the number of parameters
+  was -1388.9 against -1426.7 for the fit held at tau, and the mean
+  predicted risk up to year 6 from landmarks 1, 2 and 3 years was within
+  0.008 of Kaplan-Meier (0.015 held at tau; in sample).
 
 ## Bug fixes
 

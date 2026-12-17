@@ -23,7 +23,8 @@ censored_em(
   max_iter,
   tol,
   start_fit,
-  time_variable = NULL
+  time_variable = NULL,
+  lts = NULL
 )
 }
 \arguments{
@@ -65,7 +66,11 @@ used for the design (terms, contrasts) and as the starting value.}
 formula has backward-time terms (see \code{backward_time_variables()})
 see the backward time capped at \code{tau} rather than the event time,
 and a censored subject's states then run up to \code{tau} plus its last
-measurement time.}
+measurement time (\code{tau} itself in the two-part model).}
+
+\item{lts}{\code{NULL}, or for the two-part model a list with the
+long-term survivors' \code{long_sub_fixed} and \code{long_sub_random}
+formulas and their \code{start_fit} (a \code{longitudinalSub()} fit).}
 }
 \value{
 A list with \code{long_fit_all}, \code{survival_fit_all},
@@ -74,7 +79,11 @@ A list with \code{long_fit_all}, \code{survival_fit_all},
 \code{n_states} and \code{posterior} (each censored subject's
 posterior over the states, with each state's \code{score} and
 \code{variance} of the log frailty; \code{NA} without a frailty, or
-where they are the patient's own).
+where they are the patient's own). In the two-part model,
+\code{long_fit_all$lts} is the long-term survivors' sub-model,
+\code{posterior} has a column \code{lts} marking their state, and
+\code{lts_weight} is each subject's posterior probability of
+\eqn{T > \tau}.
 }
 \description{
 Internal engine of \code{fitBJM(method = "em")}.
@@ -107,5 +116,20 @@ biomarkers) and the event-type model (a weighted \code{glm}), so the
 log-likelihood never decreases. Fitted without censoring, the fit is the
 maximum-likelihood \code{nlme::lme()} fit, with the random-effects
 covariance estimated jointly.
+
+\strong{Two-part model} (\code{lts}, see \code{long_sub_lts} in
+\code{\link{fitBJM}}): the cell \eqn{T > \tau} is not described by the
+sub-model at \eqn{\tau} but by a second mixed model, that of the
+long-term survivors, \eqn{f(Y \mid T > \tau)}, with its own fixed
+effects, residual variances and random-effects covariance. A subject
+known to survive \eqn{\tau} (an event after it, or censored at or after
+it) has that state only; one with an event by \eqn{\tau}, the main
+sub-model's; one censored before \eqn{\tau}, both, with the probability
+\eqn{S(\tau \mid T > C)} on the long-term survivors' state. That state
+has no event type, so with competing risks it has no factor
+\eqn{P(D \mid T)} and no row in the event-type model. Each model's M-step
+weights a subject's data by the subject's posterior probability of its
+states (exactly 1 for every subject without \code{lts}, which leaves the
+one-part fit as it was).
 }
 \keyword{internal}

@@ -4,10 +4,11 @@
 \alias{censored_em_diagnostics}
 \title{Residuals and random effects of the exact-EM fit}
 \usage{
-censored_em_diagnostics(blk, E, w, st_subj, n, ids, status)
+censored_em_diagnostics(models, E, w, st_subj, n, ids, status)
 }
 \arguments{
-\item{blk}{Per-biomarker designs and estimates (from \code{censored_em()}).}
+\item{models}{The models of \code{censored_em()}, each with its
+per-biomarker designs and estimates (\code{blk}).}
 
 \item{E}{The E-step at the estimates.}
 
@@ -33,6 +34,10 @@ effects, at the EM estimates: the posterior means of
 \eqn{b} given the subject's data, which for a subject with an event are
 the mixed model's usual subject-level fitted values, residuals and
 predicted random effects, and for a censored subject average these over
-the posterior of its event time (and event type).
+the posterior of its event time (and event type). In the two-part model
+the average runs over both models' states, each with its own
+\eqn{\sigma}; the random effects are averaged over both when the two
+models have the same random effects, and are the main sub-model's
+otherwise (\code{NA} for a subject known to survive \eqn{\tau}).
 }
 \keyword{internal}

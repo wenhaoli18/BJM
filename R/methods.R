@@ -453,6 +453,16 @@ summary.survivalSub.BJM <- function(object, digits = 4, ...) {
                        "correlations kept" = ";\n  its correlations with the other random effects kept", "")))
   }
 
+  ### the two sub-models of a two-part fit (fitBJM(long_sub_lts = ))
+  if (is_two_part(x)) {
+    cat(dash_line, "\n", sep = "")
+    cat(sprintf(paste0(" Two-part fit: this sub-model describes events up to %s; the long-term\n",
+                       " survivors' sub-model, for events after it, is $lts.\n"), format(signif(x$event_time_cap, 4))))
+  } else if (isTRUE(x$long_term_survivors)) {
+    cat(dash_line, "\n", sep = "")
+    cat(" The long-term survivors' sub-model of a two-part fit (fitBJM() with long_sub_lts).\n")
+  }
+
   cat(sep_line, "\n\n", sep = "")
 }
 

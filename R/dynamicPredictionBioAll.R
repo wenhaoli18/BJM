@@ -87,6 +87,7 @@ dynamicPredictionBioAll <- function(bio_i = NULL, data_predict_all, long_fit_all
   }
   assert_scalar_numeric(prediction_time, "prediction_time")
   assert_scalar_numeric(horizon, "horizon")
+  assert_two_part_window(long_fit_all, prediction_time + horizon)
   assert_string(time_variable, "time_variable")
   assert_bandcount(bandcount2, "bandcount2")
   assert_bandcount(bandcount3, "bandcount3")
