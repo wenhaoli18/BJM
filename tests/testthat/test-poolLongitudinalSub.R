@@ -290,3 +290,50 @@ test_that("fits with an ordinal biomarker pool its thresholds and slopes, and th
                       bandcount1 = 10, bandcount2 = 10)
   expect_true(is.finite(risk$risk_prob_1) && risk$risk_prob_1 > 0 && risk$risk_prob_1 < 1)
 })
+
+test_that("an ordinal fit whose Hessian is not positive definite still pools its point estimates", {
+  skip_on_cran()
+  skip_if_not_installed("ordinal")
+  data(pbc3, envir = environment())
+  d <- pbc3[pbc3$status3 == 1, ]
+  d$edema <- factor(d$edema, ordered = TRUE)
+  long_sub_fixed <- list("m1" = serBilir ~ year + age + sex + years,
+                         "m2" = edema ~ year + age + sex + years)
+  long_sub_random <- list("m1" = ~ year | id, "m2" = ~ year | id)
+  fit_with <- function(shift) {
+    dd <- d
+    dd$serBilir <- dd$serBilir + shift
+    suppressWarnings(longitudinalSub(dd, long_sub_fixed, long_sub_random))
+  }
+  fits <- list(fit_with(0), fit_with(0.05), fit_with(0.1))
+  # what ordinal::clmm() leaves behind when it stops on a sparse category
+  # or a near-boundary variance: vcov() then errors with "Hessian is not
+  # positive definite", which used to abort the whole pooling call
+  fits[[2]]$lfit[[2]]$Hessian <- -fits[[2]]$lfit[[2]]$Hessian
+  expect_error(stats::vcov(fits[[2]]$lfit[[2]]), "not positive definite")
+
+  expect_warning(pooled <- poolLongitudinalSub(fits), "Could not compute standard errors")
+
+  tab <- pooled$pooled[[2]]
+  ordinal_estimates <- sapply(fits, function(f) c(f$lfit[[2]]$alpha, f$lfit[[2]]$beta))
+  expect_equal(tab$estimate, unname(rowMeans(ordinal_estimates)))
+  expect_true(all(is.na(as.matrix(tab[, c("std_error", "df", "statistic", "p_value", "riv", "fmi")]))))
+  # the continuous biomarker is unaffected
+  expect_true(all(is.finite(as.matrix(pooled$pooled[[1]][, c("std_error", "df", "fmi")]))))
+  expect_output(print(pooled), "FMI")
+
+  survival_fit_all <- survivalSub(pbc3[!duplicated(pbc3$id), ], Surv(years, status3) ~ age + sex, NULL)
+  raw <- pbc3[pbc3$id == 2 & pbc3$year <= 3, ]
+  raw$edema <- factor(raw$edema, levels = levels(d$edema), ordered = TRUE)
+  risk <- predictRisk(list(raw, raw), pooled$long_fit_all, survival_fit_all,
+                      prediction_time = 3, horizon = 3, time_variable = "year",
+                      survival_variable_all = list(), survival_trans_function = list(),
+                      bandcount1 = 10, bandcount2 = 10)
+  expect_true(is.finite(risk$risk_prob_1) && risk$risk_prob_1 > 0 && risk$risk_prob_1 < 1)
+})
+
+test_that("rubin_pool_scalar pools the point estimate only when a standard error is missing", {
+  out <- BJM:::rubin_pool_scalar(c(1, 2, 3), c(0.1, NA, 0.1), dfcom = Inf)
+  expect_equal(out$estimate, 2)
+  expect_true(all(is.na(unlist(out[c("std_error", "df", "statistic", "p_value", "riv", "fmi")]))))
+})
