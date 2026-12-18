@@ -50,6 +50,8 @@ i18n <- list(
   y_bio       = c(en = "Biomarker value", zh = "指标值"),
   caption     = c(en = "Points = observed; blue line/band = predicted mean and 95% interval. Predictions are conditional on the patient still being event-free at that future time.",
                   zh = "点 = 历史观测；蓝线/带 = 预测均值与 95% 区间。预测以患者在该未来时点仍未发生事件为条件。"),
+  extrap      = c(en = "Beyond year %s, the end of follow-up in the PBC data, the predictions are extrapolated.",
+                  zh = "第 %s 年（PBC 数据的随访终点）之后的预测是外推的结果。"),
   progress    = c(en = "Running BJM...", zh = "BJM 计算中…"),
   err_missing = c(en = "Missing columns: ", zh = "缺少列: "),
   err_nodata  = c(en = "No visits before the prediction time", zh = "预测时点之前没有随访记录")
@@ -78,18 +80,21 @@ fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3,
               long_sub_fixed = long_fixed, long_sub_random = long_random,
               time_variable = "year")
 
+# the end of follow-up in pbc3: after it the model extrapolates
+max_follow_up <- max(pbc3$years)
+
 required_cols <- c("year", "age", "sex", bio_vars)
 
 ## ---------------------------------------------------------------
 ## Prediction helpers
 ## ---------------------------------------------------------------
-# risk of the event in (t, t + h], for a grid of horizons h
+# risk of the event in (t, t + h], for a grid of horizons h, from the
+# predicted distribution of the event time: one call, and a curve that
+# never decreases
 risk_curve <- function(dat, t, horizons) {
-  data.frame(horizon = horizons, time = t + horizons,
-             risk = vapply(horizons, function(h)
-               unname(predict(fit, dat, prediction_time = t, horizon = h,
-                              bandcount1 = 10, bandcount2 = 10)$risk_prob_1),
-               numeric(1)))
+  cdf <- predict(fit, dat, prediction_time = t, horizon = horizons,
+                 type = "event_time_distribution")$cdf
+  data.frame(horizon = horizons, time = t + horizons, risk = unname(cdf[1, ]))
 }
 
 # predicted mean and 95% interval of one biomarker at future times
@@ -162,7 +167,8 @@ ui <- page_sidebar(
   ),
   layout_columns(
     col_widths = breakpoints(sm = 12, xl = c(5, 7)),  # stacked unless wide
-    card(card_header(txt("h_risk")), plotOutput("risk_plot", height = 300)),
+    card(card_header(txt("h_risk")), plotOutput("risk_plot", height = 300),
+         uiOutput("extrap_note")),
     card(card_header(txt("h_pred")), uiOutput("pred_table"))
   ),
   card(card_header(txt("h_bio")), plotOutput("bio_plot", height = 320),
@@ -198,13 +204,14 @@ server <- function(input, output, session) {
     }
   })
 
-  # keep the prediction-time slider within the patient's follow-up
+  # keep the prediction-time slider within the patient's follow-up, and
+  # before the end of follow-up in pbc3
   observeEvent(patient_raw(), {
     yr <- patient_raw()$year
     if (is.null(yr) || !length(yr)) return()
     last <- max(yr, na.rm = TRUE)
-    updateSliderInput(session, "t", max = max(ceiling(last), 1),
-                      value = min(input$t, round(last * 4) / 4))
+    updateSliderInput(session, "t", max = max(min(ceiling(last), floor(max_follow_up)), 1),
+                      value = min(input$t, round(last * 4) / 4, floor(max_follow_up)))
   })
 
   result <- eventReactive(input$go, {
@@ -237,13 +244,24 @@ server <- function(input, output, session) {
 
   output$risk_plot <- renderPlot({
     r <- result()
-    ggplot(rbind(data.frame(horizon = 0, time = r$t, risk = 0), r$risk),
-           aes(time, risk)) +
+    g <- ggplot(rbind(data.frame(horizon = 0, time = r$t, risk = 0), r$risk),
+                aes(time, risk)) +
       geom_step(linewidth = 1, colour = "#c0392b") +
       geom_vline(xintercept = r$t, linetype = 2) +
       scale_y_continuous(tr("y_risk", lang()), labels = scales::percent) +
       labs(x = tr("x_time", lang())) +
       theme_bw(base_size = 14)
+    # the end of follow-up, if the window passes it
+    if (r$t + r$H > max_follow_up)
+      g <- g + geom_vline(xintercept = max_follow_up, linetype = 3, colour = "grey40")
+    g
+  })
+
+  output$extrap_note <- renderUI({
+    r <- result()
+    if (r$t + r$H <= max_follow_up) return(NULL)
+    tags$small(class = "text-muted",
+               sprintf(tr("extrap", lang()), format(round(max_follow_up, 1))))
   })
 
   # predicted mean / 95% interval of every biomarker at t + H

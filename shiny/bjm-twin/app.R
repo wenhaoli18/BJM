@@ -165,8 +165,11 @@ fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3,
               form_conditional_cr = status4 ~ years + age + sex)
 
 # simulateTrajectory() reports events after the last follow-up as
-# event-free through it, so forecasts stop there
+# event-free through it, so forecasts stop there; a twin can be built up
+# to half a year before it, which leaves the questions in "Ask the twin"
+# at least half a year of forecast
 max_follow_up <- max(pbc3$years)
+last_landmark <- floor((max_follow_up - 0.5) * 4) / 4
 
 ## ---------------------------------------------------------------
 ## Trial design (once, at start-up), as in "Twins in a randomized trial"
@@ -447,11 +450,12 @@ server <- function(input, output, session) {
     list(time = p$years, event = p$status3 == 1, type = p$status4)
   })
 
-  # keep the landmark slider within the patient's visits
+  # keep the landmark slider within the patient's visits, and up to
+  # last_landmark
   observeEvent(patient(), {
     yr <- patient()$year
     if (is.null(yr) || !length(yr)) return()
-    last <- floor(max(yr, na.rm = TRUE) * 4) / 4
+    last <- min(floor(max(yr, na.rm = TRUE) * 4) / 4, last_landmark)
     updateSliderInput(session, "landmark", max = max(last, 0.25),
                       value = min(isolate(input$landmark), last))
   })
