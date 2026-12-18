@@ -580,11 +580,24 @@
   fit with `fitBJM()`, the event time entering through `exp(-years / 5)`,
   and predict with `predict()` and `simulateTrajectory()` on the fit. In
   the prediction demo, patient 2's risk of death or transplantation
-  within 3 years of year 3 is now 9.6%, against 8.5% from the earlier
+  within 3 years of year 3 is now 9.5%, against 8.5% from the earlier
   events-only fit. In the twin demo, two pairs of labels shared an output
   ID. With some versions of shiny this stopped the page from loading;
   with others, one label of each pair stayed empty. Each label now has
   its own ID.
+
+  The prediction demo now draws its risk curve with
+  `predict(type = "event_time_distribution")`, in one call. The earlier
+  curve, computed one horizon at a time, could dip slightly (by up to
+  0.003); the new one never goes down. It is within 0.01 of the risk on a
+  fine integration grid, where the earlier one could be off by 0.02 for a
+  high-risk patient.
+
+  In both demos, the time sliders now stop before the end of follow-up in
+  `pbc3` (14.3 years). Before, a twin built past it, from an uploaded
+  patient's later visits, stopped with an error. When the prediction
+  window goes past the end of follow-up, the prediction demo says that
+  its predictions after it are extrapolated.
 
 * The reference index on the package website starts with `fitBJM()` and
   `predict()`, then the sub-models and the lower-level prediction
