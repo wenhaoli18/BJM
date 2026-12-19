@@ -804,3 +804,13 @@ test_that("fitBJM(method = 'em') fits competing risks and several biomarkers", {
   expect_true(all(r$risk_prob_2 > 0 & r$risk_prob_2 < 1))
   expect_true(is.finite(observedLongLogLik(fit, ds, pbc3, "year", n_grid = 10)))
 })
+
+test_that("the EM's precomputed state sums equal rowsum_states()", {
+  set.seed(3)
+  state <- c(5L, 2L, 2L, 7L, 5L, 1L)
+  x <- matrix(rnorm(12), 6)
+  P <- state_sum_matrix(state, 8)
+  expect_equal(state_sums(x, P), rowsum_states(x, state, 8))
+  expect_equal(state_sums(x[, 1], P), rowsum_states(x[, 1], state, 8))
+  expect_equal(state_sums(numeric(0), state_sum_matrix(integer(0), 3)), matrix(0, 3, 1))
+})

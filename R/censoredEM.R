@@ -203,7 +203,7 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
     }
     blk[[m]] <- list(X = X, y = big[[resp]], Z = Z[row_of, , drop = FALSE], state = rep_idx, row = row_of,
                      subj = si, Zo = Z, q_idx = q_off + seq_len(ncol(Z)), beta = beta,
-                     sigma2 = lf$sigma^2, N = nrow(d))
+                     sigma2 = lf$sigma^2, N = nrow(d), P = state_sum_matrix(rep_idx, S))
     q_off <- q_off + ncol(Z)
   }
   q <- q_off
@@ -216,14 +216,23 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
   n_i <- numeric(n)
   for (m in seq_len(M)) n_i <- n_i + tabulate(blk[[m]]$subj, n)
 
-  ## Z_im' Z_im per subject and biomarker (independent of the parameters)
+  ## Z_im' Z_im per subject and biomarker (independent of the parameters),
+  ## as a q x q x n array with the biomarker's block filled in
   ZtZ_raw <- lapply(blk, function(b) {
     nq <- length(b$q_idx)
     zz <- b$Zo[, rep(seq_len(nq), each = nq), drop = FALSE] * b$Zo[, rep(seq_len(nq), times = nq), drop = FALSE]
     sums <- rowsum(zz, b$subj)
-    list(rows = as.integer(rownames(sums)), sums = sums, count = tabulate(b$subj, n))
+    rows <- as.integer(rownames(sums))
+    full <- array(0, c(q, q, n))
+    full[b$q_idx, b$q_idx, rows] <- array(t(sums), c(nq, nq, length(rows)))
+    list(rows = rows, full = full, count = tabulate(b$subj, n))
   })
   has_y <- n_i[st_subj] > 0
+  ## sums over each subject's states, and each subject's first state (the
+  ## states are in subject order)
+  P_subj <- state_sum_matrix(st_subj, n)
+  first_state <- match(seq_len(n), st_subj)
+  has_states <- !is.na(first_state)
 
   ## the E-step at parameters `th` (list of beta, sigma2, D, gamma): the
   ## log-likelihood and what the M-step and the information need
@@ -231,11 +240,8 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
     ZtZ <- array(0, c(q, q, n))   # Z_i' S_i^{-1} Z_i
     logsig <- numeric(n)
     for (m in seq_len(M)) {
-      qi <- blk[[m]]$q_idx
       zr <- ZtZ_raw[[m]]
-      for (k in seq_along(zr$rows)) {
-        ZtZ[qi, qi, zr$rows[k]] <- ZtZ[qi, qi, zr$rows[k]] + matrix(zr$sums[k, ], length(qi)) / th$sigma2[m]
-      }
+      ZtZ <- ZtZ + zr$full / th$sigma2[m]
       logsig <- logsig + zr$count * log(th$sigma2[m])
     }
     D_ch <- tryCatch(chol(th$D), error = function(e) NULL)
@@ -254,8 +260,8 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
     for (m in seq_len(M)) {
       b <- blk[[m]]
       e <- b$y - drop(b$X %*% th$beta[[m]])
-      a <- a + rowsum_states(e^2 / th$sigma2[m], b$state, S)[, 1]
-      u[, b$q_idx] <- u[, b$q_idx] + rowsum_states(b$Z * (e / th$sigma2[m]), b$state, S)
+      a <- a + state_sums(e^2 / th$sigma2[m], b$P)[, 1]
+      u[, b$q_idx] <- u[, b$q_idx] + state_sums(b$Z * (e / th$sigma2[m]), b$P)
     }
     bhat <- matrix(0, S, q)
     for (j in seq_len(q)) for (k in seq_len(q)) bhat[, j] <- bhat[, j] + Minv[j, k, st_subj] * u[, k]
@@ -264,11 +270,14 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
     log_lik_y[!has_y] <- 0
     ll_s <- st$logp + log_lik_y
     if (has_cr) ll_s <- ll_s + log_pd(th$gamma)
-    mx <- vapply(state_of_subj, function(s) if (length(s)) max(ll_s[s]) else 0, numeric(1))
-    lse <- mx + log(vapply(seq_len(n), function(i) {
-      s <- state_of_subj[[i]]
-      if (length(s)) sum(exp(ll_s[s] - mx[i])) else 1
-    }, numeric(1)))
+    ### log-sum-exp over each subject's states, shifted by the subject's
+    ### largest term (0 and a sum of 1 for a subject with no states)
+    o <- order(st_subj, -ll_s)
+    mx <- numeric(n)
+    mx[has_states] <- ll_s[o[first_state[has_states]]]
+    tot <- rep(1, n)
+    tot[has_states] <- state_sums(exp(ll_s - mx[st_subj]), P_subj)[has_states, 1]
+    lse <- mx + log(tot)
     w <- exp(ll_s - lse[st_subj])
     list(ll = sum(lse), w = w, bhat = bhat, Minv = Minv, ZtZ = ZtZ)
   }
@@ -278,16 +287,17 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
       b <- blk[[m]]
       ws <- w[b$state]
       zb <- rowSums(b$Z * E$bhat[b$state, b$q_idx, drop = FALSE])
-      beta <- drop(solve(crossprod(b$X * ws, b$X), crossprod(b$X * ws, b$y - zb)))
+      Xw <- b$X * ws
+      beta <- drop(solve(crossprod(Xw, b$X), crossprod(Xw, b$y - zb)))
       e <- b$y - drop(b$X %*% beta) - zb
       qi <- b$q_idx
-      trm <- 0
-      for (i in ZtZ_raw[[m]]$rows) trm <- trm + sum(E$ZtZ[qi, qi, i] * E$Minv[qi, qi, i])
+      rows <- ZtZ_raw[[m]]$rows
+      trm <- sum(E$ZtZ[qi, qi, rows, drop = FALSE] * E$Minv[qi, qi, rows, drop = FALSE])
       th$beta[[m]] <- stats::setNames(beta, names(b$beta))
       th$sigma2[m] <- (sum(ws * e^2) + trm * th$sigma2[m]) / b$N
     }
     wy <- w * has_y
-    D <- (crossprod(E$bhat * wy, E$bhat) + apply(E$Minv[, , in_fit, drop = FALSE], c(1, 2), sum)) / n_fit
+    D <- (crossprod(E$bhat * wy, E$bhat) + rowSums(E$Minv[, , in_fit, drop = FALSE], dims = 2)) / n_fit
     th$D <- (D + t(D)) / 2
     if (has_cr && refit_event_type) {
       g <- suppressWarnings(stats::glm.fit(Xg, st$d, weights = w, family = stats::binomial(),
@@ -426,6 +436,31 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
                           variance = st$variance)[st$subj %in% cens, , drop = FALSE]
   list(long_fit_all = long_fit_all, survival_fit_all = survival_fit_all, loglik = ll, n_parameters = n_par,
        iterations = it, converged = converged, trace = trace, n_states = S, posterior = posterior)
+}
+
+#' The matrix that sums rows by state
+#'
+#' @description A sparse \code{S} x \code{length(state)} matrix with a 1
+#' where a row belongs to a state. Multiplying by it sums the rows of each
+#' state, as \code{rowsum_states()} does, without the grouping work
+#' \code{rowsum()} repeats on every call; the EM's E-step builds it once.
+#' @param state Each row's state (an integer in \code{1:S}).
+#' @param S The number of states.
+#' @return A \code{dgCMatrix}.
+#' @keywords internal
+#' @noRd
+state_sum_matrix <- function(state, S) {
+  Matrix::sparseMatrix(i = state, j = seq_along(state), x = 1, dims = c(S, length(state)))
+}
+
+#' Sums of rows by state, with a matrix from state_sum_matrix()
+#' @param x A numeric vector or matrix, one row per measurement.
+#' @param P The matrix from \code{state_sum_matrix()}.
+#' @return A matrix with a row per state.
+#' @keywords internal
+#' @noRd
+state_sums <- function(x, P) {
+  as.matrix(P %*% x)
 }
 
 #' Sums of rows by state, over every state
