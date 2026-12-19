@@ -918,8 +918,12 @@ add_unknown_outcome <- function(newdata, survival_fit_all, M) {
 fitBJM_parts <- function(fit, survival_fit_all, time_variable, survival_variable_all,
                          survival_trans_function, caller) {
   if (!missing(survival_fit_all)) {
+    ### the plotting functions and simulateTrajectory() take the fit first
+    example <- if (caller %in% c("predictPlot", "riskPlot", "performancePlot", "calibrationPlot",
+                                  "simulateTrajectory"))
+      "%s(fit, data, prediction_time = ..., horizon = ...)" else "%s(data, fit, prediction_time = ..., horizon = ...)"
     stop(sprintf(paste0("`long_fit_all` is a fitBJM fit, which supplies survival_fit_all: leave it out and ",
-                        "name the other arguments, e.g. %s(data, fit, prediction_time = ..., horizon = ...)."),
+                        "name the other arguments, e.g. ", example, "."),
                  caller), call. = FALSE)
   }
   if (is.null(fit$time_variable)) {

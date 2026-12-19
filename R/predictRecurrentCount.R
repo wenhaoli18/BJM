@@ -274,7 +274,7 @@ predictRecurrentCount <- function(data_predict, long_fit_all, survival_fit_all,
   }
 
   draw_stage <- function(df, pred_time) {
-    sim <- simulateTrajectory(df, long_fit_all, survival_fit_all,
+    sim <- simulateTrajectory_submodels(df, long_fit_all, survival_fit_all,
                               prediction_time = pred_time, times = pred_time,
                               time_variable = time_variable,
                               survival_variable_all = survival_variable_all,

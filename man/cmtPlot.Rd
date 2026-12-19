@@ -6,16 +6,21 @@
 \usage{
 cmtPlot(
   data_plot_all,
-  condi_time2event,
-  event_type_variable,
-  event_type,
+  condi_time2event = NULL,
+  event_type_variable = NULL,
+  event_type = NULL,
   bio_variable,
   time_variable,
-  survival_variable,
+  survival_variable = NULL,
   interval_time = 1/12,
   id_variable = "id",
   status_variable = NULL,
-  event_window = 1
+  event_window = 1,
+  type = c("mean", "individual"),
+  align = c("baseline", "event"),
+  n_subjects = NULL,
+  smooth = TRUE,
+  alpha = 0.3
 )
 }
 \arguments{
@@ -23,20 +28,26 @@ cmtPlot(
 It is utilized to plot conditional mean trajectories (CMT).}
 
 \item{condi_time2event}{Event time the patients are selected around. If
-\code{NULL}, it defaults to the midpoint of the observed range of
-\code{time_variable} in \code{data_plot_all}.}
+\code{NULL} (the default), the mean trajectories are drawn around the
+midpoint of the observed range of \code{time_variable} in
+\code{data_plot_all}, and the individual trajectories of every patient.}
 
 \item{event_type_variable}{Competing risks variable indicator name. Set to NULL if
-there are no competing risks.}
+there are no competing risks. With \code{type = "individual"}, any
+variable constant within each patient (an event indicator, say) to colour
+the patients by.}
 
 \item{event_type}{A vector containing the values of \code{event_type_variable}
-for the event types to plot (at least two).}
+for the event types to plot (at least two for the mean trajectories; with
+\code{type = "individual"}, \code{NULL} keeps every value).}
 
 \item{bio_variable}{Name of the biomarker variable used for plotting.}
 
 \item{time_variable}{The name of time variable in linear mixed model.}
 
-\item{survival_variable}{Name of the time-to-event outcomes variable.}
+\item{survival_variable}{Name of the time-to-event outcomes variable.
+Needed for the mean trajectories, and for the individual ones when
+\code{condi_time2event} is given or \code{align = "event"}.}
 
 \item{interval_time}{Length of the intervals the follow-up is cut into, in the
 units of \code{time_variable}.}
@@ -51,13 +62,32 @@ Ignored with competing risks.}
 \code{condi_time2event} that a patient's event must fall in, in the units of
 \code{survival_variable}. Default 1 (one year for data in years; use e.g. 12
 for months or 365 for days).}
+
+\item{type}{\code{"mean"} (the default) for the conditional mean
+trajectories, \code{"individual"} for one line per patient.}
+
+\item{align}{\code{type = "individual"} only: \code{"baseline"} (the
+default) plots against \code{time_variable}, \code{"event"} against
+the time until the event, \code{survival_variable - time_variable}.}
+
+\item{n_subjects}{\code{type = "individual"} only: number of patients
+to draw, sampled at random (call \code{set.seed()} first for a
+reproducible sample); \code{NULL} (the default) draws them all. The
+smoothed means use the drawn patients only.}
+
+\item{smooth}{\code{type = "individual"} only: overlay a LOESS mean
+trajectory per group. Default \code{TRUE}.}
+
+\item{alpha}{\code{type = "individual"} only: transparency of the
+individual lines. Default \code{0.3}.}
 }
 \value{
-Conditional mean trajectories plot.
+A \code{ggplot} object: the conditional mean trajectories, or
+the individual ones.
 }
 \description{
-This function generates the Conditional Mean Trajectories (CMT)
-plot: the mean biomarker trajectory of the patients whose event happened in
+With \code{type = "mean"} (the default), this function draws
+the Conditional Mean Trajectories (CMT) plot: the mean biomarker trajectory of the patients whose event happened in
 the window \code{(condi_time2event - event_window, condi_time2event]}. The
 time from the first measurement up to \code{condi_time2event} is cut into
 consecutive intervals of length \code{interval_time}; each point is the mean
@@ -70,7 +100,18 @@ All times -- \code{time_variable}, \code{survival_variable},
 in the units of the data (years, months, days, ...), and the time axis shows
 \code{time_variable} on that scale, labelled with its name.
 
-Only patients with an observed event enter: with competing risks, those
+With \code{type = "individual"} it draws one line per patient instead,
+each patient's raw biomarker history, coloured by
+\code{event_type_variable} (or \code{status_variable}) with a LOESS mean
+trajectory per group. With \code{condi_time2event} it draws the patients
+the mean trajectories are computed from; with \code{condi_time2event =
+NULL}, every patient. \code{align = "event"} plots the biomarker against
+the time left until the patient's event or censoring
+(\code{survival_variable - time_variable}, so 0 is the event, at the left
+edge): the backward joint model's view of the biomarker. This replaces
+\code{spaghettiPlot()}, now deprecated.
+
+For the mean trajectories, only patients with an observed event enter: with competing risks, those
 whose \code{event_type_variable} equals one of \code{event_type}; without,
 those whose \code{status_variable} is not 0. Without competing risks and
 with \code{status_variable = NULL}, patients are selected by their survival
@@ -105,5 +146,20 @@ pbc.cmt.cr <- cmtPlot(pbc3, condi_time2event = 5,
 )
 
 pbc.cmt.cr
+
+
+# every patient's trajectory, coloured by death (1) or not (0)
+cmtPlot(pbc3, bio_variable = "serBilir", time_variable = "year",
+   event_type_variable = "status2", type = "individual")
+
+# aligned at each patient's event or censoring time
+cmtPlot(pbc3, bio_variable = "serBilir", time_variable = "year",
+   survival_variable = "years", event_type_variable = "status2",
+   type = "individual", align = "event")
+
+# the patients behind the mean trajectories of the first example
+cmtPlot(pbc3, condi_time2event = 5, bio_variable = "serBilir",
+   time_variable = "year", survival_variable = "years",
+   status_variable = "status3", type = "individual")
 
 }

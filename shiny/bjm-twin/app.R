@@ -185,7 +185,7 @@ baseline_twins$years <- NA
 baseline_twins$status3 <- NA
 baseline_twins$status4 <- NA
 trial_sims <- as.data.frame(simulateTrajectory(
-  baseline_twins, fit, prediction_time = 0, times = trial_years,
+  fit, baseline_twins, prediction_time = 0, times = trial_years,
   n_sim = 200, truncate = FALSE, seed = 1))
 trial_sims$event_by <- trial_sims$event == 1 & trial_sims$event_time <= trial_sims$year
 # one row per participant and year: the twin's mean biomarkers and risk
@@ -246,7 +246,7 @@ build_twin <- function(patient, landmark, horizon, n_sim) {
   history$status4 <- NA
   times <- seq(landmark, min(landmark + horizon, max_follow_up), by = 0.25)
   sims <- as.data.frame(simulateTrajectory(
-    history, fit, prediction_time = landmark, times = times,
+    fit, history, prediction_time = landmark, times = times,
     n_sim = n_sim, seed = 1))
   futures <- sims[!duplicated(sims$sim), ]
   list(sims = sims, futures = futures, landmark = landmark, times = times,

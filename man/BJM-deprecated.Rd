@@ -3,20 +3,41 @@
 \name{BJM-deprecated}
 \alias{BJM-deprecated}
 \alias{fitImputedBJM}
+\alias{spaghettiPlot}
 \title{Deprecated functions in BJM}
 \usage{
 fitImputedBJM(...)
+
+spaghettiPlot(
+  data_plot_all,
+  bio_variable,
+  time_variable,
+  id_variable = "id",
+  survival_variable = NULL,
+  event_type_variable = NULL,
+  align = c("baseline", "event"),
+  n_subjects = NULL,
+  smooth = TRUE,
+  alpha = 0.3
+)
 }
 \arguments{
 \item{...}{Passed to \code{\link{fitBJM}}.}
+
+\item{data_plot_all, bio_variable, time_variable, id_variable, survival_variable, event_type_variable, align, n_subjects, smooth, alpha}{As for \code{\link{cmtPlot}}.}
 }
 \value{
-The \code{\link{fitBJM}} fit.
+The \code{\link{fitBJM}} fit; for \code{spaghettiPlot()}, the
+\code{ggplot} object.
 }
 \description{
 \code{fitImputedBJM()} was renamed \code{\link{fitBJM}}: it
 fits the whole backward joint model, and with the default
 \code{method = "em"} nothing is imputed. It still works, with a
 deprecation warning, and passes its arguments to \code{fitBJM()}.
+
+\code{spaghettiPlot()} is now \code{\link{cmtPlot}(type = "individual")},
+which can also draw only the patients behind the conditional mean
+trajectories. It still works, with a deprecation warning.
 }
 \keyword{internal}

@@ -5,56 +5,34 @@
 \title{Simulate future trajectories from the backward joint model}
 \usage{
 simulateTrajectory(
-  data_predict_all,
-  long_fit_all,
-  survival_fit_all,
+  fit,
+  newdata,
   prediction_time,
   times,
-  time_variable,
-  survival_variable_all,
-  survival_trans_function,
   n_sim = 100,
   bandcount2 = 100,
   max_event_time = NULL,
   truncate = TRUE,
   future_covariates = NULL,
-  seed = NULL
+  seed = NULL,
+  ...
 )
 }
 \arguments{
-\item{data_predict_all}{This involves a collection of \code{data.frame} objects for
-dynamic prediction, each corresponding to a distinct longitudinal outcome.
-These data frames should contain the variables specified in \code{long_sub_fixed}
-and \code{long_sub_random}. Utilizing a list structure
-allows for the incorporation of multiple longitudinal outcomes,
-each potentially following different measurement protocols.
-In instances where all longitudinal outcomes are recorded at identical
-time points across patients, a singular \code{data.frame} object may
-be used in a \code{list}. Alternatively, a single bare \code{data.frame}
-(not wrapped in a list) may be supplied directly; it is then reused for
-every longitudinal outcome. It is presumed that each data frame is
-structured in a long format.}
+\item{fit}{A \code{\link{fitBJM}} fit. For the two sub-models instead,
+see the section on them below.}
 
-\item{long_fit_all}{A \code{longitudinalSub.BJM} object from
-\code{\link{longitudinalSub}}, or a \code{\link{fitBJM}} fit. A fit
-also supplies \code{survival_fit_all}, \code{time_variable},
-\code{survival_variable_all} and \code{survival_trans_function}: leave
-them out and name the arguments that follow, e.g.
-\code{simulateTrajectory(history, fit, prediction_time = 3, times = 3:8)}.
-(\code{time_variable} and the event-time transformations may still be
-given, if they agree with the fit's.)}
-
-\item{survival_fit_all}{A \code{survivalSub.BJM} object from
-\code{\link{survivalSub}}; left out with a \code{fitBJM} fit.}
+\item{newdata}{The patients' histories, in long format: a
+\code{data.frame} (or a list of them, one per longitudinal outcome) with
+the variables of the fit's formulas, one patient or many. Only the rows
+up to \code{prediction_time} are used; the event time and type can be
+left out, as for \code{\link[=predict.fitBJM]{predict()}}.}
 
 \item{prediction_time}{Time used to make the prediction.}
 
 \item{times}{Numeric vector of times (on the scale of
 \code{time_variable}) at which to simulate the biomarkers, each at least
 \code{prediction_time}.}
-
-\item{time_variable, survival_variable_all, survival_trans_function}{As for
-\code{\link{predictRisk}}; taken from a \code{fitBJM} fit.}
 
 \item{n_sim}{Number of futures to draw per patient.}
 
@@ -79,6 +57,8 @@ time or type. See Details.}
 
 \item{seed}{Optional integer seed, for reproducible draws. The caller's
 random number stream is left unchanged.}
+
+\item{...}{Only for a call with the sub-models; see the section on them.}
 }
 \value{
 A data frame of class \code{"simulateTrajectory.BJM"}, with one
@@ -154,13 +134,13 @@ at its end. \code{max_event_time = Inf} turns this off and reproduces
 the event-time distribution \code{\link{predictRisk}} integrates over.
 
 The biomarkers at \code{times} are evaluated with the covariates of the
-patient's last row in \code{data_predict_all} (with \code{time_variable}
+patient's last row in \code{newdata} (with \code{time_variable}
 set to each element of \code{times}), so a time-varying covariate is
 carried forward at its last value, unless \code{future_covariates} says
 otherwise. Each row of \code{future_covariates} sets the covariates in its
 columns from its \code{time_variable} on, until a later row changes them:
 a time in \code{times} takes the covariates of the last row at or before
-it, and those of the patient's last row in \code{data_predict_all} for
+it, and those of the patient's last row in \code{newdata} for
 anything that row does not set. The history, and so the posterior of the
 event time and random effects, is unaffected. A covariate that is a known
 function of time (such as current age) is better written into the model
@@ -189,6 +169,19 @@ by Gibbs sampling when few proposals fall in the box), and then the
 random effects given those scores. Supply \code{seed} for reproducible
 draws.
 }
+\section{The two sub-models}{
+
+The futures can also be drawn from the two sub-models, fitted with
+\code{\link{survivalSub}} and \code{\link{longitudinalSub}}, by the call
+of earlier versions, with the data first:
+\code{simulateTrajectory(data_predict_all, long_fit_all, survival_fit_all,
+prediction_time, times, time_variable, survival_variable_all,
+survival_trans_function, n_sim, bandcount2, max_event_time, truncate,
+future_covariates, seed)}, where \code{time_variable},
+\code{survival_variable_all} and \code{survival_trans_function} are as
+for \code{\link{predictRisk}}.
+}
+
 \examples{
 \donttest{
 data(pbc3)
@@ -200,7 +193,7 @@ fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + s
 
 # Patient 2's history up to year 3: 200 possible futures over years 3-8
 history <- pbc3[pbc3$id == 2 & pbc3$year <= 3, ]
-sims <- simulateTrajectory(history, fit, prediction_time = 3, times = seq(3, 8, by = 0.5),
+sims <- simulateTrajectory(fit, history, prediction_time = 3, times = seq(3, 8, by = 0.5),
                            n_sim = 200, seed = 1)
 head(sims)
 
@@ -210,7 +203,7 @@ head(sims)
 # on age; a time-varying covariate such as ascites would be set the same
 # way, e.g. data.frame(year = 6, ascites = "Yes").
 older <- data.frame(year = 5, age = history$age[1] + 10)
-sims_older <- simulateTrajectory(history, fit, prediction_time = 3, times = seq(3, 8, by = 0.5),
+sims_older <- simulateTrajectory(fit, history, prediction_time = 3, times = seq(3, 8, by = 0.5),
                                  n_sim = 200, seed = 1, future_covariates = older)
 tapply(sims_older$serBilir - sims$serBilir, sims$year, mean, na.rm = TRUE)
 
@@ -221,7 +214,7 @@ mean(first$event == 1 & first$event_time <= 5)
 # A new synthetic patient: baseline covariates only, biomarkers NA
 new_patient <- data.frame(id = "new", year = 0, age = 50, sex = 1,
                           serBilir = NA, albumin = NA)
-synthetic <- simulateTrajectory(new_patient, fit, prediction_time = 0, times = 0:6,
+synthetic <- simulateTrajectory(fit, new_patient, prediction_time = 0, times = 0:6,
                                 n_sim = 100, seed = 1)
 
 plot(sims)

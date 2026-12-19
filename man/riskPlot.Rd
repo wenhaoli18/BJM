@@ -5,46 +5,26 @@
 \title{Plot predicted risk across a sweep of landmark times}
 \usage{
 riskPlot(
-  data_predict_all_pre,
-  long_fit_all,
-  survival_fit_all,
+  fit,
+  newdata,
   prediction_time = NULL,
-  bio_i = NULL,
   horizon,
-  time_variable,
-  survival_variable_all,
-  survival_trans_function,
+  bio_i = NULL,
   bandcount1 = "auto",
   bandcount2 = "auto",
-  n_cores = 1
+  n_cores = 1,
+  ...
 )
 }
 \arguments{
-\item{data_predict_all_pre}{This involves a collection of \code{data.frame} objects for
-dynamic prediction, each corresponding to a distinct longitudinal outcome. These data
-frames should contain the variables specified in \code{long_sub_fixed} and
-\code{long_sub_random}. Utilizing a list structure allows for the incorporation of
-multiple longitudinal outcomes, each potentially following different measurement
-protocols. In instances where all longitudinal outcomes are recorded at identical time
-points across patients, a singular \code{data.frame} object may be used in a \code{list}.
-Alternatively, a single bare \code{data.frame} (not wrapped in a list) may be supplied
-directly; it is then reused for every longitudinal outcome. It is presumed that each
-data frame is structured in a long format. With a \code{\link{fitBJM}}
-fit, the patient's event time (and event type) can be left out, as for
-\code{\link[=predict.fitBJM]{predict()}}; no end of follow-up is then
-drawn.}
+\item{fit}{A \code{\link{fitBJM}} fit. For the two sub-models instead,
+see the section on them below.}
 
-\item{long_fit_all}{A \code{longitudinalSub.BJM} object from
-\code{\link{longitudinalSub}}, or a \code{\link{fitBJM}} fit. A fit
-also supplies \code{survival_fit_all}, \code{time_variable},
-\code{survival_variable_all} and \code{survival_trans_function}: leave
-them out and name the arguments that follow, e.g.
-\code{riskPlot(patient, fit, prediction_time = c(2, 3, 4), horizon = 2)}.
-(\code{time_variable} and the event-time transformations may still be
-given, if they agree with the fit's.)}
-
-\item{survival_fit_all}{A \code{survivalSub.BJM} object from
-\code{\link{survivalSub}}; left out with a \code{fitBJM} fit.}
+\item{newdata}{The patient's data, in long format: a \code{data.frame}
+(or a list of them, one per longitudinal outcome) with the variables of
+the fit's formulas. The event time (and event type) can be left out, as
+for \code{\link[=predict.fitBJM]{predict()}}; given, they mark the end of
+follow-up on the plot.}
 
 \item{prediction_time}{The landmark time(s) at which risks are predicted
 and plotted: \code{NULL} (the default) uses every visit time
@@ -52,21 +32,11 @@ and plotted: \code{NULL} (the default) uses every visit time
 landmarks \code{s}, \code{1.5 * s} and \code{2 * s}; a vector uses those
 times. At each landmark only the history up to it is used.}
 
-\item{bio_i}{Biomarker whose observed history is drawn alongside the
-predicted risks (by position in \code{long_fit_all}); \code{NULL} (the
-default) draws the predicted risks only.}
-
 \item{horizon}{Prediction horizon.}
 
-\item{time_variable}{The name of time variable in linear mixed model;
-taken from a \code{fitBJM} fit.}
-
-\item{survival_variable_all}{The name of the transformed time-to-event
-outcomes variable; taken from a \code{fitBJM} fit.}
-
-\item{survival_trans_function}{The transformation function used for time-to-event outcomes,
-in the order of \code{survival_variable_all}; taken from a \code{fitBJM}
-fit.}
+\item{bio_i}{Biomarker whose observed history is drawn alongside the
+predicted risks (by position in the fit's \code{long_sub_fixed}); \code{NULL} (the
+default) draws the predicted risks only.}
 
 \item{bandcount1}{The number of grid points spanning the prediction window,
 from \code{prediction_time} to \code{prediction_time + horizon}. Larger
@@ -102,6 +72,8 @@ regardless of \code{n_cores} (a limitation of R's fork-based parallelism,
 not of this package). Parallel execution produces exactly the same
 numeric result as serial execution -- only the order in which iterations
 are computed (not the order results are assembled in) changes.}
+
+\item{...}{Only for a call with the sub-models; see the section on them.}
 }
 \value{
 Plot of risk using dynamic prediction.
@@ -122,13 +94,25 @@ biomarker's data) as a landmark. This contrasts with
 over a range of horizons. The optional \code{bio_i} argument only selects
 which biomarker's observed trajectory is overlaid on the plot for visual
 reference -- it does not affect the risk computation itself (unlike
-\code{\link{predictPlot}}'s \code{bio_pred}, which drives a biomarker
+\code{\link{predictPlot}}'s \code{prediction}, which drives a biomarker
 density prediction).
 
 When the data give the subject's survival time and status, a vertical
 line marks the end of follow-up: solid for an observed event (coloured by
 event type with competing risks), dashed grey for a censoring.
 }
+\section{The two sub-models}{
+
+The plot can also be drawn from the two sub-models, fitted with
+\code{\link{survivalSub}} and \code{\link{longitudinalSub}}, by the call
+of earlier versions, with the data first:
+\code{riskPlot(data_predict_all_pre, long_fit_all, survival_fit_all,
+prediction_time, bio_i, horizon, time_variable, survival_variable_all,
+survival_trans_function, bandcount1, bandcount2, n_cores)}, where
+\code{time_variable}, \code{survival_variable_all} and
+\code{survival_trans_function} are as for \code{\link{predictRisk}}.
+}
+
 \examples{
 \donttest{
 data(pbc3)
@@ -140,7 +124,7 @@ fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + s
 
 # one patient's whole history; risks within 2 years of landmarks 2, 3, 4
 patient <- pbc3[pbc3$id == 2, ]
-riskPlot(patient, fit, prediction_time = c(2, 3, 4), bio_i = 1, horizon = 2,
+riskPlot(fit, patient, prediction_time = c(2, 3, 4), horizon = 2, bio_i = 1,
          bandcount1 = 10, bandcount2 = 20)
 
 # the same from the two sub-models, with the settings spelled out
