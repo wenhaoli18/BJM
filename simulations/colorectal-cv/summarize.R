@@ -13,7 +13,7 @@ auc <- function(p, y) {
 slope <- function(p, y) unname(stats::coef(stats::glm(y ~ stats::qlogis(pmin(pmax(p, 1e-6), 1 - 1e-6)),
                                                       stats::binomial))[2])
 by_rep <- do.call(rbind, lapply(split(res, res$rep), function(d) {
-  do.call(rbind, lapply(c("any", "death", "new"), function(o) do.call(rbind, lapply(c("bjm", "surv", "lr"), function(m) {
+  do.call(rbind, lapply(c("any", "death", "new"), function(o) do.call(rbind, lapply(c("bjm", "frail", "shared", "surv", "lr"), function(m) {
     y <- d[[paste0("y_", o)]]; p <- d[[paste0(m, "_", o)]]
     data.frame(rep = d$rep[1], outcome = o, method = m, n = length(y), rate = mean(y), mean_p = mean(p),
                auc = auc(p, y), brier = mean((p - y)^2), slope = slope(p, y))
@@ -42,7 +42,8 @@ boot <- do.call(rbind, lapply(c("any", "death", "new"), function(o) {
   d <- replicate(1000, {
     i <- unlist(rows_of[as.character(sample(ids, replace = TRUE))], use.names = FALSE)
     a <- function(m) auc(avg[[paste0(m, "_", o)]][i], y[i])
-    c(bjm_minus_surv = a("bjm") - a("surv"), bjm_minus_lr = a("bjm") - a("lr"))
+    c(bjm_minus_surv = a("bjm") - a("surv"), bjm_minus_lr = a("bjm") - a("lr"),
+      frail_minus_bjm = a("frail") - a("bjm"), shared_minus_bjm = a("shared") - a("bjm"))
   })
   data.frame(outcome = o, comparison = rownames(d), t(apply(d, 1, stats::quantile, c(0.025, 0.5, 0.975))),
              check.names = FALSE)
