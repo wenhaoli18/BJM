@@ -19,13 +19,17 @@ measured longitudinal data and competing risks.
 install.packages("BJM")
 ```
 
-To install the development version from source (e.g. a local clone or
-tarball):
+`fitBJM()`, used in the quick start below, is new in BJM 0.3.2. If
+`packageVersion("BJM")` is older, install the development version from
+GitHub:
 
 ```r
-# install.packages("devtools")
-devtools::install_local("path/to/BJM")
+# install.packages("remotes")
+remotes::install_github("wenhaoli18/BJM")
 ```
+
+or from a local clone or tarball with
+`devtools::install_local("path/to/BJM")`.
 
 ## Quick start
 
