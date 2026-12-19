@@ -27,6 +27,7 @@ b <- suppressMessages(buildRecurrentEpisodes(events, labs, time_variable_long = 
 ED <- b$episode_data; LD <- b$long_data
 
 SURV <- Surv(gap, event_any) ~ who.PS + episode
+SURV_F <- Surv(gap, event_any) ~ who.PS + episode + frailty(id)
 CRF <- event_type ~ gap + who.PS + episode
 LONG <- tumor.size ~ time_in_episode + gap + gap:time_in_episode + episode
 H <- 0.5                          # horizon: 6 months
@@ -58,6 +59,15 @@ for (r in seq_len(reps)) {
       ED[ED$id %in% tr, ], LD[LD$id %in% tr, ], form_marginal_surv = SURV, form_conditional_cr = CRF,
       long_sub_fixed = LONG, long_sub_random = ~ time_in_episode | episode_id,
       time_variable = "time_in_episode")))
+    ## with a gamma frailty in the survival sub-model, and also in the tumor size
+    fit_f <- suppressWarnings(suppressMessages(fitBJM(
+      ED[ED$id %in% tr, ], LD[LD$id %in% tr, ], form_marginal_surv = SURV_F, form_conditional_cr = CRF,
+      long_sub_fixed = LONG, long_sub_random = ~ time_in_episode | episode_id,
+      time_variable = "time_in_episode")))
+    fit_fs <- suppressWarnings(suppressMessages(fitBJM(
+      ED[ED$id %in% tr, ], LD[LD$id %in% tr, ], form_marginal_surv = SURV_F, form_conditional_cr = CRF,
+      long_sub_fixed = update(LONG, . ~ . + frailty_score), long_sub_random = ~ time_in_episode | episode_id,
+      time_variable = "time_in_episode")))
     ## landmark logistic regressions on the last tumor size, stacked over the landmarks
     trl <- do.call(rbind, lapply(LMS, function(s) landmark(s)$at))
     trl <- trl[trl$id %in% tr, ]
@@ -76,11 +86,25 @@ for (r in seq_len(reps)) {
       nd0 <- nd[!duplicated(nd$id), ]; nd0$tumor.size <- NA_real_
       p0 <- suppressWarnings(predict(fit, newdata = nd0, prediction_time = s, horizon = H))
       m0 <- match(as.character(at$episode_id), names(p0$risk_prob_1))
+      ## frailty fits: each test episode's patient's earlier episodes, under the episode's id
+      earlier <- do.call(rbind, lapply(seq_len(nrow(at)), function(j) {
+        h <- ED[ED$id == at$id[j] & ED$episode < at$episode[j], ]
+        if (nrow(h)) h$id <- as.character(at$episode_id[j])
+        h
+      }))
+      pf <- lapply(list(f = fit_f, fs = fit_fs), function(ft) {
+        if (!is.null(earlier) && nrow(earlier)) ft <- updateFrailty(ft, earlier)
+        q <- suppressWarnings(predict(ft, newdata = nd, prediction_time = s, horizon = H))
+        mm <- match(as.character(at$episode_id), names(q$risk_prob_1))
+        list(new = q$risk_prob_1[mm], death = q$risk_prob_2[mm])
+      })
       out[[length(out) + 1]] <- data.frame(
         rep = r, fold = f, s = s, id = at$id, episode = at$episode,
         y_any = at$y_any, y_death = at$y_death, y_new = at$y_new,
         bjm_new = p$risk_prob_1[m], bjm_death = p$risk_prob_2[m],
         surv_new = p0$risk_prob_1[m0], surv_death = p0$risk_prob_2[m0],
+        frail_new = pf$f$new, frail_death = pf$f$death,
+        shared_new = pf$fs$new, shared_death = pf$fs$death,
         lr_any = stats::predict(lg$any, at, type = "response"),
         lr_death = stats::predict(lg$death, at, type = "response"),
         lr_new = stats::predict(lg$new, at, type = "response"))
@@ -91,5 +115,7 @@ for (r in seq_len(reps)) {
 res <- do.call(rbind, out)
 res$bjm_any <- res$bjm_new + res$bjm_death
 res$surv_any <- res$surv_new + res$surv_death
+res$frail_any <- res$frail_new + res$frail_death
+res$shared_any <- res$shared_new + res$shared_death
 dir.create(outdir, showWarnings = FALSE)
 saveRDS(res, file.path(outdir, "predictions.rds"))

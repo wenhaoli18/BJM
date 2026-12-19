@@ -166,7 +166,8 @@ the three landmarks this gives 640 predictions per repetition, with 134
 deaths and 184 new lesions within the window. Episodes censored within the
 window were left out (fewer than 30).
 
-Three methods were compared:
+Three methods were compared here (and two frailty versions
+[below](#a-frailty-what-the-earlier-episodes-say)):
 
 * **BJM**: `predict()` on the fit above, without `cluster()`, which changes
   nothing here, and using the tumor sizes measured in the episode so far.
@@ -209,15 +210,89 @@ shows three things:
   below 1, so its risks are too extreme. BJM also overestimates the risk
   of death a little (0.232 against 0.209).
 
+## A frailty: what the earlier episodes say
+
+The model above uses a patient's earlier episodes only through `episode`,
+their number. A patient whose earlier new lesions came quickly is probably
+one whose next one will come quickly too. A gamma frailty, `frailty(id)`,
+lets the model learn that (see [the recurrent events
+article](recurrent-events.html#a-frailty-in-the-survival-sub-model)).
+
+```{r frailty-fit, warning = FALSE}
+fit_frail <- fitBJM(built$episode_data, built$long_data,
+                    form_marginal_surv = Surv(gap, event_any) ~ who.PS + episode + frailty(id),
+                    form_conditional_cr = event_type ~ gap + who.PS + episode,
+                    long_sub_fixed = tumor.size ~ time_in_episode + gap + gap:time_in_episode + episode,
+                    long_sub_random = ~ time_in_episode | episode_id,
+                    time_variable = "time_in_episode")
+fit_frail$survival_fit_all$frailty$theta   # the variance of the frailty
+```
+
+The variance is large: patients differ a lot in how fast their episodes
+end. With the frailty, the hazard ratio per episode falls from 1.35 to
+1.25, because part of what looked like later episodes being shorter was
+frail patients having more episodes. (`coxph()` warns here that an inner
+loop of its frailty fit did not converge at an early iteration. The outer
+fit still converged, so the warning is hidden.)
+
+To predict, `updateFrailty()` takes each held-out patient's earlier
+episodes:
+
+```{r frailty-predict}
+earlier <- now$episode_data[now$episode_data$event_any == 1, ]
+frail_now <- updateFrailty(fit_frail, earlier)
+frail_now$survival_fit_all$frailty$posterior[, c("group", "n_episodes", "mean")]
+risk_frail <- predict(frail_now, newdata = open, prediction_time = 0.25, horizon = 0.5)
+round(data.frame(new_lesion = risk_frail$risk_prob_1, death = risk_frail$risk_prob_2), 3)
+```
+
+Each of these patients had one earlier episode. Its length moves their
+expected frailty (`mean`) above or below 1, and their risks with it.
+Patient 32's first new lesion came after 3 months, so they are probably
+frail (1.46) and their risk of a new lesion rises from 0.31 to 0.35.
+Patient 31's came after 22 months, and their risks fall by about half.
+
+In the cross-validation, the frailty fit was given each test patient's
+episodes before the one predicted for. A third version also put
+`frailty_score` in the tumor size model, so that the frailty and the tumor
+size share information.
+
+| Mean over 20 repetitions | BJM | BJM with `frailty(id)` | ... and `frailty_score` |
+|---|---|---|---|
+| **Death within 6 months**: AUC | 0.71 | 0.72 | 0.72 |
+| ... calibration slope | 0.83 | 0.79 | 0.79 |
+| **New lesion within 6 months**: AUC | 0.55 | 0.58 | 0.58 |
+| ... calibration slope | 0.33 | 0.48 | 0.49 |
+| **Either event within 6 months**: AUC | 0.63 | 0.65 | 0.65 |
+| ... Brier score | 0.242 | 0.237 | 0.237 |
+| ... calibration slope | 0.63 | 0.70 | 0.69 |
+
+* **The frailty helps.** The AUC for the next event of either kind rose
+  by 0.023 (95% patient-bootstrap interval of the difference 0.003 to
+  0.047), and for a new lesion by 0.026 (0.007 to 0.046). The risks of a
+  new lesion were also less over-spread (slope 0.48 against 0.33). For
+  death it changed little (0.008, -0.006 to 0.024).
+* **`frailty_score` adds nothing here.** Its coefficient was small (about
+  0.25 on the transformed tumor size per unit of log frailty, in the fit to
+  all patients). In these data, the tumor size says little about how frail
+  a patient is.
+* **No frailty in the event type.** A random intercept per patient in the
+  event-type model (`lme4::glmer(event_type ~ gap + who.PS + episode +
+  (1 | id))`) had a standard deviation of 0.14 and did not improve the fit
+  (likelihood-ratio p = 0.96): given `episode`, whether an episode ends in
+  a new lesion or in death did not depend on the patient.
+
 ## What this does and does not show
 
 * This is one small sample: 150 patients, about 290 episodes and 120
   deaths. The differences between the methods are small next to their
-  uncertainty, except for the gain from the tumor size in predicting death.
+  uncertainty, except for the gain from the tumor size in predicting death
+  and from the frailty in predicting the next event.
 * About 4% of the tumor sizes are at the detection limit. They are treated
   here as measured values.
-* A frailty term (`frailty(id)`, see the recurrent events article) was not
-  part of this check.
+* The frailty was checked on the next event only, not on the number of
+  new lesions (`type = "recurrent_count"`), where it carries the frailty
+  into the later episodes too.
 * The calibration slopes are for 6-month risks pooled over landmarks and
   episodes. They should not be read as the calibration of a model fit to a
   larger cohort.
