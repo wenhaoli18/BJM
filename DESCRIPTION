@@ -18,4 +18,5 @@ Depends: R (>= 3.5.0), survival
 Imports: nlme, mvtnorm, ggplot2 (>= 3.4.0), Matrix, parallel, graphics
 Suggests: testthat (>= 3.0.0), knitr, rmarkdown, torch, ordinal, timeROC, riskRegression, prodlim
 Config/testthat/edition: 3
+Config/Needs/website: frailtypack
 VignetteBuilder: knitr
