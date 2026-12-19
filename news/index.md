@@ -567,6 +567,18 @@
   such a patient out. A patient without any measurement is still left
   out, with a warning, and a missing response column is an error.
 
+### Performance
+
+- [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)’s
+  exact EM is 1.4-1.8 times faster: 3.4 s against 2.4 s on `pbc3` with
+  two biomarkers and a competing risk, and 64 s against 35 s with 16
+  copies of it (5,000 patients). Each iteration used to group the states
+  and subjects again (with
+  [`rowsum()`](https://rdrr.io/r/base/rowsum.html) and a loop over the
+  subjects); that grouping is now worked out once, before the
+  iterations. The estimates agree with those before to within 1e-8 of
+  their size, with the same number of iterations.
+
 ### Bug fixes
 
 - [`predictPlot()`](https://wenhaoli18.github.io/BJM/reference/predictPlot.md)
