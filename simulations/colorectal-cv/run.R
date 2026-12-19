@@ -29,7 +29,7 @@ ED <- b$episode_data; LD <- b$long_data
 SURV <- Surv(gap, event_any) ~ who.PS + episode
 SURV_F <- Surv(gap, event_any) ~ who.PS + episode + frailty(id)
 CRF <- event_type ~ gap + who.PS + episode
-LONG <- tumor.size ~ time_in_episode + gap + gap:time_in_episode + episode
+LONG <- tumor.size ~ time_in_episode + gap + gap:time_in_episode + episode + event_type + event_type:time_in_episode
 H <- 0.5                          # horizon: 6 months
 LMS <- c(0, 0.25, 0.5)            # landmarks: years since the episode started
 
