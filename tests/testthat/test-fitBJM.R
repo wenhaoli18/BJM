@@ -304,7 +304,12 @@ test_that("simulateTrajectory and predictRecurrentCount take a fitBJM fit", {
   fit <- suppressWarnings(fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + sex,
                                  serBilir ~ year + age + I(exp(-years / 5)), ~ year | id, "year"))
   history <- pbc3[pbc3$id == 2 & pbc3$year <= 3, c("id", "year", "age", "sex", "serBilir")]
-  a <- simulateTrajectory(history, fit, prediction_time = 3, times = c(3, 5), n_sim = 20, bandcount2 = 30, seed = 1)
+  a <- simulateTrajectory(fit, history, prediction_time = 3, times = c(3, 5), n_sim = 20, bandcount2 = 30, seed = 1)
+  # the data first, then the fit, still works
+  expect_equal(a, simulateTrajectory(history, fit, prediction_time = 3, times = c(3, 5), n_sim = 20,
+                                     bandcount2 = 30, seed = 1))
+  # with the fit first, the arguments can also be given by position
+  expect_equal(a, simulateTrajectory(fit, history, 3, c(3, 5), 20, 30, seed = 1))
   unknown <- history
   unknown$years <- NA_real_
   b <- simulateTrajectory(unknown, fit$long_fit_all, fit$survival_fit_all, prediction_time = 3, times = c(3, 5),

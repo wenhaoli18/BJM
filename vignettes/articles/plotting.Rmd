@@ -230,7 +230,7 @@ Patient 2's history up to year 5, as above, with 500 futures over years
 5 to 12.
 
 ```{r simulate-patient}
-sims <- simulateTrajectory(patient, fit, prediction_time = 5, times = seq(5, 12, 0.5),
+sims <- simulateTrajectory(fit, patient, prediction_time = 5, times = seq(5, 12, 0.5),
                            n_sim = 500, seed = 1)
 ```
 
@@ -266,7 +266,7 @@ cohort$id <- paste0("synthetic", seq_len(nrow(cohort)))
 cohort$year <- 0
 cohort$serBilir <- NA
 cohort$albumin <- NA
-synthetic <- simulateTrajectory(cohort, fit, prediction_time = 0, times = 0:10,
+synthetic <- simulateTrajectory(fit, cohort, prediction_time = 0, times = 0:10,
                                 n_sim = 1, seed = 1)
 ```
 

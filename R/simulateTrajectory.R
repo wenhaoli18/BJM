@@ -57,13 +57,13 @@
 #' the event-time distribution \code{\link{predictRisk}} integrates over.
 #'
 #' The biomarkers at \code{times} are evaluated with the covariates of the
-#' patient's last row in \code{data_predict_all} (with \code{time_variable}
+#' patient's last row in \code{newdata} (with \code{time_variable}
 #' set to each element of \code{times}), so a time-varying covariate is
 #' carried forward at its last value, unless \code{future_covariates} says
 #' otherwise. Each row of \code{future_covariates} sets the covariates in its
 #' columns from its \code{time_variable} on, until a later row changes them:
 #' a time in \code{times} takes the covariates of the last row at or before
-#' it, and those of the patient's last row in \code{data_predict_all} for
+#' it, and those of the patient's last row in \code{newdata} for
 #' anything that row does not set. The history, and so the posterior of the
 #' event time and random effects, is unaffected. A covariate that is a known
 #' function of time (such as current age) is better written into the model
@@ -93,18 +93,13 @@
 #' draws.
 #'
 #' @inheritParams predictRisk
-#' @param long_fit_all A \code{longitudinalSub.BJM} object from
-#'   \code{\link{longitudinalSub}}, or a \code{\link{fitBJM}} fit. A fit
-#'   also supplies \code{survival_fit_all}, \code{time_variable},
-#'   \code{survival_variable_all} and \code{survival_trans_function}: leave
-#'   them out and name the arguments that follow, e.g.
-#'   \code{simulateTrajectory(history, fit, prediction_time = 3, times = 3:8)}.
-#'   (\code{time_variable} and the event-time transformations may still be
-#'   given, if they agree with the fit's.)
-#' @param survival_fit_all A \code{survivalSub.BJM} object from
-#'   \code{\link{survivalSub}}; left out with a \code{fitBJM} fit.
-#' @param time_variable,survival_variable_all,survival_trans_function As for
-#'   \code{\link{predictRisk}}; taken from a \code{fitBJM} fit.
+#' @param fit A \code{\link{fitBJM}} fit. For the two sub-models instead,
+#'   see the section on them below.
+#' @param newdata The patients' histories, in long format: a
+#'   \code{data.frame} (or a list of them, one per longitudinal outcome) with
+#'   the variables of the fit's formulas, one patient or many. Only the rows
+#'   up to \code{prediction_time} are used; the event time and type can be
+#'   left out, as for \code{\link[=predict.fitBJM]{predict()}}.
 #' @param times Numeric vector of times (on the scale of
 #'   \code{time_variable}) at which to simulate the biomarkers, each at least
 #'   \code{prediction_time}.
@@ -126,6 +121,18 @@
 #'   event time are \code{NA} (see Details).
 #' @param seed Optional integer seed, for reproducible draws. The caller's
 #'   random number stream is left unchanged.
+#' @param ... Only for a call with the sub-models; see the section on them.
+#'
+#' @section The two sub-models:
+#' The futures can also be drawn from the two sub-models, fitted with
+#' \code{\link{survivalSub}} and \code{\link{longitudinalSub}}, by the call
+#' of earlier versions, with the data first:
+#' \code{simulateTrajectory(data_predict_all, long_fit_all, survival_fit_all,
+#' prediction_time, times, time_variable, survival_variable_all,
+#' survival_trans_function, n_sim, bandcount2, max_event_time, truncate,
+#' future_covariates, seed)}, where \code{time_variable},
+#' \code{survival_variable_all} and \code{survival_trans_function} are as
+#' for \code{\link{predictRisk}}.
 #'
 #' @return A data frame of class \code{"simulateTrajectory.BJM"}, with one
 #' row per patient, draw and element of \code{times}, and columns: the
@@ -153,7 +160,7 @@
 #'
 #' # Patient 2's history up to year 3: 200 possible futures over years 3-8
 #' history <- pbc3[pbc3$id == 2 & pbc3$year <= 3, ]
-#' sims <- simulateTrajectory(history, fit, prediction_time = 3, times = seq(3, 8, by = 0.5),
+#' sims <- simulateTrajectory(fit, history, prediction_time = 3, times = seq(3, 8, by = 0.5),
 #'                            n_sim = 200, seed = 1)
 #' head(sims)
 #'
@@ -163,7 +170,7 @@
 #' # on age; a time-varying covariate such as ascites would be set the same
 #' # way, e.g. data.frame(year = 6, ascites = "Yes").
 #' older <- data.frame(year = 5, age = history$age[1] + 10)
-#' sims_older <- simulateTrajectory(history, fit, prediction_time = 3, times = seq(3, 8, by = 0.5),
+#' sims_older <- simulateTrajectory(fit, history, prediction_time = 3, times = seq(3, 8, by = 0.5),
 #'                                  n_sim = 200, seed = 1, future_covariates = older)
 #' tapply(sims_older$serBilir - sims$serBilir, sims$year, mean, na.rm = TRUE)
 #'
@@ -174,7 +181,7 @@
 #' # A new synthetic patient: baseline covariates only, biomarkers NA
 #' new_patient <- data.frame(id = "new", year = 0, age = 50, sex = 1,
 #'                           serBilir = NA, albumin = NA)
-#' synthetic <- simulateTrajectory(new_patient, fit, prediction_time = 0, times = 0:6,
+#' synthetic <- simulateTrajectory(fit, new_patient, prediction_time = 0, times = 0:6,
 #'                                 n_sim = 100, seed = 1)
 #'
 #' plot(sims)
@@ -183,7 +190,22 @@
 #'
 #' @seealso \code{\link{plot.simulateTrajectory.BJM}} to plot the draws.
 #' @export
-simulateTrajectory <- function(data_predict_all, long_fit_all, survival_fit_all,
+simulateTrajectory <- function(fit, newdata, prediction_time, times, n_sim = 100,
+                               bandcount2 = 100, max_event_time = NULL, truncate = TRUE,
+                               future_covariates = NULL, seed = NULL, ...) {
+  if (!fit_first(missing(fit), fit)) {
+    return(submodel_form(simulateTrajectory_submodels, sys.call(), parent.frame()))
+  }
+  simulateTrajectory_submodels(newdata, fit, prediction_time = prediction_time, times = times,
+                               n_sim = n_sim, bandcount2 = bandcount2,
+                               max_event_time = max_event_time, truncate = truncate,
+                               future_covariates = future_covariates, seed = seed, ...)
+}
+
+#' simulateTrajectory() with the data first, then the sub-models or a fit:
+#' the signature of BJM 0.3.1
+#' @noRd
+simulateTrajectory_submodels <- function(data_predict_all, long_fit_all, survival_fit_all,
                                prediction_time, times, time_variable,
                                survival_variable_all, survival_trans_function,
                                n_sim = 100, bandcount2 = 100, max_event_time = NULL,

@@ -262,7 +262,7 @@ Simulated futures draw a latent score for the ordinal biomarker and cut it
 at the thresholds, so the draws are categories:
 
 ```{r simulate}
-sims <- simulateTrajectory(patient, fit, prediction_time = 5, times = seq(5, 10, 0.5),
+sims <- simulateTrajectory(fit, patient, prediction_time = 5, times = seq(5, 10, 0.5),
                            n_sim = 300, seed = 1)
 head(as.data.frame(sims)[, c("sim", "year", "serBilir", "edema")])
 ```

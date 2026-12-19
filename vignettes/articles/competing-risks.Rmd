@@ -260,7 +260,7 @@ risks each draw has an event time *and* an event type, in the `status4`
 column:
 
 ```{r simulate}
-sims <- simulateTrajectory(patient, fit, prediction_time = 5, times = seq(5, 12, 0.5),
+sims <- simulateTrajectory(fit, patient, prediction_time = 5, times = seq(5, 12, 0.5),
                            n_sim = 500, seed = 1)
 draws <- sims[!duplicated(sims$sim), ]
 table(type = draws$status4, event = draws$event, useNA = "ifany")

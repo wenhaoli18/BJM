@@ -1,7 +1,8 @@
 #' Run a plotting call written in the sub-model form
 #'
 #' @description \code{predictPlot()}, \code{riskPlot()},
-#' \code{performancePlot()} and \code{calibrationPlot()} take a
+#' \code{performancePlot()}, \code{calibrationPlot()} and
+#' \code{simulateTrajectory()} take a
 #' \code{\link{fitBJM}} fit first, then the data. A call that does not start
 #' with a fit -- the data first, then the two sub-models, as in BJM 0.3.1 --
 #' is matched again, as written, against the earlier signature, which
