@@ -174,7 +174,10 @@
 #'   \code{form_marginal_surv} must be the one used in \code{long_sub_fixed}.
 #'   \code{Surv(L, R, type = "interval2") ~ covariates} for interval-censored
 #'   event times, and \code{+ frailty(id)} for a gamma frailty with recurrent
-#'   events (see Description).
+#'   events (see Description). Without a frailty, \code{+ cluster(id)} makes
+#'   the standard errors robust to the correlation between a patient's
+#'   episodes: those of the survival sub-model and, with the exact EM, of
+#'   the longitudinal one. The estimates and predictions do not change.
 #' @param long_sub_fixed,long_sub_random,biomarker_type As in
 #'   \code{\link{longitudinalSub}} (\code{biomarker_type} for ordinal
 #'   biomarkers). With a frailty in \code{form_marginal_surv},
@@ -684,7 +687,7 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
     ### events: keep the event counts and the Rubin's-rules covariance for print()
     coefs <- vapply(survival_fit_all_list, function(f) stats::coef(f$glm_fit),
                     numeric(length(stats::coef(survival_fit_pooled$glm_fit))))
-    within <- Reduce(`+`, lapply(survival_fit_all_list, function(f) stats::vcov(f$glm_fit))) / n_imputations
+    within <- Reduce(`+`, lapply(survival_fit_all_list, function(f) event_type_vcov(f$glm_fit))) / n_imputations
     between <- if (n_imputations > 1) stats::cov(t(matrix(coefs, ncol = n_imputations))) else 0
     d_events <- data_survival[[event_type]][keep & status == 1]
     survival_fit_pooled$glm_fit$refit_info <- list(
@@ -780,7 +783,9 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
 #'   follow-up (200), and beyond it (100).}
 #'   \item{\code{stay_lengths}}{(\code{"recurrent_count"}) the times from a
 #'   recurrence to the start of the next episode (a discharge, say),
-#'   resampled with replacement; \code{0}, the default, for none.}
+#'   resampled with replacement; \code{0}, the default, for none. Or a
+#'   \code{function(row, k, n)} that draws them (see
+#'   \code{\link{predictRecurrentCount}}).}
 #'   \item{\code{n_sim}, \code{max_stages}}{(\code{"recurrent_count"}) paths
 #'   simulated per patient (200), and most episodes per path (10; a warning
 #'   tells when paths are still running at it).}
@@ -1091,7 +1096,10 @@ print.fitBJM <- function(x, digits = 4, ...) {
         cat(sprintf("  Earlier episodes attached by updateFrailty() for %d patient(s)\n", nrow(frail$posterior)))
       }
     }
-    cat("\nLongitudinal sub-model, fixed effects (maximum likelihood):\n")
+    cat("\nLongitudinal sub-model, fixed effects (maximum likelihood",
+        if (!is.null(x$long_fit_all$se_cluster))
+          sprintf("; standard errors robust, clustered by %s", x$long_fit_all$se_cluster),
+        "):\n", sep = "")
     for (k in seq_along(x$long_fit_all$lfit)) {
       est <- marker_estimates(x$long_fit_all$lfit[[k]])
       cat(sprintf("\n  [%d] %s\n", k, as.character(formula(x$long_fit_all$lfit[[k]])[[2]])))

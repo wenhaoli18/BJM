@@ -79,7 +79,13 @@ the simulated paths would run on through ever shorter episodes.}
 
 \item{stay_lengths}{A numeric vector of non-negative stay lengths (the
 time between a recurrence and the discharge that restarts the process),
-resampled with replacement. \code{0} (default): none.}
+resampled with replacement. \code{0} (default): none. Or a
+\code{function(row, k, n)} returning \code{n} non-negative stay lengths
+for a patient whose episode \code{row} (a one-row data frame of its
+covariates; \code{k} episodes after the open one, so \code{0} for the
+open episode) has just ended in a recurrence in \code{n} of the
+simulated paths: to draw them from the stays of similar patients, say,
+or from a model of the stay length.}
 
 \item{n_sim}{Paths simulated per patient.}
 
@@ -179,7 +185,9 @@ and in simulations the expected counts came out too extreme.
 The stay length is not part of the backward joint model, so it has to be
 supplied. The default, \code{0}, means a recurrence takes no time (a
 tumour recurrence, say); for hospitalizations pass observed stay lengths
-(they are resampled with replacement).
+(they are resampled with replacement), or, when stays differ between
+patients or grow with each admission, a function that draws them (see
+\code{stay_lengths}).
 }
 \examples{
 ## Simulated recurrent events and a biomarker. Subject 9999 is still at

@@ -339,6 +339,12 @@ ggplot(dist, aes(n, p)) +
   discharge, say), pass `next_covariates = function(row, k)` to update them.
   Covariates built from the patient's gap history, as in the section above,
   are best left at their observed values, which the default does.
+* **Stay lengths that depend on the patient.** Instead of a vector to
+  resample, `stay_lengths` can be a `function(row, k, n)` that draws `n`
+  stay lengths for the patient whose episode `row` has just ended in a
+  readmission (`k` episodes after the open one), for instance from a model
+  of the stay length fit to `events`, so that older patients or later
+  admissions stay longer.
 * **Death, or the end of follow-up, during a stay.** Such a patient was not
   back at risk, so `buildRecurrentEpisodes()` ends their episodes at that
   readmission (with a message): record the stay's `discharge` as the time of
@@ -616,11 +622,17 @@ patient's frailty, from the labs.
   sub-model, given each training patient's estimated log frailty, with the
   random intercept's variance corrected for the error of that estimate.
 * The stay length is resampled from the data, independently of everything
-  else.
+  else, unless you pass `stay_lengths` as a function (see "Things to watch
+  for").
 * Without a frailty term, the survival sub-model treats a patient's episodes
   as independent given the covariates, and the standard errors in
   `summary(fit$survival_fit_all)` ignore the correlation between a patient's episodes and
-  are too small.
+  are too small. Add `cluster(id)` to the survival formula,
+  `Surv(gap, event_any) ~ age + episode + cluster(id)`, for standard errors
+  robust to that correlation: `coxph()`'s robust ones, a sandwich for the
+  event-type model, and, in `fitBJM()`'s exact EM, one for the longitudinal
+  sub-model's fixed effects too, all clustered by patient. The estimates and the
+  predictions do not change. With a frailty term, leave `cluster()` out.
 * Checks so far are simulations (kept outside the package): ordinary BJM with one discharge per patient; several
   hospitalizations per patient, with and without a patient-level frailty; and
   the count prediction. In them, the predicted probabilities of the next event
@@ -635,4 +647,9 @@ patient's frailty, from the labs.
   frailty model *with* biomarkers (`trivPenal()`) could not be compared, as it
   was too slow and does not fit labs measured afresh at each discharge.
   The simulated disease is not calibrated to any real one.
-* Nothing here has been checked on real data.
+* [Recurrent events in real data](recurrent-events-colorectal.html) fits the
+  model to 150 patients with metastatic colorectal cancer (new lesions,
+  death and the tumor size) and cross-validates it. There, the tumor size
+  improved the prediction of death about as much as a landmark logistic
+  regression on it did, and no method predicted new lesions much better
+  than chance.

@@ -104,6 +104,36 @@ test_that("a longer window gives more recurrences, and later episodes add to the
   expect_gt(mean(long$summary$mean_count), mean(one_episode$summary$mean_count))
 })
 
+test_that("stay_lengths can be a function of the episode that ended", {
+  calls <- list()
+  stay_fun <- function(row, k, n) {
+    calls[[length(calls) + 1]] <<- list(episode = row$episode, k = k, n = n)
+    rep(0.3 * (k + 1), n)                     # longer stays after each admission
+  }
+  res <- predict_counts(horizon = 6, n_sim = 200, stay_lengths = stay_fun, seed = 3, max_stages = 40)
+  ks <- vapply(calls, `[[`, numeric(1), "k")
+  expect_true(all(c(0, 1) %in% ks))
+  ### the row is that of the episode that ended: the counter is advanced k times
+  ep <- vapply(calls, function(x) as.numeric(x$episode), numeric(1))
+  ep0 <- vapply(calls[ks == 0], function(x) as.numeric(x$episode), numeric(1))
+  expect_true(all(ep[ks == 1] == ep0[1] + 1 | ep[ks == 1] == max(fx$open$episode, na.rm = TRUE)))
+  expect_true(all(vapply(calls, `[[`, numeric(1), "n") >= 1))
+  ### stays that grow give fewer recurrences than a constant 0.3
+  fixed <- predict_counts(horizon = 6, n_sim = 200, stay_lengths = function(row, k, n) rep(0.3, n),
+                          seed = 3, max_stages = 40)
+  expect_lt(mean(res$summary$mean_count), mean(fixed$summary$mean_count))
+  ### an endless stay from a function counts the first episode only, as from a vector
+  endless_v <- predict_counts(n_sim = 300, stay_lengths = 1e6, seed = 2)
+  endless_f <- predict_counts(n_sim = 300, stay_lengths = function(row, k, n) rep(1e6, n), seed = 2)
+  expect_equal(endless_f$summary, endless_v$summary)
+  ### a function returning the wrong number of stays, or a negative one, is an error
+  expect_error(predict_counts(n_sim = 50, stay_lengths = function(row, k, n) 0.3, seed = 1),
+               "must return n = ")
+  expect_error(predict_counts(n_sim = 50, stay_lengths = function(row, k, n) rep(-1, n), seed = 1),
+               "non-negative")
+  expect_error(predict_counts(n_sim = 50, stay_lengths = "a"), "or a function\\(row, k, n\\)")
+})
+
 test_that("max_stages stops runaway paths with a warning and flags the result", {
   expect_warning(res <- predict_counts(horizon = 6, n_sim = 100, stay_lengths = fx$stays, seed = 6,
                                        max_stages = 2), "simulated paths \\(.*%\\) were still running")

@@ -380,7 +380,10 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
 
   ## standard errors of the fixed effects: observed information given the
   ## variance components (Louis, 1982), I = E[complete] - Var[complete score]
-  var_fix <- censored_em_louis(blk, E, st_subj, S, q, M, has_y)
+  ### with cluster(id) in the survival formula (recurrent episodes of a
+  ### patient), a sandwich around it, the expected scores summed by patient
+  cl <- cluster_values(survival_fit_all$form_marginal_surv, data_survival)
+  var_fix <- censored_em_louis(blk, E, st_subj, S, q, M, has_y, cluster = cl)
 
   ## residuals and random effects of the EM fit, for plot(): given the event
   ## time for a subject with an event, averaged over its posterior for a
@@ -411,6 +414,7 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
     long_fit_all$em_counts <- lapply(blk, function(b) c(subjects = length(unique(b$subj)), observations = b$N))
   }
   long_fit_all$em_diagnostics <- diagnostics
+  long_fit_all$se_cluster <- survival_fit_all$cluster
   long_fit_all$event_time_cap <- tau
   if (has_cr) {
     if (refit_event_type) {
@@ -420,7 +424,7 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
       new_glm$coefficients[] <- gamma[seq_along(new_glm$coefficients)]
       ## the glm's own summary treats the weighted states as data: keep the
       ## observed-information covariance and the event counts for print()
-      vg <- censored_em_louis_glm(Xg, st$d, w, gamma, st$subj)
+      vg <- censored_em_louis_glm(Xg, st$d, w, gamma, st$subj, cluster = cl)
       if (!is.null(vg)) dimnames(vg) <- list(names(new_glm$coefficients), names(new_glm$coefficients))
       events <- status == 1
       new_glm$refit_info <- list(method = "em", vcov = vg,
@@ -748,10 +752,14 @@ censored_frailty_params <- function(survival_fit_all, data_survival) {
 #' @param st_subj Each state's subject.
 #' @param S,q,M Numbers of states, random effects and biomarkers.
 #' @param has_y Whether each state's subject has any measurement.
+#' @param cluster \code{NULL}, or each subject's cluster (from
+#'   \code{cluster(id)} in the survival formula): the covariance is then
+#'   the sandwich around the inverse information, with the subjects'
+#'   expected scores summed within each cluster.
 #' @return A list with one covariance matrix per biomarker (\code{NULL} if
 #'   the information is singular).
 #' @keywords internal
-censored_em_louis <- function(blk, E, st_subj, S, q, M, has_y) {
+censored_em_louis <- function(blk, E, st_subj, S, q, M, has_y, cluster = NULL) {
   p_beta <- vapply(blk, function(b) length(b$beta), numeric(1))
   P <- sum(p_beta)
   off <- c(0, cumsum(p_beta))
@@ -781,6 +789,8 @@ censored_em_louis <- function(blk, E, st_subj, S, q, M, has_y) {
   gbar <- rowsum(Gw, st_subj)
   info <- info + crossprod(gbar)
   V <- tryCatch(solve(info), error = function(e) NULL)
+  ### clustered: each subject's expected score, summed within its cluster
+  if (!is.null(cluster)) V <- cluster_sandwich(V, gbar, cluster[as.integer(rownames(gbar))])
   lapply(seq_len(M), function(m) {
     if (is.null(V)) return(NULL)
     cols <- off[m] + seq_len(p_beta[m])
@@ -799,13 +809,21 @@ censored_em_louis <- function(blk, E, st_subj, S, q, M, has_y) {
 #' @param w Each state's posterior weight.
 #' @param gamma The coefficients.
 #' @param subj Each state's subject.
+#' @param cluster \code{NULL}, or each subject's cluster (from
+#'   \code{cluster(id)} in the survival formula): the covariance is then
+#'   the sandwich around the inverse information, with the subjects'
+#'   expected scores summed within each cluster.
 #' @return The covariance matrix (\code{NULL} if the information is
 #'   singular).
 #' @keywords internal
-censored_em_louis_glm <- function(X, d, w, gamma, subj) {
+censored_em_louis_glm <- function(X, d, w, gamma, subj, cluster = NULL) {
   p <- stats::plogis(drop(X %*% gamma))
   G <- X * (d - p)
   Gw <- G * w
-  info <- crossprod(X * (w * p * (1 - p)), X) - crossprod(G, Gw) + crossprod(rowsum(Gw, subj))
-  tryCatch(solve(info), error = function(e) NULL)
+  gbar <- rowsum(Gw, subj)
+  info <- crossprod(X * (w * p * (1 - p)), X) - crossprod(G, Gw) + crossprod(gbar)
+  V <- tryCatch(solve(info), error = function(e) NULL)
+  if (is.null(cluster)) return(V)
+  ### each subject's expected score, summed within its cluster
+  cluster_sandwich(V, gbar, cluster[as.integer(rownames(gbar))])
 }

@@ -84,6 +84,17 @@
 #'   episodes that \code{\link{updateFrailty}} attaches otherwise. Only a
 #'   gamma frailty is supported.
 #'
+#'   \strong{Robust standard errors.} Without a frailty, a patient's
+#'   episodes are treated as independent given the covariates, and the
+#'   model-based standard errors are too small. With \code{cluster(id)} in
+#'   the formula, as in \code{Surv(gap, event_any) ~ covariates +
+#'   cluster(id)}, they are robust to the correlation within a patient:
+#'   \code{coxph()}'s for the survival model, and a sandwich estimator
+#'   summing the scores by patient for the event-type model (kept as
+#'   \code{glm_fit$cluster_vcov}), as \code{print()} shows them;
+#'   \code{\link{fitBJM}} (exact EM) gives the longitudinal sub-model's the same way.
+#'   The estimates and the predictions do not change.
+#'
 #'   Events that happened before a subject's first visit (\code{L = 0}) only
 #'   say that the event fell between time 0 and that visit. Before the
 #'   earliest visit in the data there are no interval endpoints, so the
@@ -186,6 +197,10 @@ survivalSub = function(data_survival_fitting, form_marginal_surv, form_condition
   ### object is not literally named `data_survival_fitting`.
   ### a frailty term is checked before the (slower) fit
   frailty_check_term(form_marginal_surv)
+  if (!is.null(frailty_term_label(form_marginal_surv)) && !is.null(survival_cluster_expr(form_marginal_surv))) {
+    stop(paste0("Use either a frailty term or cluster() in the survival formula, not both: the frailty ",
+                "already models the correlation of a patient's episodes."), call. = FALSE)
+  }
   coxph_fit = coxph(form_marginal_surv, data = data_survival_fitting, ties = "breslow",
                      x = TRUE, y = TRUE)
   ### subjects with an observed event, read off the evaluated Surv() object
@@ -203,6 +218,10 @@ survivalSub = function(data_survival_fitting, form_marginal_surv, form_condition
     cap = resolve_cr_time_cap(cr_time_cap, form_conditional_cr, time_var, data.glm[[time_var]])
     glm_fit = fit_event_type_glm(form_conditional_cr, data.glm, time_var, cap)
     warn_few_event_type(glm_fit)
+    ### with cluster(id) in the survival formula, standard errors robust to
+    ### the correlation of a patient's episodes, as coxph() gives them
+    cl = cluster_values(form_marginal_surv, data.glm)
+    if (!is.null(cl)) glm_fit$cluster_vcov = glm_cluster_vcov(glm_fit, cl)
   }else{
     glm_fit = NULL
     cap = NULL
@@ -211,6 +230,8 @@ survivalSub = function(data_survival_fitting, form_marginal_surv, form_condition
   out <- list(coxph_fit = coxph_fit, form_marginal_surv = form_marginal_surv,
               glm_fit = glm_fit, form_conditional_cr = form_conditional_cr,
               cr_time_cap = cap, cr_time_cap_auto = identical(cr_time_cap, "auto"))
+  cluster_expr <- survival_cluster_expr(form_marginal_surv)
+  if (!is.null(cluster_expr)) out$cluster <- paste(deparse(cluster_expr), collapse = "")
   ### a gamma frailty (recurrent episodes): its variance and the baseline
   ### hazard with the fitted frailties as offsets (see updateFrailty())
   frailty <- frailty_setup(coxph_fit, form_marginal_surv)

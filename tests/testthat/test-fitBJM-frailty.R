@@ -292,3 +292,40 @@ test_that("fitBJM() fits without frailty_score when the frailty is too weak to d
   expect_null(res$long_fit_all$frailty_link)
   expect_false("frailty_score" %in% names(nlme::fixef(res$long_fit_all$lfit[[1]])))
 })
+
+test_that("cluster(id) gives robust standard errors and leaves the estimates alone", {
+  skip_on_cran()
+  ### the event-type glm: the sandwich by hand
+  ss <- survivalSub(fd$episodes, Surv(gap, event_any) ~ age + episode + cluster(id),
+                    event_type ~ gap + age)
+  g <- ss$glm_fit
+  X <- stats::model.matrix(g)
+  U <- X * (g$y - g$fitted.values)
+  cl <- fd$episodes$id[fd$episodes$event_any == 1]
+  expect_length(cl, nrow(X))
+  meat <- crossprod(rowsum(U, cl))
+  V <- summary(g)$cov.unscaled
+  expect_equal(unname(g$cluster_vcov), unname(V %*% meat %*% V), tolerance = 1e-10)
+  expect_equal(ss$cluster, "id")
+  expect_true("robust se" %in% colnames(summary(ss$coxph_fit)$coefficients))
+  expect_output(print(ss), "Robust standard errors, clustered by id")
+  ### a frailty already models the correlation
+  expect_error(survivalSub(fd$episodes, Surv(gap, event_any) ~ age + frailty(id) + cluster(id),
+                           event_type ~ gap + age), "not both")
+  ### fitBJM: same estimates and predictions, other standard errors
+  fit_cl <- fitBJM(fd$episodes, fd$long_data, Surv(gap, event_any) ~ age + episode + cluster(id), LONG_FORM,
+                   LONG_RANDOM, "time_in_episode", form_conditional_cr = event_type ~ gap + age + episode)
+  fit_0 <- fitBJM(fd$episodes, fd$long_data, Surv(gap, event_any) ~ age + episode, LONG_FORM,
+                  LONG_RANDOM, "time_in_episode", form_conditional_cr = event_type ~ gap + age + episode)
+  l_cl <- fit_cl$long_fit_all$lfit[[1]]; l_0 <- fit_0$long_fit_all$lfit[[1]]
+  expect_equal(nlme::fixef(l_cl), nlme::fixef(l_0))
+  expect_equal(stats::coef(fit_cl$survival_fit_all$glm_fit), stats::coef(fit_0$survival_fit_all$glm_fit))
+  se_cl <- sqrt(diag(l_cl$varFix)); se_0 <- sqrt(diag(l_0$varFix))
+  expect_false(isTRUE(all.equal(se_cl, se_0)))
+  expect_gt(se_cl[["time_in_episode:gap"]], se_0[["time_in_episode:gap"]])
+  newd <- fd$long_data[fd$long_data$id %in% unique(fd$long_data$id)[1:5], ]
+  p_cl <- predict(fit_cl, newd, prediction_time = 0.2, horizon = 1)
+  p_0 <- predict(fit_0, newd, prediction_time = 0.2, horizon = 1)
+  expect_equal(p_cl, p_0)
+  expect_output(print(fit_cl), "robust, clustered by id")
+})
