@@ -192,7 +192,7 @@ fit_tgt
 #>  Marginal Survival Sub-model  [Cox PH]
 #> -----------------------------------------------------------------
 #>  Formula: Surv(years, status3) ~ age + sex
-#> <environment: 0x560c6d8a17e8>
+#> <environment: 0x55605756f170>
 #> 
 #>         Coef exp(Coef)       SE      z p-value  
 #> age  0.01835   1.01852  0.01050  1.748  0.0804 .
