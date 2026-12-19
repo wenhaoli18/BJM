@@ -66,3 +66,32 @@ test_that("cov_logdens_grid evaluates every row under every mean", {
   ref <- sapply(1:2, function(k) mvtnorm::dmvnorm(x, means[, k], parts$Sigma, log = TRUE))
   expect_equal(out, ref, tolerance = 1e-10)
 })
+
+test_that("the candidate-value quadratic gives cov_logdens_grid's densities", {
+  for (method in c("woodbury", "dense")) {
+    parts <- random_cov_parts(N = 20, r = 4, seed = 7)
+    fac <- cov_factor(parts$A, parts$D, parts$r_diag, method = method)
+    base <- rnorm(20)
+    pos <- 13
+    mu <- list(matrix(rnorm(20 * 5), 20, 5), matrix(rnorm(20 * 5), 20, 5))
+    Y <- seq(-3, 3, length.out = 9)
+    prep <- list(K = 5, n_types = 2L,
+                 patients = list(list(fac = fac, base = base, pos = pos, mu = mu,
+                                      quad = candidate_quadratic(fac, base, pos, mu)),
+                                 NULL))
+    out <- bio_density_evaluate(prep, Y)
+    x <- matrix(base, length(Y), 20, byrow = TRUE)
+    x[, pos] <- Y
+    for (t in 1:2) {
+      ref <- cov_logdens_grid(fac, x, mu[[t]])
+      got <- t(sapply(out[[t]], function(m) m[, 1]))
+      expect_equal(got, ref, tolerance = 1e-12)
+      ### a patient without rows of the biomarker stays NA
+      expect_true(all(sapply(out[[t]], function(m) all(is.na(m[, 2])))))
+    }
+    expect_equal(cov_solve(fac, diag(20)[, pos]), solve(parts$Sigma)[, pos], tolerance = 1e-10)
+  }
+  ### a covariance that is not positive definite falls back to cov_logdens_grid()
+  bad <- cov_factor(matrix(0, 2, 1), matrix(1), c(0, 0), method = "dense")
+  expect_null(candidate_quadratic(bad, c(1, 0), 1, list(matrix(0, 2, 1))))
+})

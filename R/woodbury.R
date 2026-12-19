@@ -97,3 +97,36 @@ cov_logdens <- function(fac, E) {
   }
   -0.5 * (fac$N * log(2 * pi) + fac$logdet + quad)
 }
+
+#' Quadratic form and solve with a factored covariance
+#'
+#' @description \code{cov_quad()} gives \eqn{e^T \Sigma^{-1} e} for each
+#' column \eqn{e} of \code{E}, as inside \code{cov_logdens()};
+#' \code{cov_solve()} gives \eqn{\Sigma^{-1} v}. For a covariance from
+#' \code{cov_factor()} that is positive definite (not \code{"empty"}, and
+#' with a Cholesky factor if \code{"dense"}).
+#' @param fac The result of \code{cov_factor()}.
+#' @param E An \code{N x m} matrix.
+#' @param v A length-\code{N} vector.
+#' @return \code{cov_quad()}: a length-\code{m} vector; \code{cov_solve()}: a
+#'   length-\code{N} vector.
+#' @keywords internal
+#' @noRd
+cov_quad <- function(fac, E) {
+  E <- as.matrix(E)
+  if (fac$method == "dense") return(colSums(backsolve(fac$dec, E, transpose = TRUE)^2))
+  RE <- E * fac$r_inv
+  u <- backsolve(fac$K_chol, crossprod(fac$B, RE), transpose = TRUE)
+  colSums(E * RE) - colSums(u^2)
+}
+
+#' @rdname cov_quad
+#' @noRd
+cov_solve <- function(fac, v) {
+  if (fac$method == "dense") {
+    return(drop(backsolve(fac$dec, backsolve(fac$dec, v, transpose = TRUE))))
+  }
+  rv <- v * fac$r_inv
+  s <- backsolve(fac$K_chol, backsolve(fac$K_chol, crossprod(fac$B, rv), transpose = TRUE))
+  drop(rv - fac$r_inv * (fac$B %*% s))
+}
