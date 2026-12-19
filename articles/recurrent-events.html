@@ -45,6 +45,7 @@
     <li><a class="dropdown-item" href="../articles/censored-subjects.html">Many censored subjects</a></li>
     <li><a class="dropdown-item" href="../articles/interval-censoring.html">Interval-censored events</a></li>
     <li><a class="dropdown-item" href="../articles/recurrent-events.html">Recurrent events</a></li>
+    <li><a class="dropdown-item" href="../articles/recurrent-events-colorectal.html">Recurrent events: colorectal cancer data</a></li>
     <li><a class="dropdown-item" href="../articles/digital-twins.html">Digital twins</a></li>
   </ul>
 </li>
@@ -440,6 +441,14 @@ Covariates built from the patient’s gap history, as in the section
 above, are best left at their observed values, which the default
 does.</li>
 <li>
+<strong>Stay lengths that depend on the patient.</strong> Instead of
+a vector to resample, <code>stay_lengths</code> can be a
+<code>function(row, k, n)</code> that draws <code>n</code> stay lengths
+for the patient whose episode <code>row</code> has just ended in a
+readmission (<code>k</code> episodes after the open one), for instance
+from a model of the stay length fit to <code>events</code>, so that
+older patients or later admissions stay longer.</li>
+<li>
 <strong>Death, or the end of follow-up, during a stay.</strong> Such
 a patient was not back at risk, so <code><a href="../reference/buildRecurrentEpisodes.html">buildRecurrentEpisodes()</a></code>
 ends their episodes at that readmission (with a message): record the
@@ -828,11 +837,20 @@ longitudinal sub-model, given each training patient’s estimated log
 frailty, with the random intercept’s variance corrected for the error of
 that estimate.</li>
 <li>The stay length is resampled from the data, independently of
-everything else.</li>
+everything else, unless you pass <code>stay_lengths</code> as a function
+(see “Things to watch for”).</li>
 <li>Without a frailty term, the survival sub-model treats a patient’s
 episodes as independent given the covariates, and the standard errors in
 <code>summary(fit$survival_fit_all)</code> ignore the correlation
-between a patient’s episodes and are too small.</li>
+between a patient’s episodes and are too small. Add
+<code>cluster(id)</code> to the survival formula,
+<code>Surv(gap, event_any) ~ age + episode + cluster(id)</code>, for
+standard errors robust to that correlation: <code><a href="https://rdrr.io/pkg/survival/man/coxph.html" class="external-link">coxph()</a></code>’s
+robust ones, a sandwich for the event-type model, and, in
+<code><a href="../reference/fitBJM.html">fitBJM()</a></code>’s exact EM, one for the longitudinal sub-model’s
+fixed effects too, all clustered by patient. The estimates and the
+predictions do not change. With a frailty term, leave
+<code><a href="https://rdrr.io/pkg/survival/man/cluster.html" class="external-link">cluster()</a></code> out.</li>
 <li>Checks so far are simulations (kept outside the package): ordinary
 BJM with one discharge per patient; several hospitalizations per
 patient, with and without a patient-level frailty; and the count
@@ -850,7 +868,13 @@ history but no biomarkers, ranked patients much worse; a frailty model
 compared, as it was too slow and does not fit labs measured afresh at
 each discharge. The simulated disease is not calibrated to any real
 one.</li>
-<li>Nothing here has been checked on real data.</li>
+<li>
+<a href="recurrent-events-colorectal.html">Recurrent events in real
+data</a> fits the model to 150 patients with metastatic colorectal
+cancer (new lesions, death and the tumor size) and cross-validates it.
+There, the tumor size improved the prediction of death about as much as
+a landmark logistic regression on it did, and no method predicted new
+lesions much better than chance.</li>
 </ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

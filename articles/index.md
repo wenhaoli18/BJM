@@ -29,6 +29,8 @@ that are interval-censored or recur, and simulated digital twins.
   events](https://wenhaoli18.github.io/BJM/articles/interval-censoring.md):
 - [Recurrent
   events](https://wenhaoli18.github.io/BJM/articles/recurrent-events.md):
+- [Recurrent events in real data: colorectal
+  cancer](https://wenhaoli18.github.io/BJM/articles/recurrent-events-colorectal.md):
 - [Digital
   twins](https://wenhaoli18.github.io/BJM/articles/digital-twins.md):
 

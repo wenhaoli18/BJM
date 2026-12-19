@@ -8,7 +8,7 @@ of the complete-data score over each subject's states.
 ## Usage
 
 ``` r
-censored_em_louis_glm(X, d, w, gamma, subj)
+censored_em_louis_glm(X, d, w, gamma, subj, cluster = NULL)
 ```
 
 ## Arguments
@@ -32,6 +32,13 @@ censored_em_louis_glm(X, d, w, gamma, subj)
 - subj:
 
   Each state's subject.
+
+- cluster:
+
+  `NULL`, or each subject's cluster (from `cluster(id)` in the survival
+  formula): the covariance is then the sandwich around the inverse
+  information, with the subjects' expected scores summed within each
+  cluster.
 
 ## Value
 

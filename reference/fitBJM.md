@@ -230,7 +230,11 @@ fitBJM(
   The event-time variable of `form_marginal_surv` must be the one used
   in `long_sub_fixed`. `Surv(L, R, type = "interval2") ~ covariates` for
   interval-censored event times, and `+ frailty(id)` for a gamma frailty
-  with recurrent events (see Description).
+  with recurrent events (see Description). Without a frailty,
+  `+ cluster(id)` makes the standard errors robust to the correlation
+  between a patient's episodes: those of the survival sub-model and,
+  with the exact EM, of the longitudinal one. The estimates and
+  predictions do not change.
 
 - long_sub_fixed, long_sub_random, biomarker_type:
 

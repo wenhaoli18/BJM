@@ -51,6 +51,7 @@ sub-models that dynamic prediction is built on."></head><body>
     <li><a class="dropdown-item" href="../articles/censored-subjects.html">Many censored subjects</a></li>
     <li><a class="dropdown-item" href="../articles/interval-censoring.html">Interval-censored events</a></li>
     <li><a class="dropdown-item" href="../articles/recurrent-events.html">Recurrent events</a></li>
+    <li><a class="dropdown-item" href="../articles/recurrent-events-colorectal.html">Recurrent events: colorectal cancer data</a></li>
     <li><a class="dropdown-item" href="../articles/digital-twins.html">Digital twins</a></li>
   </ul></li>
 <li class="nav-item dropdown">
@@ -237,6 +238,16 @@ over the frailty: over its population distribution for a patient with
 no earlier episodes, and over its distribution given the earlier
 episodes that <code><a href="updateFrailty.html">updateFrailty</a></code> attaches otherwise. Only a
 gamma frailty is supported.</p>
+<p><strong>Robust standard errors.</strong> Without a frailty, a patient's
+episodes are treated as independent given the covariates, and the
+model-based standard errors are too small. With <code>cluster(id)</code> in
+the formula, as in <code>Surv(gap, event_any) ~ covariates +
+  cluster(id)</code>, they are robust to the correlation within a patient:
+<code><a href="https://rdrr.io/pkg/survival/man/coxph.html" class="external-link">coxph()</a></code>'s for the survival model, and a sandwich estimator
+summing the scores by patient for the event-type model (kept as
+<code>glm_fit$cluster_vcov</code>), as <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> shows them;
+<code><a href="fitBJM.html">fitBJM</a></code> (exact EM) gives the longitudinal sub-model's the same way.
+The estimates and the predictions do not change.</p>
 <p>Events that happened before a subject's first visit (<code>L = 0</code>) only
 say that the event fell between time 0 and that visit. Before the
 earliest visit in the data there are no interval endpoints, so the

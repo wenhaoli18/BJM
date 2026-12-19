@@ -140,7 +140,9 @@ predict(
 
   :   (`"recurrent_count"`) the times from a recurrence to the start of
       the next episode (a discharge, say), resampled with replacement;
-      `0`, the default, for none.
+      `0`, the default, for none. Or a `function(row, k, n)` that draws
+      them (see
+      [`predictRecurrentCount`](https://wenhaoli18.github.io/BJM/reference/predictRecurrentCount.md)).
 
   `n_sim`, `max_stages`
 

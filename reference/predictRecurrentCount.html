@@ -49,6 +49,7 @@ predict.fitBJM) calls this function."></head><body>
     <li><a class="dropdown-item" href="../articles/censored-subjects.html">Many censored subjects</a></li>
     <li><a class="dropdown-item" href="../articles/interval-censoring.html">Interval-censored events</a></li>
     <li><a class="dropdown-item" href="../articles/recurrent-events.html">Recurrent events</a></li>
+    <li><a class="dropdown-item" href="../articles/recurrent-events-colorectal.html">Recurrent events: colorectal cancer data</a></li>
     <li><a class="dropdown-item" href="../articles/digital-twins.html">Digital twins</a></li>
   </ul></li>
 <li class="nav-item dropdown">
@@ -186,7 +187,13 @@ the simulated paths would run on through ever shorter episodes.</p></dd>
 <dt id="arg-stay-lengths">stay_lengths<a class="anchor" aria-label="anchor" href="#arg-stay-lengths"></a></dt>
 <dd><p>A numeric vector of non-negative stay lengths (the
 time between a recurrence and the discharge that restarts the process),
-resampled with replacement. <code>0</code> (default): none.</p></dd>
+resampled with replacement. <code>0</code> (default): none. Or a
+<code>function(row, k, n)</code> returning <code>n</code> non-negative stay lengths
+for a patient whose episode <code>row</code> (a one-row data frame of its
+covariates; <code>k</code> episodes after the open one, so <code>0</code> for the
+open episode) has just ended in a recurrence in <code>n</code> of the
+simulated paths: to draw them from the stays of similar patients, say,
+or from a model of the stay length.</p></dd>
 
 
 <dt id="arg-n-sim">n_sim<a class="anchor" aria-label="anchor" href="#arg-n-sim"></a></dt>
@@ -291,7 +298,9 @@ and in simulations the expected counts came out too extreme.</p>
 <p>The stay length is not part of the backward joint model, so it has to be
 supplied. The default, <code>0</code>, means a recurrence takes no time (a
 tumour recurrence, say); for hospitalizations pass observed stay lengths
-(they are resampled with replacement).</p>
+(they are resampled with replacement), or, when stays differ between
+patients or grow with each admission, a function that draws them (see
+<code>stay_lengths</code>).</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

@@ -177,6 +177,19 @@ its distribution given the earlier episodes that
 [`updateFrailty`](https://wenhaoli18.github.io/BJM/reference/updateFrailty.md)
 attaches otherwise. Only a gamma frailty is supported.
 
+**Robust standard errors.** Without a frailty, a patient's episodes are
+treated as independent given the covariates, and the model-based
+standard errors are too small. With `cluster(id)` in the formula, as in
+`Surv(gap, event_any) ~ covariates + cluster(id)`, they are robust to
+the correlation within a patient:
+[`coxph()`](https://rdrr.io/pkg/survival/man/coxph.html)'s for the
+survival model, and a sandwich estimator summing the scores by patient
+for the event-type model (kept as `glm_fit$cluster_vcov`), as
+[`print()`](https://rdrr.io/r/base/print.html) shows them;
+[`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) (exact
+EM) gives the longitudinal sub-model's the same way. The estimates and
+the predictions do not change.
+
 Events that happened before a subject's first visit (`L = 0`) only say
 that the event fell between time 0 and that visit. Before the earliest
 visit in the data there are no interval endpoints, so the baseline

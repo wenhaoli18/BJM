@@ -9,7 +9,7 @@ subject's states \\s\\.
 ## Usage
 
 ``` r
-censored_em_louis(blk, E, st_subj, S, q, M, has_y)
+censored_em_louis(blk, E, st_subj, S, q, M, has_y, cluster = NULL)
 ```
 
 ## Arguments
@@ -34,6 +34,13 @@ censored_em_louis(blk, E, st_subj, S, q, M, has_y)
 - has_y:
 
   Whether each state's subject has any measurement.
+
+- cluster:
+
+  `NULL`, or each subject's cluster (from `cluster(id)` in the survival
+  formula): the covariance is then the sandwich around the inverse
+  information, with the subjects' expected scores summed within each
+  cluster.
 
 ## Value
 

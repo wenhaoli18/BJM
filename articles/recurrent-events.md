@@ -352,6 +352,12 @@ the whole distribution for each patient.
   them. Covariates built from the patient’s gap history, as in the
   section above, are best left at their observed values, which the
   default does.
+- **Stay lengths that depend on the patient.** Instead of a vector to
+  resample, `stay_lengths` can be a `function(row, k, n)` that draws `n`
+  stay lengths for the patient whose episode `row` has just ended in a
+  readmission (`k` episodes after the open one), for instance from a
+  model of the stay length fit to `events`, so that older patients or
+  later admissions stay longer.
 - **Death, or the end of follow-up, during a stay.** Such a patient was
   not back at risk, so
   [`buildRecurrentEpisodes()`](https://wenhaoli18.github.io/BJM/reference/buildRecurrentEpisodes.md)
@@ -683,11 +689,22 @@ about the patient’s frailty, from the labs.
   the random intercept’s variance corrected for the error of that
   estimate.
 - The stay length is resampled from the data, independently of
-  everything else.
+  everything else, unless you pass `stay_lengths` as a function (see
+  “Things to watch for”).
 - Without a frailty term, the survival sub-model treats a patient’s
   episodes as independent given the covariates, and the standard errors
   in `summary(fit$survival_fit_all)` ignore the correlation between a
-  patient’s episodes and are too small.
+  patient’s episodes and are too small. Add `cluster(id)` to the
+  survival formula,
+  `Surv(gap, event_any) ~ age + episode + cluster(id)`, for standard
+  errors robust to that correlation:
+  [`coxph()`](https://rdrr.io/pkg/survival/man/coxph.html)’s robust
+  ones, a sandwich for the event-type model, and, in
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)’s
+  exact EM, one for the longitudinal sub-model’s fixed effects too, all
+  clustered by patient. The estimates and the predictions do not change.
+  With a frailty term, leave
+  [`cluster()`](https://rdrr.io/pkg/survival/man/cluster.html) out.
 - Checks so far are simulations (kept outside the package): ordinary BJM
   with one discharge per patient; several hospitalizations per patient,
   with and without a patient-level frailty; and the count prediction. In
@@ -704,4 +721,10 @@ about the patient’s frailty, from the labs.
   biomarkers (`trivPenal()`) could not be compared, as it was too slow
   and does not fit labs measured afresh at each discharge. The simulated
   disease is not calibrated to any real one.
-- Nothing here has been checked on real data.
+- [Recurrent events in real
+  data](https://wenhaoli18.github.io/BJM/articles/recurrent-events-colorectal.md)
+  fits the model to 150 patients with metastatic colorectal cancer (new
+  lesions, death and the tumor size) and cross-validates it. There, the
+  tumor size improved the prediction of death about as much as a
+  landmark logistic regression on it did, and no method predicted new
+  lesions much better than chance.

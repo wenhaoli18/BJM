@@ -1,0 +1,259 @@
+# Recurrent events in real data: colorectal cancer
+
+The [recurrent
+events](https://wenhaoli18.github.io/BJM/articles/recurrent-events.md)
+article uses simulated hospital readmissions. This page applies the same
+steps to real data, and checks the predictions by cross-validation.
+
+## The data
+
+The `frailtypack` package has a random subsample of 150 patients of the
+FFCD 2000-05 trial, which compared sequential and combination
+chemotherapy in metastatic colorectal cancer (Ducreux et al., *The
+Lancet Oncology* 12, 1032-44, 2011). For each patient there are:
+
+- `colorectal`: the times at which **new lesions** were found (the
+  recurrent event), and death or the end of follow-up, in years since
+  randomization;
+- `colorectalLongi`: the **tumor size**, the sum of the longest
+  diameters of the target lesions, measured about every two months. It
+  is Box-Cox transformed (with λ = 0.3), and values below the detection
+  limit are set to -3.33.
+
+BJM does not include these data. They belong to `frailtypack` (GPL ≥ 2),
+which you need to install to run this page.
+
+``` r
+
+library(BJM)
+#> Loading required package: survival
+library(survival)
+data(colorectal, colorectalLongi, package = "frailtypack")
+
+events <- data.frame(
+  id = colorectal$id,
+  time = colorectal$time1,
+  status = ifelse(colorectal$state == 1, 2L,                  # death
+                  ifelse(colorectal$new.lesions == 1, 1L, 0L)), # new lesion, or end of follow-up
+  who.PS = colorectal$who.PS                                   # WHO performance status at baseline
+)
+labs <- colorectalLongi[, c("id", "year", "tumor.size")]
+head(events[events$id == 3, ])
+#>   id      time status who.PS
+#> 3  3 0.5245902      1      1
+#> 4  3 0.9207650      1      1
+#> 5  3 0.9424658      2      1
+```
+
+Patient 3 had new lesions found at 0.52 and 0.92 years, and died at
+0.94. After a new lesion the patient stays at risk, so the next episode
+starts at once: there is no hospital stay and no `discharge` column.
+
+## Step 1: episodes
+
+To show a prediction for patients the model has not seen, three patients
+are held out of the fit.
+
+``` r
+
+held_out <- c(20, 31, 32)
+built <- buildRecurrentEpisodes(events[!events$id %in% held_out, ],
+                                labs[!labs$id %in% held_out, ],
+                                time_variable_long = "year")
+#> buildRecurrentEpisodes(): dropped 1 row(s) of `data_long` whose year fell outside every modeled episode (before time 0 or the `lookback` window, inside a hospital stay not covered by `lookback`, or after the subject's recurrent-event process had already ended).
+#> buildRecurrentEpisodes(): 134 row(s) of `data_long` fall exactly on the boundary between two episodes and are kept in both (once as the end of one, once as the start of the next).
+ed <- built$episode_data
+table(episode = ed$episode,
+      ended_by = factor(ed$event_type, 0:1, c("new lesion", "death")), useNA = "ifany")
+#>        ended_by
+#> episode new lesion death <NA>
+#>       1         87    41   19
+#>       2         34    45    8
+#>       3         11    22    1
+#>       4          2     9    0
+#>       5          0     2    0
+```
+
+In this sample, most first episodes end with a new lesion. Later
+episodes more often end with death. Only 28 episodes were still open at
+the end of follow-up. A tumor size measured on the day a new lesion is
+found is kept in both episodes, as the last value of one and the first
+of the next.
+
+## Step 2: fit
+
+With 147 patients, the model is kept small:
+
+- the survival sub-model has the performance status and the episode
+  number;
+- the event type depends on these and on the gap;
+- the tumor size has a random intercept and slope per episode, and its
+  mean depends on the episode number and on the gap.
+
+`cluster(id)` makes the standard errors robust to the correlation
+between a patient’s episodes. It does not change the estimates.
+
+``` r
+
+fit <- fitBJM(built$episode_data, built$long_data,
+              form_marginal_surv = Surv(gap, event_any) ~ who.PS + episode + cluster(id),
+              form_conditional_cr = event_type ~ gap + who.PS + episode,
+              long_sub_fixed = tumor.size ~ time_in_episode + gap + gap:time_in_episode + episode,
+              long_sub_random = ~ time_in_episode | episode_id,
+              time_variable = "time_in_episode")
+fit
+#> 
+#> Backward joint model (fitBJM, exact EM)
+#> 
+#>   253 subjects with an event, 28 censored; event time held constant beyond 3.849
+#>   EM converged after 33 iterations; observed-data log-likelihood -1762.67 (14 parameters)
+#> 
+#> Longitudinal sub-model, fixed effects (maximum likelihood; standard errors robust, clustered by id):
+#> 
+#>   [1] tumor.size
+#>                     estimate std_error
+#> (Intercept)           4.1700    0.2348
+#> time_in_episode      -1.0680    0.2397
+#> gap                  -0.4292    0.1365
+#> episode              -0.5194    0.1236
+#> time_in_episode:gap   0.2242    0.1240
+#> 
+#> Event-type model:
+#> (Intercept)         gap     who.PS1     who.PS2     episode 
+#>     -2.1210      0.3242      0.4566      0.6209      0.8932 
+#> 
+#> predict(x, newdata, prediction_time, horizon) makes dynamic predictions.
+```
+
+What the estimates say:
+
+- **Episode number.** Each new lesion shortens the next episode
+  (`summary(fit$survival_fit_all)` gives a hazard ratio of 1.35 per
+  episode) and makes it more likely to end in death. The tumor size is
+  smaller in later episodes (-0.52 per episode).
+- **The gap.** An episode that will be short starts with a larger tumor
+  size (`gap` -0.43 per year of gap). The tumor size falls during an
+  episode, less steeply in a long one (`time_in_episode:gap` +0.22).
+  This is the information about the coming event that BJM uses.
+
+## Step 3: predict for the held-out patients
+
+Here each held-out patient is seen 3 months after their first new
+lesion, when their second episode is 0.25 years old. Their history is
+built as in the recurrent events article: their events up to now, then a
+row with status 0 at the current time.
+
+``` r
+
+now_of <- sapply(held_out, function(i) events$time[events$id == i][1] + 0.25)
+history_events <- do.call(rbind, lapply(seq_along(held_out), function(j) {
+  ev <- events[events$id == held_out[j] & events$time < now_of[j], ]
+  rbind(ev, data.frame(id = held_out[j], time = now_of[j], status = 0L, who.PS = ev$who.PS[1]))
+}))
+history_labs <- do.call(rbind, lapply(seq_along(held_out), function(j)
+  labs[labs$id == held_out[j] & labs$year <= now_of[j], ]))
+now <- buildRecurrentEpisodes(history_events, history_labs, time_variable_long = "year")
+#> buildRecurrentEpisodes(): 3 row(s) of `data_long` fall exactly on the boundary between two episodes and are kept in both (once as the end of one, once as the start of the next).
+open <- now$long_data[now$long_data$episode == ave(now$long_data$episode, now$long_data$id, FUN = max), ]
+
+risk <- predict(fit, newdata = open, prediction_time = 0.25, horizon = 0.5)
+round(data.frame(new_lesion = risk$risk_prob_1, death = risk$risk_prob_2), 3)
+#>      new_lesion death
+#> 20:2      0.247 0.326
+#> 31:2      0.111 0.148
+#> 32:2      0.309 0.259
+```
+
+These are the risks that the next event, within 6 months, is a new
+lesion or death. The number of new lesions in the next year comes from
+`type = "recurrent_count"`. There are no hospital stays, so
+`stay_lengths` keeps its default of 0.
+
+``` r
+
+count <- predict(fit, newdata = open, prediction_time = 0.25, horizon = 1,
+                 type = "recurrent_count", n_sim = 400, seed = 1)
+count$summary[, c("episode_id", "mean_count", "p_ge1", "p_ge2", "p_death")]
+#>   episode_id mean_count  p_ge1  p_ge2 p_death
+#> 1       20:2      0.395 0.3600 0.0350  0.6625
+#> 2       31:2      0.205 0.1875 0.0175  0.3225
+#> 3       32:2      0.570 0.4650 0.0925  0.6050
+```
+
+What happened to these three patients:
+
+- Patient 32 had a new lesion 2 months later and died within the year.
+- Patient 20 died 11 months later, with no new lesion.
+- Patient 31 had their next new lesion after 7 months.
+
+Three patients cannot show whether the predictions are good. The next
+section checks that.
+
+## How well it predicts: cross-validation
+
+The patients were split into five folds 20 times. The model was fit on
+four folds and made predictions for the fifth. Predictions were made 0,
+3 and 6 months into each episode that was still open, for the next 6
+months. Over the three landmarks this gives 640 predictions per
+repetition, with 134 deaths and 184 new lesions within the window.
+Episodes censored within the window were left out (fewer than 30).
+
+Three methods were compared:
+
+- **BJM**: [`predict()`](https://rdrr.io/r/stats/predict.html) on the
+  fit above, without
+  [`cluster()`](https://rdrr.io/pkg/survival/man/cluster.html), which
+  changes nothing here, and using the tumor sizes measured in the
+  episode so far.
+- **Survival sub-model alone**: the same fit with no tumor sizes, which
+  shows what the biomarker adds.
+- **Landmark logistic regression**: for each outcome, a regression on
+  the last tumor size, the landmark, `who.PS` and `episode`.
+
+The scripts are in `simulations/colorectal-cv` in the package’s source
+repository.
+
+| Mean over 20 repetitions | BJM | survival sub-model alone | landmark logistic |
+|----|----|----|----|
+| **Death within 6 months**: AUC | 0.71 | 0.69 | 0.71 |
+| … Brier score | 0.153 | 0.157 | 0.151 |
+| … calibration slope | 0.83 | 0.75 | 0.81 |
+| … mean predicted risk (observed 0.209) | 0.232 | 0.231 | 0.214 |
+| **New lesion within 6 months**: AUC | 0.55 | 0.57 | 0.56 |
+| … Brier score | 0.207 | 0.204 | 0.206 |
+| … calibration slope | 0.33 | 0.57 | 0.46 |
+| … mean predicted risk (observed 0.287) | 0.268 | 0.262 | 0.286 |
+| **Either event within 6 months**: AUC | 0.63 | 0.62 | 0.63 |
+| … calibration slope | 0.63 | 0.69 | 0.71 |
+
+Between repetitions the AUCs varied by about 0.01 (standard deviation).
+That is only the noise of the split into folds; the sample’s own
+uncertainty is larger, as the bootstrap intervals below show. The table
+shows three things:
+
+- **Death.** The tumor size adds to the survival sub-model: the AUC
+  rises by about 0.03 (95% patient-bootstrap interval of the difference
+  0.02 to 0.06). BJM matches the landmark logistic regression (interval
+  of the difference -0.03 to 0.03).
+- **New lesions.** None of the methods predicts them much better than
+  chance. The size of the existing target lesions says little about when
+  a new lesion appears. BJM’s risks of a new lesion vary too much
+  between patients (calibration slope 0.33): it lets the tumor size move
+  a risk that the tumor size hardly predicts.
+- **Overfitting.** With 150 patients, every method has a calibration
+  slope below 1, so its risks are too extreme. BJM also overestimates
+  the risk of death a little (0.232 against 0.209).
+
+## What this does and does not show
+
+- This is one small sample: 150 patients, about 290 episodes and 120
+  deaths. The differences between the methods are small next to their
+  uncertainty, except for the gain from the tumor size in predicting
+  death.
+- About 4% of the tumor sizes are at the detection limit. They are
+  treated here as measured values.
+- A frailty term (`frailty(id)`, see the recurrent events article) was
+  not part of this check.
+- The calibration slopes are for 6-month risks pooled over landmarks and
+  episodes. They should not be read as the calibration of a model fit to
+  a larger cohort.

@@ -113,6 +113,7 @@ and whose pages give every option and the details of the computation."></head><b
     <li><a class="dropdown-item" href="../articles/censored-subjects.html">Many censored subjects</a></li>
     <li><a class="dropdown-item" href="../articles/interval-censoring.html">Interval-censored events</a></li>
     <li><a class="dropdown-item" href="../articles/recurrent-events.html">Recurrent events</a></li>
+    <li><a class="dropdown-item" href="../articles/recurrent-events-colorectal.html">Recurrent events: colorectal cancer data</a></li>
     <li><a class="dropdown-item" href="../articles/digital-twins.html">Digital twins</a></li>
   </ul></li>
 <li class="nav-item dropdown">
@@ -262,7 +263,9 @@ follow-up (200), and beyond it (100).</p></dd>
 <dt><code>stay_lengths</code></dt>
 <dd><p>(<code>"recurrent_count"</code>) the times from a
 recurrence to the start of the next episode (a discharge, say),
-resampled with replacement; <code>0</code>, the default, for none.</p></dd>
+resampled with replacement; <code>0</code>, the default, for none. Or a
+<code>function(row, k, n)</code> that draws them (see
+<code><a href="predictRecurrentCount.html">predictRecurrentCount</a></code>).</p></dd>
 
 <dt><code>n_sim</code>, <code>max_stages</code></dt>
 <dd><p>(<code>"recurrent_count"</code>) paths

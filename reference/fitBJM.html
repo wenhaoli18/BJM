@@ -321,6 +321,7 @@ survival_fit_all."></head><body>
     <li><a class="dropdown-item" href="../articles/censored-subjects.html">Many censored subjects</a></li>
     <li><a class="dropdown-item" href="../articles/interval-censoring.html">Interval-censored events</a></li>
     <li><a class="dropdown-item" href="../articles/recurrent-events.html">Recurrent events</a></li>
+    <li><a class="dropdown-item" href="../articles/recurrent-events-colorectal.html">Recurrent events: colorectal cancer data</a></li>
     <li><a class="dropdown-item" href="../articles/digital-twins.html">Digital twins</a></li>
   </ul></li>
 <li class="nav-item dropdown">
@@ -553,7 +554,10 @@ the optional event-type model. The event-time variable of
 <code>form_marginal_surv</code> must be the one used in <code>long_sub_fixed</code>.
 <code>Surv(L, R, type = "interval2") ~ covariates</code> for interval-censored
 event times, and <code>+ frailty(id)</code> for a gamma frailty with recurrent
-events (see Description).</p></dd>
+events (see Description). Without a frailty, <code>+ cluster(id)</code> makes
+the standard errors robust to the correlation between a patient's
+episodes: those of the survival sub-model and, with the exact EM, of
+the longitudinal one. The estimates and predictions do not change.</p></dd>
 
 
 <dt id="arg-long-sub-fixed-long-sub-random-biomarker-type">long_sub_fixed, long_sub_random, biomarker_type<a class="anchor" aria-label="anchor" href="#arg-long-sub-fixed-long-sub-random-biomarker-type"></a></dt>

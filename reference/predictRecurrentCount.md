@@ -123,7 +123,12 @@ predictRecurrentCount(
 
   A numeric vector of non-negative stay lengths (the time between a
   recurrence and the discharge that restarts the process), resampled
-  with replacement. `0` (default): none.
+  with replacement. `0` (default): none. Or a `function(row, k, n)`
+  returning `n` non-negative stay lengths for a patient whose episode
+  `row` (a one-row data frame of its covariates; `k` episodes after the
+  open one, so `0` for the open episode) has just ended in a recurrence
+  in `n` of the simulated paths: to draw them from the stays of similar
+  patients, say, or from a model of the stay length.
 
 - n_sim:
 
@@ -247,7 +252,9 @@ extreme.
 The stay length is not part of the backward joint model, so it has to be
 supplied. The default, `0`, means a recurrence takes no time (a tumour
 recurrence, say); for hospitalizations pass observed stay lengths (they
-are resampled with replacement).
+are resampled with replacement), or, when stays differ between patients
+or grow with each admission, a function that draws them (see
+`stay_lengths`).
 
 ## See also
 

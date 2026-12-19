@@ -35,6 +35,7 @@ variance of the complete-data score over each subject's states."></head><body>
     <li><a class="dropdown-item" href="../articles/censored-subjects.html">Many censored subjects</a></li>
     <li><a class="dropdown-item" href="../articles/interval-censoring.html">Interval-censored events</a></li>
     <li><a class="dropdown-item" href="../articles/recurrent-events.html">Recurrent events</a></li>
+    <li><a class="dropdown-item" href="../articles/recurrent-events-colorectal.html">Recurrent events: colorectal cancer data</a></li>
     <li><a class="dropdown-item" href="../articles/digital-twins.html">Digital twins</a></li>
   </ul></li>
 <li class="nav-item dropdown">
@@ -69,7 +70,7 @@ variance of the complete-data score over each subject's states.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">censored_em_louis_glm</span><span class="op">(</span><span class="va">X</span>, <span class="va">d</span>, <span class="va">w</span>, <span class="va">gamma</span>, <span class="va">subj</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">censored_em_louis_glm</span><span class="op">(</span><span class="va">X</span>, <span class="va">d</span>, <span class="va">w</span>, <span class="va">gamma</span>, <span class="va">subj</span>, cluster <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -94,6 +95,13 @@ variance of the complete-data score over each subject's states.</p>
 
 <dt id="arg-subj">subj<a class="anchor" aria-label="anchor" href="#arg-subj"></a></dt>
 <dd><p>Each state's subject.</p></dd>
+
+
+<dt id="arg-cluster">cluster<a class="anchor" aria-label="anchor" href="#arg-cluster"></a></dt>
+<dd><p><code>NULL</code>, or each subject's cluster (from
+<code>cluster(id)</code> in the survival formula): the covariance is then
+the sandwich around the inverse information, with the subjects'
+expected scores summed within each cluster.</p></dd>
 
 </dl></div>
     <div class="section level2">

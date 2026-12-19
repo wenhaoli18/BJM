@@ -567,6 +567,30 @@
   such a patient out. A patient without any measurement is still left
   out, with a warning, and a missing response column is an error.
 
+- Robust standard errors for recurrent episodes: with `cluster(id)` in
+  the survival formula,
+  `Surv(gap, event_any) ~ age + episode + cluster(id)`,
+  [`survivalSub()`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)
+  keeps [`coxph()`](https://rdrr.io/pkg/survival/man/coxph.html)’s
+  robust standard errors and adds a sandwich covariance for the
+  event-type model (`glm_fit$cluster_vcov`), and
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)’s
+  exact EM uses a sandwich for its longitudinal fixed effects and the
+  event-type model it refits too, each clustered by patient. Without it,
+  their standard errors treat a patient’s episodes as independent and
+  are too small. The estimates and predictions do not change;
+  [`print()`](https://rdrr.io/r/base/print.html) says which standard
+  errors are robust.
+  [`cluster()`](https://rdrr.io/pkg/survival/man/cluster.html) and a
+  frailty term together are an error, as the frailty already models the
+  correlation.
+
+- In `predict(type = "recurrent_count")`, `stay_lengths` can be a
+  `function(row, k, n)` that draws the stay lengths for the patient
+  whose episode `row` has just ended in a recurrence, so that the stay
+  can depend on the patient’s covariates and on the episode, instead of
+  being resampled from one pooled vector.
+
 ### Performance
 
 - [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)’s
@@ -731,6 +755,15 @@
   stand-in level at a subject’s single measurement of a biomarker.
 
 ### Documentation
+
+- New article “Recurrent events in real data: colorectal cancer”: the
+  recurrent-event model fit to `frailtypack`’s `colorectal` and
+  `colorectalLongi` data (150 patients of the FFCD 2000-05 trial: new
+  lesions, death and the tumor size), with predictions for held-out
+  patients and a repeated 5-fold cross-validation against the survival
+  sub-model alone and a landmark logistic regression (scripts in
+  `simulations/colorectal-cv`). The data stay in `frailtypack`, which
+  the article needs (`Config/Needs/website`); BJM does not bundle them.
 
 - The recurrent-events article fits its main example with
   [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md), so
