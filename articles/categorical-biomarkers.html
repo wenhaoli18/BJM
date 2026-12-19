@@ -251,7 +251,7 @@ pooled fit, with the largest gradient at its optimum 0.02 or less.)</p>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;   [2] edema</span></span>
 <span><span class="co">#&gt;                       estimate std_error       fmi</span></span>
-<span><span class="co">#&gt; none|controlled        5.10300   0.57930 0.0001445</span></span>
+<span><span class="co">#&gt; none|controlled        5.10300   0.57930 0.0001444</span></span>
 <span><span class="co">#&gt; controlled|persistent  6.81400   0.60150 0.0003177</span></span>
 <span><span class="co">#&gt; age                    0.04163   0.01064 0.0022530</span></span>
 <span><span class="co">#&gt; year                   0.09400   0.02580 0.2184000</span></span>
@@ -403,10 +403,10 @@ biomarker is predicted in one call, continuous and ordinal alike:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">both</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "serBilir" "edema"</span></span>
 <span><span class="va">both</span><span class="op">$</span><span class="va">edema</span><span class="op">$</span><span class="va">Y_density</span></span>
-<span><span class="co">#&gt;               2          4         5</span></span>
-<span><span class="co">#&gt; [1,] 0.83546855 0.02081029 0.0756712</span></span>
-<span><span class="co">#&gt; [2,] 0.14643129 0.21771603 0.3887157</span></span>
-<span><span class="co">#&gt; [3,] 0.01809896 0.76147368 0.5356131</span></span></code></pre></div>
+<span><span class="co">#&gt;               2         4          5</span></span>
+<span><span class="co">#&gt; [1,] 0.83546855 0.0208103 0.07567121</span></span>
+<span><span class="co">#&gt; [2,] 0.14643130 0.2177160 0.38871567</span></span>
+<span><span class="co">#&gt; [3,] 0.01809896 0.7614737 0.53561312</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="plotting-a-patients-predictions">Plotting a patient’s predictions<a class="anchor" aria-label="anchor" href="#plotting-a-patients-predictions"></a>
@@ -434,13 +434,13 @@ cut it at the thresholds, so the draws are categories:</p>
 <code class="sourceCode R"><span><span class="va">sims</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulateTrajectory.html">simulateTrajectory</a></span><span class="op">(</span><span class="va">fit</span>, <span class="va">patient</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">5</span>, <span class="fl">10</span>, <span class="fl">0.5</span><span class="op">)</span>,</span>
 <span>                           n_sim <span class="op">=</span> <span class="fl">300</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">sims</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"sim"</span>, <span class="st">"year"</span>, <span class="st">"serBilir"</span>, <span class="st">"edema"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
-<span><span class="co">#&gt;   sim year serBilir      edema</span></span>
-<span><span class="co">#&gt; 1   1  5.0 1.628568       none</span></span>
-<span><span class="co">#&gt; 2   1  5.5 1.567010       none</span></span>
-<span><span class="co">#&gt; 3   1  6.0 1.698901       none</span></span>
-<span><span class="co">#&gt; 4   1  6.5 2.070443 controlled</span></span>
-<span><span class="co">#&gt; 5   1  7.0 1.863425       none</span></span>
-<span><span class="co">#&gt; 6   1  7.5 2.000646       none</span></span></code></pre></div>
+<span><span class="co">#&gt;   sim year  serBilir      edema</span></span>
+<span><span class="co">#&gt; 1   1  5.0 1.4297572 controlled</span></span>
+<span><span class="co">#&gt; 2   1  5.5 1.1202111 controlled</span></span>
+<span><span class="co">#&gt; 3   1  6.0 1.1243451       none</span></span>
+<span><span class="co">#&gt; 4   1  6.5 0.4043431 controlled</span></span>
+<span><span class="co">#&gt; 5   1  7.0 0.9092041       none</span></span>
+<span><span class="co">#&gt; 6   1  7.5 1.1744789       none</span></span></code></pre></div>
 <p><code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> shows, at each time, the share of the draws still
 event-free in each category:</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">

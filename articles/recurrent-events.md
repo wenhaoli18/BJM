@@ -727,4 +727,7 @@ about the patient’s frailty, from the labs.
   lesions, death and the tumor size) and cross-validates it. There, the
   tumor size improved the prediction of death about as much as a
   landmark logistic regression on it did, and no method predicted new
-  lesions much better than chance.
+  lesions much better than chance. A frailty, `frailty(id)`, improved
+  the prediction of the next event; `frailty_score` added nothing there.
+  For the number of new lesions in a year, a Poisson regression did
+  better than `type = "recurrent_count"`.

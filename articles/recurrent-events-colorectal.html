@@ -395,17 +395,41 @@ overestimates the risk of death a little (0.232 against 0.209).</li>
 </ul>
 </div>
 <div class="section level2">
+<h2 id="two-further-checks">Two further checks<a class="anchor" aria-label="anchor" href="#two-further-checks"></a>
+</h2>
+<p>The same cross-validation, with the scripts in
+<code>simulations/colorectal-cv</code>, also checked two other
+things:</p>
+<ul>
+<li>
+<strong>A frailty helps the next-event prediction.</strong> With
+<code>frailty(id)</code> in the survival sub-model, and each patient’s
+earlier episodes passed to <code><a href="../reference/updateFrailty.html">updateFrailty()</a></code>, the AUC for the
+next event of either kind rose from 0.63 to 0.65. For a new lesion it
+rose from 0.55 to 0.58 (95% patient-bootstrap intervals of both
+differences above 0). Adding <code>frailty_score</code> to the tumor
+size model added nothing, and the event type showed no difference
+between patients beyond <code>episode</code>.</li>
+<li>
+<strong>For the number of new lesions in a year, a Poisson
+regression did better.</strong> It was a regression of the count on the
+last tumor size, <code>who.PS</code> and <code>episode</code>. Its AUC
+for 2 or more new lesions was 0.66, against 0.55 for
+<code>predict(type = "recurrent_count")</code>, with or without a
+frailty. BJM builds the count episode by episode from its prediction of
+how and when each episode ends, and here it predicts new lesions
+poorly.</li>
+</ul>
+</div>
+<div class="section level2">
 <h2 id="what-this-does-and-does-not-show">What this does and does not show<a class="anchor" aria-label="anchor" href="#what-this-does-and-does-not-show"></a>
 </h2>
 <ul>
 <li>This is one small sample: 150 patients, about 290 episodes and 120
 deaths. The differences between the methods are small next to their
-uncertainty, except for the gain from the tumor size in predicting
-death.</li>
+uncertainty, except for those noted above.</li>
 <li>About 4% of the tumor sizes are at the detection limit. They are
 treated here as measured values.</li>
-<li>A frailty term (<code>frailty(id)</code>, see the recurrent events
-article) was not part of this check.</li>
 <li>The calibration slopes are for 6-month risks pooled over landmarks
 and episodes. They should not be read as the calibration of a model fit
 to a larger cohort.</li>

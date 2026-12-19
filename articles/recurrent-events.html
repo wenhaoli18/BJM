@@ -874,7 +874,10 @@ data</a> fits the model to 150 patients with metastatic colorectal
 cancer (new lesions, death and the tumor size) and cross-validates it.
 There, the tumor size improved the prediction of death about as much as
 a landmark logistic regression on it did, and no method predicted new
-lesions much better than chance.</li>
+lesions much better than chance. A frailty, <code>frailty(id)</code>,
+improved the prediction of the next event; <code>frailty_score</code>
+added nothing there. For the number of new lesions in a year, a Poisson
+regression did better than <code>type = "recurrent_count"</code>.</li>
 </ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

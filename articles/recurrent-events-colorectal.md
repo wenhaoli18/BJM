@@ -244,16 +244,34 @@ shows three things:
   slope below 1, so its risks are too extreme. BJM also overestimates
   the risk of death a little (0.232 against 0.209).
 
+## Two further checks
+
+The same cross-validation, with the scripts in
+`simulations/colorectal-cv`, also checked two other things:
+
+- **A frailty helps the next-event prediction.** With `frailty(id)` in
+  the survival sub-model, and each patient’s earlier episodes passed to
+  [`updateFrailty()`](https://wenhaoli18.github.io/BJM/reference/updateFrailty.md),
+  the AUC for the next event of either kind rose from 0.63 to 0.65. For
+  a new lesion it rose from 0.55 to 0.58 (95% patient-bootstrap
+  intervals of both differences above 0). Adding `frailty_score` to the
+  tumor size model added nothing, and the event type showed no
+  difference between patients beyond `episode`.
+- **For the number of new lesions in a year, a Poisson regression did
+  better.** It was a regression of the count on the last tumor size,
+  `who.PS` and `episode`. Its AUC for 2 or more new lesions was 0.66,
+  against 0.55 for `predict(type = "recurrent_count")`, with or without
+  a frailty. BJM builds the count episode by episode from its prediction
+  of how and when each episode ends, and here it predicts new lesions
+  poorly.
+
 ## What this does and does not show
 
 - This is one small sample: 150 patients, about 290 episodes and 120
   deaths. The differences between the methods are small next to their
-  uncertainty, except for the gain from the tumor size in predicting
-  death.
+  uncertainty, except for those noted above.
 - About 4% of the tumor sizes are at the detection limit. They are
   treated here as measured values.
-- A frailty term (`frailty(id)`, see the recurrent events article) was
-  not part of this check.
 - The calibration slopes are for 6-month risks pooled over landmarks and
   episodes. They should not be read as the calibration of a model fit to
   a larger cohort.
