@@ -21,8 +21,21 @@ process_variance <- function(num_i, time_new, bio_i, data_predict_all,
                                                        time_variable, bio_i, time_new, NA,
                                                        long_fit_all)
   if (is.null(patient_data)) return(NA)
-  data_num_i_list <- patient_data$data_num_i_list
+  process_variance_factor(patient_data$data_num_i_list, long_fit_all)
+}
 
+#' Factor a patient's joint longitudinal covariance from their rows
+#'
+#' @description The body of \code{process_variance()}, for rows already
+#' selected by \code{select_patient_longitudinal_data_bio()}.
+#' @param data_num_i_list The patient's rows, one data frame per biomarker.
+#' @param long_fit_all Output of \code{longitudinalSub()}.
+#' @return The result of \code{cov_factor()}.
+#' @keywords internal
+#' @noRd
+process_variance_factor <- function(data_num_i_list, long_fit_all) {
+  lfit <- long_fit_all$lfit
+  n_longitudinal <- length(lfit)
   A_i <- random_effects_design(data_num_i_list, long_fit_all$long_sub_random, long_fit_all$Sigma_fit)
   sigma.longitudinal <- vapply(lfit, function(f) f$sigma, numeric(1))
   Sigma_vector <- unlist(lapply(seq_len(n_longitudinal), function(i)

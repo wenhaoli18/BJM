@@ -94,8 +94,11 @@ compute_bio_shared_step <- function(data_predict_all, long_fit_all, survival_fit
     patient_log_shift(f_y_D_all_infinity[[1]])
   }
 
+  ### cache: what compute_bio_marker_step() prepares for a biomarker, kept
+  ### for its later calls with this `shared` (see bio_density_prepare())
   list(data_predict_all = data_predict_all, survival_variable = survival_variable,
        predict.time.infinity = predict.time.infinity, S_T_all_infinity = S_T_all_infinity,
+       cache = new.env(parent = emptyenv()),
        has_cr = has_cr, D_T_all_infinity = D_T_all_infinity,
        f_y_D_all_infinity = f_y_D_all_infinity, log_shift = log_shift,
        conditionalYTBio_fun = conditionalYTBio_fun, conditionalYDTBio_fun = conditionalYDTBio_fun)
@@ -149,16 +152,42 @@ compute_bio_marker_step <- function(shared, bio_i, long_fit_all, survival_fit_al
     Y_all <- seq_along(Y_labels)
   }
 
+  ### the log densities of the candidate values Y_query: for continuous
+  ### biomarkers each patient's rows, covariance and means are prepared once
+  ### (bio_density_prepare()) and kept in `shared` for every grid this
+  ### biomarker and horizon is evaluated on -- the coarse grid, the final
+  ### grid and each doubling of an "auto" bandcount3
+  log_densities <- function(Y_query) {
+    fun <- if (shared$has_cr) shared$conditionalYDTBio_fun else shared$conditionalYTBio_fun
+    if (!is.null(shared$cache) && (identical(fun, conditionalYDTBio) || identical(fun, conditionalYTBio))) {
+      key <- paste("prep", bio_i, prediction_time + horizon)
+      prep <- shared$cache[[key]]
+      if (is.null(prep)) {
+        prep <- bio_density_prepare(prediction_time + horizon, bio_i, shared$data_predict_all, long_fit_all,
+                                    shared$predict.time.infinity, shared$survival_variable, time_variable,
+                                    survival_variable_all, survival_trans_function,
+                                    event_type_variable = if (shared$has_cr)
+                                      as.character(formula(survival_fit_all$form_conditional_cr)[[2]]))
+        assign(key, prep, envir = shared$cache)
+      }
+      return(bio_density_evaluate(prep, Y_query))
+    }
+    if (shared$has_cr) {
+      fun(Y_query, time_new = prediction_time + horizon, bio_i, shared$data_predict_all, long_fit_all,
+          survival_fit_all, l_i = shared$predict.time.infinity, shared$survival_variable,
+          time_variable, survival_variable_all, survival_trans_function)
+    } else {
+      fun(Y_query, time_new = prediction_time + horizon, bio_i, shared$data_predict_all, long_fit_all,
+          l_i = shared$predict.time.infinity, shared$survival_variable, time_variable,
+          survival_variable_all, survival_trans_function)
+    }
+  }
+
   ### Y_density at the candidate values Y_query (Y_all holds the matching
   ### numeric values), one row per candidate value, one column per patient
   density_on_grid <- function(Y_query, Y_all) {
     if (shared$has_cr) {
-      f_y_D_all_predict = shared$conditionalYDTBio_fun(Y_query, time_new = prediction_time + horizon,
-                                            bio_i, shared$data_predict_all, long_fit_all,
-                                            survival_fit_all,
-                                            l_i = shared$predict.time.infinity, shared$survival_variable,
-                                            time_variable, survival_variable_all,
-                                            survival_trans_function)
+      f_y_D_all_predict = log_densities(Y_query)
 
       # Y_density is filled row-by-row into a pre-allocated matrix rather than
       # grown with rbind() inside the loop: rbind()-in-a-loop reallocates and
@@ -191,11 +220,7 @@ compute_bio_marker_step <- function(shared, bio_i, long_fit_all, survival_fit_al
       }
     } else { #without competing risk
 
-      f_y_D_all_predict = shared$conditionalYTBio_fun(Y_query, time_new = prediction_time + horizon,
-                                            bio_i, shared$data_predict_all, long_fit_all,
-                                            l_i = shared$predict.time.infinity, shared$survival_variable,
-                                            time_variable, survival_variable_all,
-                                            survival_trans_function)
+      f_y_D_all_predict = log_densities(Y_query)
 
       # See the competing-risk branch above for why Y_density is filled into a
       # pre-allocated matrix instead of grown with rbind() in the loop.
