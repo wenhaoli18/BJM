@@ -29,13 +29,20 @@
   During development the function was called `fitImputedBJM()`, which
   still works, with a deprecation warning.
 
-* `predictPlot()`, `riskPlot()`, `performancePlot()`, `calibrationPlot()`,
-  `simulateTrajectory()` and `predictRecurrentCount()` also take a
-  `fitBJM()` fit in place of `long_fit_all`. The fit supplies the survival
-  sub-model, the time variable and the event-time transformations, so
-  `riskPlot(patient, fit, prediction_time = c(2, 3, 4), horizon = 2)` and
-  `performancePlot(data, fit, prediction_time = c(1, 3, 5), horizon = 2)`
-  need nothing else. As for `predict()`, the history passed to
+* `predictPlot()`, `riskPlot()`, `performancePlot()` and
+  `calibrationPlot()` take a `fitBJM()` fit first, then the data, as
+  `predict()` does: `riskPlot(fit, patient, prediction_time = c(2, 3, 4),
+  horizon = 2)` and `performancePlot(fit, data, prediction_time = c(1, 3,
+  5), horizon = 2)`. The fit supplies the survival sub-model, the time
+  variable and the event-time transformations, so their usage shows only
+  the fit, the data, the times and the plot's own options. In
+  `predictPlot()`, `bio_i` chooses the biomarker, and `prediction` and
+  `density` are `TRUE` or `FALSE` (with the sub-models they are still
+  `bio_his`, `bio_pred` and `density`, `NULL` to leave a part out).
+  A call with the data first and the two sub-models, as in 0.3.1, works as
+  before, by position or by name; so does the data first and the fit.
+  `simulateTrajectory()` and `predictRecurrentCount()` take a `fitBJM()`
+  fit in place of `long_fit_all`. As for `predict()`, the history passed to
   `predictPlot()`, `riskPlot()`, `simulateTrajectory()` and
   `predictRecurrentCount()` needs no event-time or event-type column.
   `checkBandcountConvergence(predict, fit, newdata = history, ...)` checks
@@ -44,6 +51,15 @@
   `simulateTrajectory()`, `predictRecurrentCount()` and
   `checkBandcountConvergence()` now use `fitBJM()`, the first on two
   biomarkers, the second on recurrent-event episode data.
+
+* `cmtPlot(type = "individual")` draws one line per patient: every
+  patient, or with `condi_time2event` the patients the conditional mean
+  trajectories are computed from, coloured by `event_type_variable` or
+  `status_variable`, and with `align = "event"` against the time left to
+  the event. It replaces `spaghettiPlot()`, which still works, with a
+  deprecation warning. In `cmtPlot()`, `condi_time2event`,
+  `event_type_variable`, `event_type` and `survival_variable` now default
+  to `NULL`.
 
 * `fitBJM()` fits by exact EM (`method = "em"`, the default): the
   maximum-likelihood fit of the longitudinal sub-model to every subject,

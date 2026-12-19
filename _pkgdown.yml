@@ -56,7 +56,6 @@ reference:
   - predictPlot
   - riskPlot
   - cmtPlot
-  - spaghettiPlot
   - cifPlot
   - performancePlot
   - calibrationPlot

@@ -4,7 +4,7 @@
 #' Evaluates how well the backward joint model's dynamic risk predictions
 #' discriminate and are calibrated, at each of several landmark times. For
 #' each landmark \code{s} in \code{prediction_time}, every subject in
-#' \code{data_predict_all} still event-free at \code{s} gets a predicted risk
+#' \code{newdata} still event-free at \code{s} gets a predicted risk
 #' from \code{\link{predictRisk}}, using only their longitudinal history up
 #' to \code{s}, of an event in \code{(s, s + horizon]}; this is compared with
 #' what actually happened, by
@@ -26,7 +26,7 @@
 #'
 #' Evaluating on the data the sub-models were fit on gives an optimistic
 #' (apparent) performance; pass held-out validation data in
-#' \code{data_predict_all} when available.
+#' \code{newdata} when available.
 #'
 #' @section Interval-censored fits (experimental):
 #' The event is then only
@@ -59,42 +59,40 @@
 #'   error of \code{"model"}. With visits every 3--9 months the Brier score
 #'   was still about 25% too low. Use it as a model-free check of the AUC.
 #'
-#' @param data_predict_all The evaluation data, in the same format as for
-#' \code{\link{predictRisk}}: a list of long-format \code{data.frame}s, one
-#' per longitudinal outcome (or a single \code{data.frame} used for all).
-#' Unlike for \code{predictRisk()}, it must also contain each subject's
-#' observed outcome: the survival time and status variables of
-#' \code{survival_fit_all}'s Cox formula and, with competing risks, the event
-#' type variable of its \code{form_conditional_cr}. The outcome is taken
-#' from the first data frame and is hidden from \code{predictRisk()}.
-#' @param long_fit_all A \code{longitudinalSub.BJM} object from
-#' \code{\link{longitudinalSub}}, or a \code{\link{fitBJM}} fit. A fit
-#' also supplies \code{survival_fit_all}, \code{time_variable},
-#' \code{survival_variable_all} and \code{survival_trans_function}: leave
-#' them out and name the arguments that follow, e.g.
-#' \code{prediction_time = c(1, 3, 5), horizon = 2}. (\code{time_variable}
-#' and the event-time transformations may still be given, if they agree
-#' with the fit's.)
-#' @param survival_fit_all A \code{survivalSub.BJM} object from
-#' \code{\link{survivalSub}}; left out with a \code{fitBJM} fit.
+#' @param fit A \code{\link{fitBJM}} fit. For the two sub-models instead,
+#' see the section on them below.
+#' @param newdata The evaluation data, in long format: a \code{data.frame}
+#' (or a list of them, one per longitudinal outcome) with the variables of
+#' the fit's formulas and each subject's observed outcome: the survival time
+#' and status variables of the survival sub-model's Cox formula and, with
+#' competing risks, the event type variable of its \code{form_conditional_cr}.
+#' The outcome is taken from the first data frame and is hidden from the
+#' predictions.
 #' @param prediction_time A vector of landmark times.
 #' @param horizon The prediction horizon (a single positive number): the
 #' window after each landmark in which events are counted.
-#' @param time_variable The name of the time variable in the linear mixed
-#' models; taken from a \code{fitBJM} fit.
-#' @param survival_variable_all,survival_trans_function As for
-#' \code{\link{predictRisk}}; taken from a \code{fitBJM} fit.
 #' @param bandcount1,bandcount2 As for \code{\link{predictRisk}}; passed to
 #' it at each landmark. \code{"auto"} (the default) re-tunes them in every
 #' call, which over a whole cohort is several times slower than fixed values
 #' (about 10 times for 160 patients in \code{pbc3}): for a large evaluation,
 #' choose them once on a few patients with
 #' \code{\link{checkBandcountConvergence}} and pass the numbers.
-#' @param interval_method Only for an interval-censored
-#' \code{survival_fit_all}: \code{"model"} (default) or \code{"ipcw"}; see
-#' Description. For an interval-censored fit, \code{data_predict_all} must
+#' @param interval_method Only for an interval-censored fit: \code{"model"}
+#' (default) or \code{"ipcw"}; see the section on such fits. For an
+#' interval-censored fit, \code{newdata} must
 #' contain the interval columns of \code{form_marginal_surv} (and the event
 #' type) instead of a survival time and status.
+#'
+#' @param ... Only for a call with the sub-models; see the section on them.
+#' @section The two sub-models:
+#' The plot can also be drawn from the two sub-models, fitted with
+#' \code{\link{survivalSub}} and \code{\link{longitudinalSub}}, by the call
+#' of earlier versions, with the data first:
+#' \code{performancePlot(data_predict_all, long_fit_all, survival_fit_all,
+#' prediction_time, horizon, time_variable, survival_variable_all,
+#' survival_trans_function, bandcount1, bandcount2, interval_method)}, where
+#' \code{time_variable}, \code{survival_variable_all} and
+#' \code{survival_trans_function} are as for \code{\link{predictRisk}}.
 #'
 #' @return A \code{ggplot} object with one panel per measure, the landmark
 #' time on the horizontal axis. Its \code{data} element is a
@@ -113,12 +111,26 @@
 #'
 #' # apparent performance on the fitting data, 2-year window; fixed
 #' # bandcounts, as over a whole cohort "auto" is slow
-#' performancePlot(pbc3, fit, prediction_time = c(1, 3, 5), horizon = 2,
+#' performancePlot(fit, pbc3, prediction_time = c(1, 3, 5), horizon = 2,
 #'                 bandcount1 = 40, bandcount2 = 160)
 #' }
 #'
 #' @export
-performancePlot <- function(data_predict_all, long_fit_all, survival_fit_all, prediction_time,
+performancePlot <- function(fit, newdata, prediction_time, horizon,
+                            interval_method = c("model", "ipcw"),
+                            bandcount1 = "auto", bandcount2 = "auto", ...) {
+  if (!fit_first(missing(fit), fit)) {
+    return(submodel_form(performancePlot_submodels, sys.call(), parent.frame()))
+  }
+  performancePlot_submodels(newdata, fit, prediction_time = prediction_time, horizon = horizon,
+                            bandcount1 = bandcount1, bandcount2 = bandcount2,
+                            interval_method = interval_method, ...)
+}
+
+#' performancePlot() with the data first, then the sub-models or a fit: the
+#' signature of BJM 0.3.1
+#' @noRd
+performancePlot_submodels <- function(data_predict_all, long_fit_all, survival_fit_all, prediction_time,
                             horizon, time_variable, survival_variable_all, survival_trans_function,
                             bandcount1 = "auto", bandcount2 = "auto",
                             interval_method = c("model", "ipcw")) {
@@ -188,6 +200,13 @@ performancePlot <- function(data_predict_all, long_fit_all, survival_fit_all, pr
 #' event-free at \code{s}, with their history up to \code{s} and their
 #' outcome hidden.
 #' @inheritParams performancePlot
+#' @param data_predict_all The evaluation data: a list of long-format
+#' \code{data.frame}s, one per longitudinal outcome (or a single
+#' \code{data.frame} used for all), with each subject's observed outcome.
+#' The outcome is taken from the first data frame and is hidden from
+#' \code{predictRisk()}.
+#' @param time_variable,survival_variable_all,survival_trans_function As for
+#' \code{\link{predictRisk}}.
 #' @param long_fit_all,survival_fit_all The two sub-models (a
 #' \code{fitBJM} fit has been taken apart by the caller).
 #' @param time_variable,survival_variable_all,survival_trans_function As

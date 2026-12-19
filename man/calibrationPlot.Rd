@@ -5,51 +5,32 @@
 \title{Plot calibration of dynamic risk predictions}
 \usage{
 calibrationPlot(
-  data_predict_all,
-  long_fit_all,
-  survival_fit_all,
+  fit,
+  newdata,
   prediction_time,
   horizon,
-  time_variable,
-  survival_variable_all,
-  survival_trans_function,
   n_groups = 10,
   bandcount1 = "auto",
-  bandcount2 = "auto"
+  bandcount2 = "auto",
+  ...
 )
 }
 \arguments{
-\item{data_predict_all}{The evaluation data, in the same format as for
-\code{\link{predictRisk}}: a list of long-format \code{data.frame}s, one
-per longitudinal outcome (or a single \code{data.frame} used for all).
-Unlike for \code{predictRisk()}, it must also contain each subject's
-observed outcome: the survival time and status variables of
-\code{survival_fit_all}'s Cox formula and, with competing risks, the event
-type variable of its \code{form_conditional_cr}. The outcome is taken
-from the first data frame and is hidden from \code{predictRisk()}.}
+\item{fit}{A \code{\link{fitBJM}} fit. For the two sub-models instead,
+see the section on them below.}
 
-\item{long_fit_all}{A \code{longitudinalSub.BJM} object from
-\code{\link{longitudinalSub}}, or a \code{\link{fitBJM}} fit. A fit
-also supplies \code{survival_fit_all}, \code{time_variable},
-\code{survival_variable_all} and \code{survival_trans_function}: leave
-them out and name the arguments that follow, e.g.
-\code{prediction_time = c(1, 3, 5), horizon = 2}. (\code{time_variable}
-and the event-time transformations may still be given, if they agree
-with the fit's.)}
-
-\item{survival_fit_all}{A \code{survivalSub.BJM} object from
-\code{\link{survivalSub}}; left out with a \code{fitBJM} fit.}
+\item{newdata}{The evaluation data, in long format: a \code{data.frame}
+(or a list of them, one per longitudinal outcome) with the variables of
+the fit's formulas and each subject's observed outcome: the survival time
+and status variables of the survival sub-model's Cox formula and, with
+competing risks, the event type variable of its \code{form_conditional_cr}.
+The outcome is taken from the first data frame and is hidden from the
+predictions.}
 
 \item{prediction_time}{A vector of landmark times.}
 
 \item{horizon}{The prediction horizon (a single positive number): the
 window after each landmark in which events are counted.}
-
-\item{time_variable}{The name of the time variable in the linear mixed
-models; taken from a \code{fitBJM} fit.}
-
-\item{survival_variable_all, survival_trans_function}{As for
-\code{\link{predictRisk}}; taken from a \code{fitBJM} fit.}
 
 \item{n_groups}{Number of risk groups per landmark. Default \code{10}
 (deciles); fewer groups give more stable observed risks in small data.}
@@ -60,6 +41,8 @@ call, which over a whole cohort is several times slower than fixed values
 (about 10 times for 160 patients in \code{pbc3}): for a large evaluation,
 choose them once on a few patients with
 \code{\link{checkBandcountConvergence}} and pass the numbers.}
+
+\item{...}{Only for a call with the sub-models; see the section on them.}
 }
 \value{
 A \code{ggplot} object with one panel per landmark (and, with
@@ -72,7 +55,7 @@ group) and \code{n_cases} (events of that type observed in the window).
 \description{
 Checks whether the predicted risks are numerically right, not just well
 ranked. At each landmark \code{s} in \code{prediction_time}, every subject
-in \code{data_predict_all} still event-free at \code{s} gets a predicted
+in \code{newdata} still event-free at \code{s} gets a predicted
 risk from \code{\link{predictRisk}} of an event in
 \code{(s, s + horizon]}, using only their longitudinal history up to
 \code{s}. The subjects are split into \code{n_groups} groups of about
@@ -87,7 +70,7 @@ it that it underestimates it.
 
 Evaluating on the data the sub-models were fit on gives an optimistic
 (apparent) calibration; pass held-out validation data in
-\code{data_predict_all} when available.
+\code{newdata} when available.
 
 For an \strong{interval-censored} fit (experimental), the observed risk
 of a group is a nonparametric (Turnbull-type) estimate from the
@@ -106,6 +89,18 @@ model's own posterior was more precise, but followed the predictions of
 a deliberately miscalibrated model instead of the truth, so it is not
 offered.
 }
+\section{The two sub-models}{
+
+The plot can also be drawn from the two sub-models, fitted with
+\code{\link{survivalSub}} and \code{\link{longitudinalSub}}, by the call
+of earlier versions, with the data first:
+\code{calibrationPlot(data_predict_all, long_fit_all, survival_fit_all,
+prediction_time, horizon, time_variable, survival_variable_all,
+survival_trans_function, n_groups, bandcount1, bandcount2)}, where
+\code{time_variable}, \code{survival_variable_all} and
+\code{survival_trans_function} are as for \code{\link{predictRisk}}.
+}
+
 \examples{
 \donttest{
 data(pbc3)
@@ -115,7 +110,7 @@ fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + s
               long_sub_random = ~ year | id, time_variable = "year")
 
 # apparent calibration on the fitting data: 3-year landmark, 2-year window
-calibrationPlot(pbc3, fit, prediction_time = 3, horizon = 2, n_groups = 5)
+calibrationPlot(fit, pbc3, prediction_time = 3, horizon = 2, n_groups = 5)
 }
 
 }

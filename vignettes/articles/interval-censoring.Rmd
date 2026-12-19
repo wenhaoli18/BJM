@@ -246,9 +246,7 @@ within their own interval.
 
 ```{r performance, fig.height = 3.5, fig.alt = "Time-dependent AUC and Brier score at landmark times 2, 4 and 6, model-based."}
 evaluation <- merge(study$long, study$surv[, c("id", "L", "R")], by = "id")
-performancePlot(evaluation, fit$long_fit_all, fit$survival_fit_all,
-                prediction_time = c(2, 4, 6), horizon = 2, time_variable = "year",
-                survival_variable_all = NULL, survival_trans_function = NULL,
+performancePlot(fit, evaluation, prediction_time = c(2, 4, 6), horizon = 2,
                 bandcount1 = 20, bandcount2 = 40)
 ```
 
@@ -268,9 +266,7 @@ the intervals and left-truncated at each subject's last visit, so it
 targets the same quantity `predictRisk()` predicts:
 
 ```{r calibration, fig.height = 4, fig.alt = "Calibration plot: mean predicted risk against the nonparametric observed risk in four risk groups, at landmarks 2 and 4."}
-calibrationPlot(evaluation, fit$long_fit_all, fit$survival_fit_all,
-                prediction_time = c(2, 4), horizon = 2, time_variable = "year",
-                survival_variable_all = NULL, survival_trans_function = NULL,
+calibrationPlot(fit, evaluation, prediction_time = c(2, 4), horizon = 2,
                 n_groups = 4, bandcount1 = 20, bandcount2 = 40)
 ```
 

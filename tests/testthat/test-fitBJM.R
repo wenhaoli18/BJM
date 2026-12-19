@@ -227,13 +227,16 @@ test_that("predictPlot, riskPlot, performancePlot and calibrationPlot take a fit
   patient <- pbc3[pbc3$id == 2, ]
 
   # the same plots as from the sub-models and the fit's settings
-  a <- riskPlot(patient, fit, prediction_time = c(2, 3), bio_i = 1, horizon = 2,
+  a <- riskPlot(fit, patient, prediction_time = c(2, 3), horizon = 2, bio_i = 1,
                 bandcount1 = 10, bandcount2 = 20)
+  # the data first, as before the fit came first, still works
+  expect_equal(built(a), built(riskPlot(patient, fit, prediction_time = c(2, 3), bio_i = 1, horizon = 2,
+                                        bandcount1 = 10, bandcount2 = 20)))
   b <- riskPlot(patient, lf, sf, prediction_time = c(2, 3), bio_i = 1, horizon = 2, time_variable = "year",
                 survival_variable_all = trans$survival_variable_all,
                 survival_trans_function = trans$survival_trans_function, bandcount1 = 10, bandcount2 = 20)
   expect_equal(built(a), built(b))
-  a <- predictPlot(patient, fit, prediction_time = 3, horizon = c(1, 2), bio_his = 1, bio_pred = 1,
+  a <- predictPlot(fit, patient, prediction_time = 3, horizon = c(1, 2), bio_i = 1,
                    bandcount1 = 10, bandcount2 = 20, bandcount3 = 50)
   b <- predictPlot(patient, lf, sf, prediction_time = 3, horizon = c(1, 2), time_variable = "year",
                    survival_variable_all = trans$survival_variable_all,
@@ -246,43 +249,49 @@ test_that("predictPlot, riskPlot, performancePlot and calibrationPlot take a fit
   unknown <- history
   unknown$years <- NA_real_
   unknown$status4 <- NA_real_
-  a <- riskPlot(history, fit, prediction_time = c(2, 3), bio_i = 2, horizon = 2,
+  a <- riskPlot(fit, history, prediction_time = c(2, 3), bio_i = 2, horizon = 2,
                 bandcount1 = 10, bandcount2 = 20)
   b <- riskPlot(unknown, lf, sf, prediction_time = c(2, 3), bio_i = 2, horizon = 2, time_variable = "year",
                 survival_variable_all = trans$survival_variable_all,
                 survival_trans_function = trans$survival_trans_function, bandcount1 = 10, bandcount2 = 20)
   expect_equal(built(a), built(b))
-  expect_s3_class(predictPlot(history, fit, prediction_time = 3, horizon = 1, bandcount1 = 10,
-                              bandcount2 = 20, bio_pred = NULL), "ggplot")
+  expect_s3_class(predictPlot(fit, history, prediction_time = 3, horizon = 1, bandcount1 = 10,
+                              bandcount2 = 20, prediction = FALSE), "ggplot")
+  expect_error(predictPlot(fit, history, prediction_time = 3, prediction = NULL), "TRUE or FALSE")
 
   ev <- pbc3[pbc3$id %in% unique(pbc3$id)[1:80], ]
   # (too few transplantations among 80 subjects for every AUC)
-  a <- suppressMessages(performancePlot(ev, fit, prediction_time = c(1, 3), horizon = 2,
+  a <- suppressMessages(performancePlot(fit, ev, prediction_time = c(1, 3), horizon = 2,
                                         bandcount1 = 10, bandcount2 = 20))
+  # with the fit first, the arguments can also be given by position
+  expect_equal(a$data, suppressMessages(performancePlot(fit, ev, c(1, 3), 2, "model", 10, 20))$data)
   b <- suppressMessages(performancePlot(ev, lf, sf, c(1, 3), 2, "year", trans$survival_variable_all,
                                         trans$survival_trans_function, bandcount1 = 10, bandcount2 = 20))
   expect_equal(a$data, b$data)
-  a <- calibrationPlot(ev, fit, prediction_time = 3, horizon = 2, n_groups = 3, bandcount1 = 10, bandcount2 = 20)
+  a <- calibrationPlot(fit, ev, prediction_time = 3, horizon = 2, n_groups = 3, bandcount1 = 10, bandcount2 = 20)
   b <- calibrationPlot(ev, lf, sf, 3, 2, "year", trans$survival_variable_all, trans$survival_trans_function,
                        n_groups = 3, bandcount1 = 10, bandcount2 = 20)
   expect_equal(a$data, b$data)
 
   # settings that agree with the fit's may be given, the transformations rebuilt included
   t2 <- survivalTrans(c(1, 3, 5, 7))
-  b <- calibrationPlot(ev, fit, prediction_time = 3, horizon = 2, time_variable = "year",
+  b <- calibrationPlot(fit, ev, prediction_time = 3, horizon = 2, time_variable = "year",
                        survival_variable_all = t2$survival_variable_all,
                        survival_trans_function = t2$survival_trans_function,
                        n_groups = 3, bandcount1 = 10, bandcount2 = 20)
   expect_equal(a$data, b$data)
-  # others are errors: the third argument is survival_fit_all, which the fit supplies
+  # others are errors: with the data first, the third argument is
+  # survival_fit_all, which the fit supplies
   expect_error(performancePlot(ev, fit, c(1, 3), 2), "leave it out and name the other arguments")
   expect_error(riskPlot(patient, fit, sf, prediction_time = 3, horizon = 2), "leave it out")
-  expect_error(performancePlot(ev, fit, prediction_time = 3, horizon = 2, time_variable = "years"),
+  expect_error(riskPlot(fit, patient, prediction_time = 3, horizon = 2, survival_fit_all = sf),
+               "riskPlot\\(fit, data")
+  expect_error(performancePlot(fit, ev, prediction_time = 3, horizon = 2, time_variable = "years"),
                "`time_variable` differs from the fit's")
-  expect_error(calibrationPlot(ev, fit, prediction_time = 3, horizon = 2,
+  expect_error(calibrationPlot(fit, ev, prediction_time = 3, horizon = 2,
                                survival_variable_all = list("Tyears1")),
                "`survival_variable_all` differs from the fit's")
-  expect_error(predictPlot(patient, fit, prediction_time = 3, horizon = 1,
+  expect_error(predictPlot(fit, patient, prediction_time = 3, horizon = 1,
                            survival_trans_function = t2$survival_trans_function[c(2, 1, 3, 4)]),
                "`survival_trans_function` differs from the fit's")
   expect_error(riskPlot(patient, list(lfit = 1), prediction_time = 3, horizon = 2),

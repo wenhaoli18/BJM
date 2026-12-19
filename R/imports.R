@@ -17,7 +17,7 @@ utils::globalVariables(c(
   "predMode", "predQuan1", "predQuan2", "predQuan3", "predQuan4",
   "predQuan5", "predQuan6", "predQuan7", "predQuan8", "predQuan9",
   "Plot_p1",
-  ### spaghettiPlot()/cifPlot() aes() columns
+  ### cmtPlot(type = "individual")/cifPlot() aes() columns
   "x", "y", "id", "group", "cif", "lower", "upper", "event", "curve", "hue",
   ### plot methods for longitudinalSub/survivalSub/predictLongitudinal results
   "fitted", "resid", "biomarker", "panel", "value", "row", "col", "hazard", "strata",

@@ -103,27 +103,58 @@ test_that("predictPlot() and riskPlot() plot an ordinal biomarker's history", {
   render_ok(p)
 })
 
-test_that("spaghettiPlot() draws baseline- and event-aligned trajectories", {
-  p <- spaghettiPlot(pbc3, "serBilir", "year", event_type_variable = "status2")
+test_that("cmtPlot(type = \"individual\") draws baseline- and event-aligned trajectories", {
+  p <- cmtPlot(pbc3, bio_variable = "serBilir", time_variable = "year",
+               event_type_variable = "status2", type = "individual")
   render_ok(p)
   expect_equal(nrow(p$data), sum(!is.na(pbc3$serBilir)))
 
-  p <- spaghettiPlot(pbc3, "serBilir", "year", survival_variable = "years",
-                     event_type_variable = "status2", align = "event", smooth = FALSE)
+  p <- cmtPlot(pbc3, bio_variable = "serBilir", time_variable = "year", survival_variable = "years",
+               event_type_variable = "status2", type = "individual", align = "event", smooth = FALSE)
   render_ok(p)
   expect_true(all(p$data$x >= 0))
 
   set.seed(1)
-  p <- spaghettiPlot(pbc3, "albumin", "year", n_subjects = 10)
+  p <- cmtPlot(pbc3, bio_variable = "albumin", time_variable = "year", type = "individual",
+               n_subjects = 10)
   render_ok(p)
   expect_equal(length(unique(p$data$id)), 10)
 })
 
-test_that("spaghettiPlot() validates its inputs", {
-  expect_error(spaghettiPlot(pbc3, "serBilir", "year", align = "event"), "survival_variable")
-  expect_error(spaghettiPlot(pbc3, "serBilir", "year", event_type_variable = "ascites"),
-               "constant within each subject")
-  expect_error(spaghettiPlot(pbc3, "not_a_column", "year"), "not_a_column")
+test_that("cmtPlot(type = \"individual\") draws the patients behind the mean trajectories", {
+  # without competing risks: an event in (4, 5]
+  p <- cmtPlot(pbc3, condi_time2event = 5, bio_variable = "serBilir", time_variable = "year",
+               survival_variable = "years", status_variable = "status3", type = "individual")
+  render_ok(p)
+  first <- pbc3[!duplicated(pbc3$id), ]
+  expected <- first$id[first$years > 4 & first$years <= 5 & first$status3 == 1]
+  expect_setequal(unique(p$data$id), as.character(expected))
+  # with competing risks: the event types asked for, coloured by type
+  d <- pbc3[!is.na(pbc3$status4), ]
+  p <- cmtPlot(d, condi_time2event = 5, event_type_variable = "status4", event_type = c("0", "1"),
+               bio_variable = "albumin", time_variable = "year", survival_variable = "years",
+               type = "individual", event_window = 2)
+  render_ok(p)
+  expect_setequal(levels(droplevels(p$data$group)), c("0", "1"))
+})
+
+test_that("cmtPlot(type = \"individual\") validates its inputs", {
+  expect_error(cmtPlot(pbc3, bio_variable = "serBilir", time_variable = "year", type = "individual",
+                       align = "event"), "survival_variable")
+  expect_error(cmtPlot(pbc3, bio_variable = "serBilir", time_variable = "year", type = "individual",
+                       event_type_variable = "ascites"), "constant within each subject")
+  expect_error(cmtPlot(pbc3, bio_variable = "not_a_column", time_variable = "year", type = "individual"),
+               "not_a_column")
+  expect_error(cmtPlot(pbc3, bio_variable = "serBilir", time_variable = "year"),
+               "survival_variable")
+})
+
+test_that("spaghettiPlot() is deprecated and gives cmtPlot(type = \"individual\")", {
+  expect_warning(old <- spaghettiPlot(pbc3, "serBilir", "year", event_type_variable = "status2"),
+                 "deprecated")
+  new <- cmtPlot(pbc3, bio_variable = "serBilir", time_variable = "year",
+                 event_type_variable = "status2", type = "individual")
+  expect_equal(old$data, new$data)
 })
 
 test_that("cifPlot() matches 1 - Kaplan-Meier for a single event type", {

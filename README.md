@@ -71,7 +71,7 @@ bio <- predict(fit, newdata = history, prediction_time = 5, horizon = 1,
 bio$Y_predict
 
 ## 3. Plot their serum bilirubin and risks within 2 years of landmarks 2, 3, 4
-riskPlot(pbc3[pbc3$id == 2, ], fit, prediction_time = c(2, 3, 4), horizon = 2, bio_i = 1)
+riskPlot(fit, pbc3[pbc3$id == 2, ], prediction_time = c(2, 3, 4), horizon = 2, bio_i = 1)
 ```
 
 The longitudinal sub-model `f(Y | T)` has the event time `T` as a
@@ -102,9 +102,10 @@ formula itself (`I(exp(-years / 5))`, `ns(years, knots = c(2, 5))`, or
 `backwardTimeBasis()` for terms in the time left to the event).
 
 `predictPlot()` and `riskPlot()` visualize these predictions for a
-single patient; `cmtPlot()` plots observed longitudinal trajectories
-stratified by eventual outcome, `spaghettiPlot()` draws every subject's
-trajectory (optionally aligned at the event time), and `cifPlot()` plots
+single patient, taking the fit first as `predict()` does; `cmtPlot()`
+plots observed longitudinal trajectories stratified by eventual outcome,
+as means or, with `type = "individual"`, one line per subject (optionally
+aligned at the event time), and `cifPlot()` plots
 the cumulative incidence of each event type. `plot()` works on the
 fitted sub-models and on `predictLongitudinal()` results, for model
 diagnostics and predicted biomarker distributions, and `performancePlot()`

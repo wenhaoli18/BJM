@@ -3,7 +3,7 @@
 #' @description
 #' Checks whether the predicted risks are numerically right, not just well
 #' ranked. At each landmark \code{s} in \code{prediction_time}, every subject
-#' in \code{data_predict_all} still event-free at \code{s} gets a predicted
+#' in \code{newdata} still event-free at \code{s} gets a predicted
 #' risk from \code{\link{predictRisk}} of an event in
 #' \code{(s, s + horizon]}, using only their longitudinal history up to
 #' \code{s}. The subjects are split into \code{n_groups} groups of about
@@ -18,7 +18,7 @@
 #'
 #' Evaluating on the data the sub-models were fit on gives an optimistic
 #' (apparent) calibration; pass held-out validation data in
-#' \code{data_predict_all} when available.
+#' \code{newdata} when available.
 #'
 #' For an \strong{interval-censored} fit (experimental), the observed risk
 #' of a group is a nonparametric (Turnbull-type) estimate from the
@@ -38,6 +38,15 @@
 #' offered.
 #'
 #' @inheritParams performancePlot
+#' @section The two sub-models:
+#' The plot can also be drawn from the two sub-models, fitted with
+#' \code{\link{survivalSub}} and \code{\link{longitudinalSub}}, by the call
+#' of earlier versions, with the data first:
+#' \code{calibrationPlot(data_predict_all, long_fit_all, survival_fit_all,
+#' prediction_time, horizon, time_variable, survival_variable_all,
+#' survival_trans_function, n_groups, bandcount1, bandcount2)}, where
+#' \code{time_variable}, \code{survival_variable_all} and
+#' \code{survival_trans_function} are as for \code{\link{predictRisk}}.
 #' @param n_groups Number of risk groups per landmark. Default \code{10}
 #' (deciles); fewer groups give more stable observed risks in small data.
 #'
@@ -57,11 +66,24 @@
 #'               long_sub_random = ~ year | id, time_variable = "year")
 #'
 #' # apparent calibration on the fitting data: 3-year landmark, 2-year window
-#' calibrationPlot(pbc3, fit, prediction_time = 3, horizon = 2, n_groups = 5)
+#' calibrationPlot(fit, pbc3, prediction_time = 3, horizon = 2, n_groups = 5)
 #' }
 #'
 #' @export
-calibrationPlot <- function(data_predict_all, long_fit_all, survival_fit_all, prediction_time,
+calibrationPlot <- function(fit, newdata, prediction_time, horizon, n_groups = 10,
+                            bandcount1 = "auto", bandcount2 = "auto", ...) {
+  if (!fit_first(missing(fit), fit)) {
+    return(submodel_form(calibrationPlot_submodels, sys.call(), parent.frame()))
+  }
+  calibrationPlot_submodels(newdata, fit, prediction_time = prediction_time, horizon = horizon,
+                            n_groups = n_groups, bandcount1 = bandcount1,
+                            bandcount2 = bandcount2, ...)
+}
+
+#' calibrationPlot() with the data first, then the sub-models or a fit: the
+#' signature of BJM 0.3.1
+#' @noRd
+calibrationPlot_submodels <- function(data_predict_all, long_fit_all, survival_fit_all, prediction_time,
                             horizon, time_variable, survival_variable_all, survival_trans_function,
                             n_groups = 10, bandcount1 = "auto", bandcount2 = "auto") {
   if (inherits(long_fit_all, "fitBJM")) {

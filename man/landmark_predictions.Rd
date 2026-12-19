@@ -19,14 +19,11 @@ landmark_predictions(
 )
 }
 \arguments{
-\item{data_predict_all}{The evaluation data, in the same format as for
-\code{\link{predictRisk}}: a list of long-format \code{data.frame}s, one
-per longitudinal outcome (or a single \code{data.frame} used for all).
-Unlike for \code{predictRisk()}, it must also contain each subject's
-observed outcome: the survival time and status variables of
-\code{survival_fit_all}'s Cox formula and, with competing risks, the event
-type variable of its \code{form_conditional_cr}. The outcome is taken
-from the first data frame and is hidden from \code{predictRisk()}.}
+\item{data_predict_all}{The evaluation data: a list of long-format
+\code{data.frame}s, one per longitudinal outcome (or a single
+\code{data.frame} used for all), with each subject's observed outcome.
+The outcome is taken from the first data frame and is hidden from
+\code{predictRisk()}.}
 
 \item{long_fit_all, survival_fit_all}{The two sub-models (a
 \code{fitBJM} fit has been taken apart by the caller).}

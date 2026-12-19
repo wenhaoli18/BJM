@@ -243,14 +243,14 @@ type as the horizon increases (event type 1 is death, event type 2
 transplantation).
 
 ```{r predict-plot, message = FALSE, warning = FALSE, fig.width = 10, fig.height = 5.5, fig.alt = "Prediction plot for patient 2 at year 5: the observed bilirubin history up to year 5, the predicted future bilirubin with widening uncertainty bands from year 5 to 8, and the predicted risk of the two event types growing with the horizon, death to about 0.19 by year 8 and transplantation staying near 0."}
-predictPlot(patient, fit, prediction_time = 5, horizon = seq(0, 3, 0.5))
+predictPlot(fit, patient, prediction_time = 5, horizon = seq(0, 3, 0.5))
 ```
 
 `riskPlot()` instead fixes the window, here one year, and moves the landmark,
 so each risk uses more of the history:
 
 ```{r risk-plot, message = FALSE, warning = FALSE, fig.width = 10, fig.height = 5.5, fig.alt = "Patient 2's bilirubin history from year 0 to 5 together with the predicted one-year risks of the two event types at landmarks 1 to 5; the risk of death rises slowly as bilirubin increases, and the transplantation risk stays near 0."}
-riskPlot(patient, fit, prediction_time = c(1, 2, 3, 4, 5), bio_i = 1, horizon = 1)
+riskPlot(fit, patient, prediction_time = c(1, 2, 3, 4, 5), horizon = 1, bio_i = 1)
 ```
 
 ## Step 5: simulated futures with `simulateTrajectory()`
