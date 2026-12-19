@@ -30,13 +30,18 @@ prediction time $`t`$ and shows:
 
 | Panel | BJM function |
 |----|----|
-| Cumulative risk of the event in $`(t, t + h]`$ for $`h`$ up to the window | [`predict()`](https://rdrr.io/r/stats/predict.html) |
+| Cumulative risk of the event in $`(t, t + h]`$ for $`h`$ up to the window | `predict(type = "event_time_distribution")` |
 | Predicted mean and 95% interval of each biomarker at the end of the window | `predict(type = "longitudinal")` |
 | Observed history and predicted future trajectory of each biomarker | `predict(type = "longitudinal")` |
 
 The biomarker predictions are conditional on the patient still being
 event-free at each future time. This is the quantity the backward joint
 model predicts jointly with the event risk.
+
+The prediction time can be at most year 14, before the end of follow-up
+in `pbc3` (14.3 years). When the window goes past the end of follow-up,
+the risk plot marks that year with a dotted line, and a note says that
+the predictions after it are extrapolated.
 
 ## Uploading a patient
 

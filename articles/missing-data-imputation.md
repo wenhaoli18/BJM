@@ -438,7 +438,7 @@ imputed_miwae <- imputeLongitudinal(events, fixed, random, time_variable = "year
 fits_miwae <- lapply(imputed_miwae$data_fit_all_list, function(d) longitudinalSub(d, fixed, random))
 round(summarise(poolLongitudinalSub(fits_miwae)$long_fit_all), 3)
 #> albumin_intercept_var    albumin_event_time        cor_intercepts 
-#>                 0.046                -0.966                -0.299
+#>                 0.046                -0.963                -0.290
 ```
 
 ## Things to watch for

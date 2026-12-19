@@ -131,7 +131,7 @@ and shows:</p>
 for
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>h</mi><annotation encoding="application/x-tex">h</annotation></semantics></math>
 up to the window</td>
-<td><code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code></td>
+<td><code>predict(type = "event_time_distribution")</code></td>
 </tr>
 <tr class="even">
 <td>Predicted mean and 95% interval of each biomarker at the end of the
@@ -148,6 +148,10 @@ biomarker</td>
 <p>The biomarker predictions are conditional on the patient still being
 event-free at each future time. This is the quantity the backward joint
 model predicts jointly with the event risk.</p>
+<p>The prediction time can be at most year 14, before the end of
+follow-up in <code>pbc3</code> (14.3 years). When the window goes past
+the end of follow-up, the risk plot marks that year with a dotted line,
+and a note says that the predictions after it are extrapolated.</p>
 </div>
 <div class="section level2">
 <h2 id="uploading-a-patient">Uploading a patient<a class="anchor" aria-label="anchor" href="#uploading-a-patient"></a>

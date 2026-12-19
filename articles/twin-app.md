@@ -32,12 +32,13 @@ patient’s measurements up to the year it is built at.
 
 **Replay the twin.** Move the “Twin built at year” slider, or press its
 play button, and the twin is rebuilt from the measurements up to that
-year. The forecast biomarker is shown as a median and 90% band. The
-measurements the twin used are filled points, and the ones taken later
-are open points, so you can see how the forecast compares with what
-happened. Next to it are the forecast probabilities of death and of
-transplantation. For the example patients, the patient’s actual outcome
-is marked as well.
+year. The forecasts stop at year 14.3, the end of follow-up in `pbc3`,
+so the twin can be built up to year 13.75. The forecast biomarker is
+shown as a median and 90% band. The measurements the twin used are
+filled points, and the ones taken later are open points, so you can see
+how the forecast compares with what happened. Next to it are the
+forecast probabilities of death and of transplantation. For the example
+patients, the patient’s actual outcome is marked as well.
 
 **Ask the twin.** A sample of the simulated futures is drawn as one line
 each, ending at its event. The twin then answers questions from all of
