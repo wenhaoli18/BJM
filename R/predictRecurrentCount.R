@@ -64,7 +64,9 @@
 #' The stay length is not part of the backward joint model, so it has to be
 #' supplied. The default, \code{0}, means a recurrence takes no time (a
 #' tumour recurrence, say); for hospitalizations pass observed stay lengths
-#' (they are resampled with replacement).
+#' (they are resampled with replacement), or, when stays differ between
+#' patients or grow with each admission, a function that draws them (see
+#' \code{stay_lengths}).
 #'
 #' @param data_predict The rows of the patients' \emph{open} episode, as
 #'   \code{predictRisk()} takes them (for example the \code{long_data}
@@ -114,7 +116,13 @@
 #'   the simulated paths would run on through ever shorter episodes.
 #' @param stay_lengths A numeric vector of non-negative stay lengths (the
 #'   time between a recurrence and the discharge that restarts the process),
-#'   resampled with replacement. \code{0} (default): none.
+#'   resampled with replacement. \code{0} (default): none. Or a
+#'   \code{function(row, k, n)} returning \code{n} non-negative stay lengths
+#'   for a patient whose episode \code{row} (a one-row data frame of its
+#'   covariates; \code{k} episodes after the open one, so \code{0} for the
+#'   open episode) has just ended in a recurrence in \code{n} of the
+#'   simulated paths: to draw them from the stays of similar patients, say,
+#'   or from a model of the stay length.
 #' @param n_sim Paths simulated per patient.
 #' @param max_stages Most episodes drawn per path (including the first);
 #'   paths still running at the cap are counted as they stand, with a
@@ -225,9 +233,11 @@ predictRecurrentCount <- function(data_predict, long_fit_all, survival_fit_all,
   assert_string(episode_variable, "episode_variable")
   assert_positive_integer(n_sim, "n_sim")
   assert_positive_integer(max_stages, "max_stages")
-  if (!is.numeric(stay_lengths) || length(stay_lengths) == 0 || anyNA(stay_lengths) ||
-      any(stay_lengths < 0)) {
-    stop("`stay_lengths` must be a non-empty numeric vector of non-negative values.", call. = FALSE)
+  if (!is.function(stay_lengths) &&
+      (!is.numeric(stay_lengths) || length(stay_lengths) == 0 || anyNA(stay_lengths) ||
+       any(stay_lengths < 0))) {
+    stop("`stay_lengths` must be a non-empty numeric vector of non-negative values, or a function(row, k, n).",
+         call. = FALSE)
   }
   if (!is.null(next_covariates) && !is.function(next_covariates)) {
     stop("`next_covariates` must be NULL or a function(row, k).", call. = FALSE)
@@ -403,9 +413,7 @@ predictRecurrentCount <- function(data_predict, long_fit_all, survival_fit_all,
     died[in_win & ev_type == 1] <- TRUE
     recur <- in_win & ev_type == 0
     count[recur] <- count[recur] + 1L
-    # stay lengths: index with sample.int (sample(x) on a length-1 x draws from 1:x)
-    stay <- matrix(stay_lengths[sample.int(length(stay_lengths), n_p * n_sim, replace = TRUE)],
-                   n_p, n_sim)
+    stay <- draw_stays(stay_lengths, recur, last_rows, next_covariates, stage)
     start_next <- ev_time + stay
     active <- recur & start_next <= horizon
     if (!any(active, na.rm = TRUE)) break
@@ -467,6 +475,43 @@ event_type_prob <- function(survival_fit_all, d) {
 
 ## first n elements (base R only: utils is not imported)
 first_n <- function(x, n) x[seq_len(min(n, length(x)))]
+
+#' Stay lengths after the recurrences of one stage
+#'
+#' @description For \code{predictRecurrentCount()}: the stay that follows
+#' each recurrence, from a vector of stay lengths (resampled with
+#' replacement) or from \code{stay_lengths(row, k, n)}, called once per
+#' patient with the covariates of the episode that just ended.
+#' @param stay_lengths The vector or the function.
+#' @param recur Patients x paths: which paths just had a recurrence.
+#' @param last_rows Each patient's open-episode row.
+#' @param next_covariates The function giving a later episode's covariates.
+#' @param stage The stage that just ended (1 for the open episode).
+#' @return A patients x paths matrix of stay lengths (0 where there was no
+#'   recurrence, for a function).
+#' @keywords internal
+#' @noRd
+draw_stays <- function(stay_lengths, recur, last_rows, next_covariates, stage) {
+  n_p <- nrow(recur)
+  n_sim <- ncol(recur)
+  if (!is.function(stay_lengths)) {
+    # index with sample.int (sample(x) on a length-1 x draws from 1:x)
+    return(matrix(stay_lengths[sample.int(length(stay_lengths), n_p * n_sim, replace = TRUE)], n_p, n_sim))
+  }
+  stay <- matrix(0, n_p, n_sim)
+  for (i in which(rowSums(recur, na.rm = TRUE) > 0)) {
+    hit <- which(recur[i, ] %in% TRUE)
+    k <- stage - 1L
+    row <- if (k == 0L) last_rows[[i]] else next_covariates(last_rows[[i]], k)
+    d <- stay_lengths(row, k, length(hit))
+    if (!is.numeric(d) || length(d) != length(hit) || anyNA(d) || any(d < 0)) {
+      stop(sprintf(paste0("`stay_lengths(row, k, n)` must return n = %d non-negative numbers ",
+                          "(patient %d, k = %d)."), length(hit), i, k), call. = FALSE)
+    }
+    stay[i, hit] <- d
+  }
+  stay
+}
 
 #' Default covariate update for the episodes after the open one
 #'

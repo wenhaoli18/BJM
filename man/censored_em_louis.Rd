@@ -4,7 +4,7 @@
 \alias{censored_em_louis}
 \title{Observed information of the fixed effects after the EM}
 \usage{
-censored_em_louis(blk, E, st_subj, S, q, M, has_y)
+censored_em_louis(blk, E, st_subj, S, q, M, has_y, cluster = NULL)
 }
 \arguments{
 \item{blk}{Per-biomarker designs and parameters (from \code{censored_em()}).}
@@ -16,6 +16,11 @@ censored_em_louis(blk, E, st_subj, S, q, M, has_y)
 \item{S, q, M}{Numbers of states, random effects and biomarkers.}
 
 \item{has_y}{Whether each state's subject has any measurement.}
+
+\item{cluster}{\code{NULL}, or each subject's cluster (from
+\code{cluster(id)} in the survival formula): the covariance is then
+the sandwich around the inverse information, with the subjects'
+expected scores summed within each cluster.}
 }
 \value{
 A list with one covariance matrix per biomarker (\code{NULL} if

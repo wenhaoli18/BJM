@@ -132,6 +132,17 @@ no earlier episodes, and over its distribution given the earlier
 episodes that \code{\link{updateFrailty}} attaches otherwise. Only a
 gamma frailty is supported.
 
+\strong{Robust standard errors.} Without a frailty, a patient's
+episodes are treated as independent given the covariates, and the
+model-based standard errors are too small. With \code{cluster(id)} in
+the formula, as in \code{Surv(gap, event_any) ~ covariates +
+  cluster(id)}, they are robust to the correlation within a patient:
+\code{coxph()}'s for the survival model, and a sandwich estimator
+summing the scores by patient for the event-type model (kept as
+\code{glm_fit$cluster_vcov}), as \code{print()} shows them;
+\code{\link{fitBJM}} (exact EM) gives the longitudinal sub-model's the same way.
+The estimates and the predictions do not change.
+
 Events that happened before a subject's first visit (\code{L = 0}) only
 say that the event fell between time 0 and that visit. Before the
 earliest visit in the data there are no interval endpoints, so the

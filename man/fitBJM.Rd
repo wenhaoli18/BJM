@@ -50,7 +50,10 @@ the optional event-type model. The event-time variable of
 \code{form_marginal_surv} must be the one used in \code{long_sub_fixed}.
 \code{Surv(L, R, type = "interval2") ~ covariates} for interval-censored
 event times, and \code{+ frailty(id)} for a gamma frailty with recurrent
-events (see Description).}
+events (see Description). Without a frailty, \code{+ cluster(id)} makes
+the standard errors robust to the correlation between a patient's
+episodes: those of the survival sub-model and, with the exact EM, of
+the longitudinal one. The estimates and predictions do not change.}
 
 \item{long_sub_fixed, long_sub_random, biomarker_type}{As in
 \code{\link{longitudinalSub}} (\code{biomarker_type} for ordinal

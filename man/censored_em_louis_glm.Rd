@@ -4,7 +4,7 @@
 \alias{censored_em_louis_glm}
 \title{Observed information of the event-type model after the EM}
 \usage{
-censored_em_louis_glm(X, d, w, gamma, subj)
+censored_em_louis_glm(X, d, w, gamma, subj, cluster = NULL)
 }
 \arguments{
 \item{X}{Design of the event-type model over the states.}
@@ -16,6 +16,11 @@ censored_em_louis_glm(X, d, w, gamma, subj)
 \item{gamma}{The coefficients.}
 
 \item{subj}{Each state's subject.}
+
+\item{cluster}{\code{NULL}, or each subject's cluster (from
+\code{cluster(id)} in the survival formula): the covariance is then
+the sandwich around the inverse information, with the subjects'
+expected scores summed within each cluster.}
 }
 \value{
 The covariance matrix (\code{NULL} if the information is

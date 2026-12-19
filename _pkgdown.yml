@@ -81,6 +81,7 @@ articles:
   - articles/censored-subjects
   - articles/interval-censoring
   - articles/recurrent-events
+  - articles/recurrent-events-colorectal
   - articles/digital-twins
 
 - title: Interactive demos
@@ -124,5 +125,7 @@ navbar:
         href: articles/interval-censoring.html
       - text: Recurrent events
         href: articles/recurrent-events.html
+      - text: "Recurrent events: colorectal cancer data"
+        href: articles/recurrent-events-colorectal.html
       - text: Digital twins
         href: articles/digital-twins.html

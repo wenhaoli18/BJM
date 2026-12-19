@@ -55,7 +55,9 @@
   frail <- x$frailty
   if (is.null(frail)) {
     coef_cox <- s_cox$coefficients
-    tab_cox  <- coef_cox[, c("coef", "exp(coef)", "se(coef)", "z", "Pr(>|z|)"),
+    ### with cluster(id), coxph()'s robust standard errors (its z and p use them)
+    se_col <- if ("robust se" %in% colnames(coef_cox)) "robust se" else "se(coef)"
+    tab_cox  <- coef_cox[, c("coef", "exp(coef)", se_col, "z", "Pr(>|z|)"),
                           drop = FALSE]
   } else {
     ### a penalized (frailty) fit: summary() has no z column, and a row for
@@ -76,6 +78,9 @@
 
   cat("\n")
   cat(sprintf("  n = %d,  events = %d\n", coxph_fit$n, coxph_fit$nevent))
+  if (!is.null(x$cluster) && is.null(frail)) {
+    cat(sprintf("  Robust standard errors, clustered by %s\n", x$cluster))
+  }
   if (!is.null(frail)) {
     cat(sprintf("  Gamma frailty by %s (%d groups): variance theta = %.4g\n",
                 frail$variable, frail$n_groups, frail$theta))
@@ -125,6 +130,11 @@
       b <- stats::coef(glm_fit)
       se <- if (is.null(refit$vcov)) rep(NA_real_, length(b)) else sqrt(diag(refit$vcov))
       tab_glm <- cbind(b, se, b / se, 2 * stats::pnorm(-abs(b / se)))
+    } else if (!is.null(glm_fit$cluster_vcov)) {
+      b <- stats::coef(glm_fit)
+      b <- b[!is.na(b)]
+      se <- sqrt(diag(glm_fit$cluster_vcov))
+      tab_glm <- cbind(b, se, b / se, 2 * stats::pnorm(-abs(b / se)))
     } else {
       tab_glm <- summary(glm_fit)$coefficients
     }
@@ -140,11 +150,15 @@
     cat("\n")
     if (!is.null(refit)) {
       cat(sprintf(paste0("  Fit by fitBJM() to every subject, the censored with their %s event\n",
-                         "  time and type; standard errors from %s.\n"),
+                         "  time and type; standard errors from %s%s.\n"),
                   if (refit$method == "em") "posterior" else "imputed",
                   if (refit$method == "em") "the observed information" else
-                    "Rubin's rules over the imputations"))
+                    "Rubin's rules over the imputations",
+                  if (is.null(x$cluster)) "" else sprintf(",\n  robust, clustered by %s", x$cluster)))
     } else {
+      if (!is.null(glm_fit$cluster_vcov)) {
+        cat(sprintf("  Robust standard errors, clustered by %s\n", x$cluster))
+      }
       cat(sprintf("  Null deviance     : %.2f  on %d df\n",
                   glm_fit$null.deviance, glm_fit$df.null))
       cat(sprintf("  Residual deviance : %.2f  on %d df\n",
@@ -366,6 +380,9 @@ summary.survivalSub.BJM <- function(object, digits = 4, ...) {
                    tst.ind      = 3)
 
       cat("\n")
+      if (!is.null(x$se_cluster)) {
+        cat(sprintf("  Robust standard errors, clustered by %s\n", x$se_cluster))
+      }
       cat(sprintf("  Residual std. error (sigma): %.4f\n", fit_m$sigma))
       if (!is.null(x$em_counts)) {
         ### fit by fitBJM()'s EM: the lme object still describes the

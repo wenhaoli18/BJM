@@ -56,7 +56,9 @@ grid cells of the event time up to the last horizon or the last
 follow-up (200), and beyond it (100).}
 \item{\code{stay_lengths}}{(\code{"recurrent_count"}) the times from a
 recurrence to the start of the next episode (a discharge, say),
-resampled with replacement; \code{0}, the default, for none.}
+resampled with replacement; \code{0}, the default, for none. Or a
+\code{function(row, k, n)} that draws them (see
+\code{\link{predictRecurrentCount}}).}
 \item{\code{n_sim}, \code{max_stages}}{(\code{"recurrent_count"}) paths
 simulated per patient (200), and most episodes per path (10; a warning
 tells when paths are still running at it).}
