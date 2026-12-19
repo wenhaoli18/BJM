@@ -578,6 +578,20 @@
   subjects); that grouping is now worked out once, before the
   iterations. The estimates agree with those before to within 1e-8 of
   their size, with the same number of iterations.
+- `predict(type = "longitudinal")`,
+  [`predictLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md)
+  and
+  [`predictPlot()`](https://wenhaoli18.github.io/BJM/reference/predictPlot.md)
+  predict a continuous biomarker 3-7 times faster: with the default
+  `"auto"` grids, 7.7 s against 35 s for 160 `pbc3` patients (two
+  biomarkers, a competing risk), and 0.4 s against 2.9 s for 10. A
+  patient’s rows, covariance and means, which do not depend on the
+  candidate value, are worked out once per biomarker instead of once per
+  candidate value and grid, and the candidate value, which enters a
+  single residual, is handled by a quadratic in it instead of a solve
+  for each value. The predicted values agree with those before to within
+  1e-10 of their size, the densities to within 1e-13. Fits with an
+  ordinal biomarker take the copula path as before.
 
 ### Bug fixes
 

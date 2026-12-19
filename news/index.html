@@ -95,6 +95,8 @@
 <h3 id="performance-0-3-2">Performance<a class="anchor" aria-label="anchor" href="#performance-0-3-2"></a></h3>
 <ul><li>
 <code><a href="../reference/fitBJM.html">fitBJM()</a></code>’s exact EM is 1.4-1.8 times faster: 3.4 s against 2.4 s on <code>pbc3</code> with two biomarkers and a competing risk, and 64 s against 35 s with 16 copies of it (5,000 patients). Each iteration used to group the states and subjects again (with <code><a href="https://rdrr.io/r/base/rowsum.html" class="external-link">rowsum()</a></code> and a loop over the subjects); that grouping is now worked out once, before the iterations. The estimates agree with those before to within 1e-8 of their size, with the same number of iterations.</li>
+<li>
+<code>predict(type = "longitudinal")</code>, <code><a href="../reference/predictLongitudinal.html">predictLongitudinal()</a></code> and <code><a href="../reference/predictPlot.html">predictPlot()</a></code> predict a continuous biomarker 3-7 times faster: with the default <code>"auto"</code> grids, 7.7 s against 35 s for 160 <code>pbc3</code> patients (two biomarkers, a competing risk), and 0.4 s against 2.9 s for 10. A patient’s rows, covariance and means, which do not depend on the candidate value, are worked out once per biomarker instead of once per candidate value and grid, and the candidate value, which enters a single residual, is handled by a quadratic in it instead of a solve for each value. The predicted values agree with those before to within 1e-10 of their size, the densities to within 1e-13. Fits with an ordinal biomarker take the copula path as before.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="bug-fixes-0-3-2">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-3-2"></a></h3>
