@@ -194,7 +194,8 @@ simulateTrajectory <- function(fit, newdata, prediction_time, times, n_sim = 100
                                bandcount2 = 100, max_event_time = NULL, truncate = TRUE,
                                future_covariates = NULL, seed = NULL, ...) {
   if (!fit_first(missing(fit), fit)) {
-    return(submodel_form(simulateTrajectory_submodels, sys.call(), parent.frame()))
+    return(if (missing(fit)) submodel_form(simulateTrajectory_submodels, sys.call(), parent.frame()) else
+             submodel_form(simulateTrajectory_submodels, sys.call(), parent.frame(), fit))
   }
   simulateTrajectory_submodels(newdata, fit, prediction_time = prediction_time, times = times,
                                n_sim = n_sim, bandcount2 = bandcount2,

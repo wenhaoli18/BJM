@@ -120,7 +120,8 @@ performancePlot <- function(fit, newdata, prediction_time, horizon,
                             interval_method = c("model", "ipcw"),
                             bandcount1 = "auto", bandcount2 = "auto", ...) {
   if (!fit_first(missing(fit), fit)) {
-    return(submodel_form(performancePlot_submodels, sys.call(), parent.frame()))
+    return(if (missing(fit)) submodel_form(performancePlot_submodels, sys.call(), parent.frame()) else
+             submodel_form(performancePlot_submodels, sys.call(), parent.frame(), fit))
   }
   performancePlot_submodels(newdata, fit, prediction_time = prediction_time, horizon = horizon,
                             bandcount1 = bandcount1, bandcount2 = bandcount2,

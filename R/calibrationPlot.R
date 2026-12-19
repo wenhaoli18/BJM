@@ -73,7 +73,8 @@
 calibrationPlot <- function(fit, newdata, prediction_time, horizon, n_groups = 10,
                             bandcount1 = "auto", bandcount2 = "auto", ...) {
   if (!fit_first(missing(fit), fit)) {
-    return(submodel_form(calibrationPlot_submodels, sys.call(), parent.frame()))
+    return(if (missing(fit)) submodel_form(calibrationPlot_submodels, sys.call(), parent.frame()) else
+             submodel_form(calibrationPlot_submodels, sys.call(), parent.frame(), fit))
   }
   calibrationPlot_submodels(newdata, fit, prediction_time = prediction_time, horizon = horizon,
                             n_groups = n_groups, bandcount1 = bandcount1,

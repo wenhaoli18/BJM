@@ -10,9 +10,25 @@
 #' @param fun The function with the earlier signature.
 #' @param call The call, from \code{sys.call()} in the plotting function.
 #' @param env The frame the call was made from.
+#' @param first The value of the plotting function's first argument, if it
+#'   was given; it has been evaluated to see whether it is a fit, and is put
+#'   in the call in place of its expression, so that the expression is not
+#'   evaluated twice (a \code{sample()} in it would draw again).
 #' @noRd
-submodel_form <- function(fun, call, env) {
+submodel_form <- function(fun, call, env, first) {
   call[[1]] <- fun
+  if (!missing(first) && length(call) > 1) {
+    args <- as.list(call)[-1]
+    arg_names <- names(args)
+    if (is.null(arg_names)) arg_names <- rep("", length(args))
+    ### the argument bound to `fit`: named so, or else the first unnamed one
+    ### (not one passed on through `...`, which is left alone)
+    pos <- match("fit", arg_names)
+    if (is.na(pos)) pos <- which(arg_names == "")[1]
+    if (!is.na(pos) && !identical(args[[pos]], quote(...))) {
+      call[[pos + 1]] <- first
+    }
+  }
   eval(call, env)
 }
 

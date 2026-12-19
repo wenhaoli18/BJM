@@ -107,7 +107,8 @@
 riskPlot <- function(fit, newdata, prediction_time = NULL, horizon, bio_i = NULL,
                      bandcount1 = "auto", bandcount2 = "auto", n_cores = 1, ...) {
   if (!fit_first(missing(fit), fit)) {
-    return(submodel_form(riskPlot_submodels, sys.call(), parent.frame()))
+    return(if (missing(fit)) submodel_form(riskPlot_submodels, sys.call(), parent.frame()) else
+             submodel_form(riskPlot_submodels, sys.call(), parent.frame(), fit))
   }
   riskPlot_submodels(newdata, fit, prediction_time = prediction_time, bio_i = bio_i,
                      horizon = horizon, bandcount1 = bandcount1, bandcount2 = bandcount2,

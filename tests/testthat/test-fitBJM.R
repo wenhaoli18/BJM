@@ -236,6 +236,14 @@ test_that("predictPlot, riskPlot, performancePlot and calibrationPlot take a fit
                 survival_variable_all = trans$survival_variable_all,
                 survival_trans_function = trans$survival_trans_function, bandcount1 = 10, bandcount2 = 20)
   expect_equal(built(a), built(b))
+  # the first argument is evaluated once, in the old form as in the new
+  n_eval <- 0
+  counted <- function(d) { n_eval <<- n_eval + 1; d }
+  b <- riskPlot(counted(patient), lf, sf, prediction_time = c(2, 3), bio_i = 1, horizon = 2,
+                time_variable = "year", survival_variable_all = trans$survival_variable_all,
+                survival_trans_function = trans$survival_trans_function, bandcount1 = 10, bandcount2 = 20)
+  expect_equal(n_eval, 1)
+  expect_equal(built(a), built(b))
   a <- predictPlot(fit, patient, prediction_time = 3, horizon = c(1, 2), bio_i = 1,
                    bandcount1 = 10, bandcount2 = 20, bandcount3 = 50)
   b <- predictPlot(patient, lf, sf, prediction_time = 3, horizon = c(1, 2), time_variable = "year",

@@ -104,7 +104,8 @@ predictPlot <- function(fit, newdata, prediction_time, horizon = seq(0, 3, 0.5),
                         bandcount1 = "auto", bandcount2 = "auto", bandcount3 = "auto",
                         n_cores = 1, ...) {
   if (!fit_first(missing(fit), fit)) {
-    return(submodel_form(predictPlot_submodels, sys.call(), parent.frame()))
+    return(if (missing(fit)) submodel_form(predictPlot_submodels, sys.call(), parent.frame()) else
+             submodel_form(predictPlot_submodels, sys.call(), parent.frame(), fit))
   }
   assert_flag(prediction, "prediction")
   assert_flag(density, "density")
