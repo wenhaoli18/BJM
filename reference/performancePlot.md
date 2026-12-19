@@ -2,8 +2,8 @@
 
 Evaluates how well the backward joint model's dynamic risk predictions
 discriminate and are calibrated, at each of several landmark times. For
-each landmark `s` in `prediction_time`, every subject in
-`data_predict_all` still event-free at `s` gets a predicted risk from
+each landmark `s` in `prediction_time`, every subject in `newdata` still
+event-free at `s` gets a predicted risk from
 [`predictRisk`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md),
 using only their longitudinal history up to `s`, of an event in
 `(s, s + horizon]`; this is compared with what actually happened, by
@@ -29,60 +29,40 @@ a subject with the other event type in the window counts as not having
 the event.
 
 Evaluating on the data the sub-models were fit on gives an optimistic
-(apparent) performance; pass held-out validation data in
-`data_predict_all` when available.
+(apparent) performance; pass held-out validation data in `newdata` when
+available.
 
 ## Usage
 
 ``` r
 performancePlot(
-  data_predict_all,
-  long_fit_all,
-  survival_fit_all,
+  fit,
+  newdata,
   prediction_time,
   horizon,
-  time_variable,
-  survival_variable_all,
-  survival_trans_function,
+  interval_method = c("model", "ipcw"),
   bandcount1 = "auto",
   bandcount2 = "auto",
-  interval_method = c("model", "ipcw")
+  ...
 )
 ```
 
 ## Arguments
 
-- data_predict_all:
+- fit:
 
-  The evaluation data, in the same format as for
-  [`predictRisk`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md):
-  a list of long-format `data.frame`s, one per longitudinal outcome (or
-  a single `data.frame` used for all). Unlike for
-  [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md),
-  it must also contain each subject's observed outcome: the survival
-  time and status variables of `survival_fit_all`'s Cox formula and,
-  with competing risks, the event type variable of its
-  `form_conditional_cr`. The outcome is taken from the first data frame
-  and is hidden from
-  [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md).
+  A [`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  fit. For the two sub-models instead, see the section on them below.
 
-- long_fit_all:
+- newdata:
 
-  A `longitudinalSub.BJM` object from
-  [`longitudinalSub`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md),
-  or a [`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
-  fit. A fit also supplies `survival_fit_all`, `time_variable`,
-  `survival_variable_all` and `survival_trans_function`: leave them out
-  and name the arguments that follow, e.g.
-  `prediction_time = c(1, 3, 5), horizon = 2`. (`time_variable` and the
-  event-time transformations may still be given, if they agree with the
-  fit's.)
-
-- survival_fit_all:
-
-  A `survivalSub.BJM` object from
-  [`survivalSub`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md);
-  left out with a `fitBJM` fit.
+  The evaluation data, in long format: a `data.frame` (or a list of
+  them, one per longitudinal outcome) with the variables of the fit's
+  formulas and each subject's observed outcome: the survival time and
+  status variables of the survival sub-model's Cox formula and, with
+  competing risks, the event type variable of its `form_conditional_cr`.
+  The outcome is taken from the first data frame and is hidden from the
+  predictions.
 
 - prediction_time:
 
@@ -93,16 +73,12 @@ performancePlot(
   The prediction horizon (a single positive number): the window after
   each landmark in which events are counted.
 
-- time_variable:
+- interval_method:
 
-  The name of the time variable in the linear mixed models; taken from a
-  `fitBJM` fit.
-
-- survival_variable_all, survival_trans_function:
-
-  As for
-  [`predictRisk`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md);
-  taken from a `fitBJM` fit.
+  Only for an interval-censored fit: `"model"` (default) or `"ipcw"`;
+  see the section on such fits. For an interval-censored fit, `newdata`
+  must contain the interval columns of `form_marginal_surv` (and the
+  event type) instead of a survival time and status.
 
 - bandcount1, bandcount2:
 
@@ -115,13 +91,9 @@ performancePlot(
   [`checkBandcountConvergence`](https://wenhaoli18.github.io/BJM/reference/checkBandcountConvergence.md)
   and pass the numbers.
 
-- interval_method:
+- ...:
 
-  Only for an interval-censored `survival_fit_all`: `"model"` (default)
-  or `"ipcw"`; see Description. For an interval-censored fit,
-  `data_predict_all` must contain the interval columns of
-  `form_marginal_surv` (and the event type) instead of a survival time
-  and status.
+  Only for a call with the sub-models; see the section on them.
 
 ## Value
 
@@ -167,6 +139,18 @@ Rizopoulos, Newcomb and Erler (2026, Biometrical Journal 68:e70108),
   `"model"`. With visits every 3–9 months the Brier score was still
   about 25% too low. Use it as a model-free check of the AUC.
 
+## The two sub-models
+
+The plot can also be drawn from the two sub-models, fitted with
+[`survivalSub`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)
+and
+[`longitudinalSub`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md),
+by the call of earlier versions, with the data first:
+`performancePlot(data_predict_all, long_fit_all, survival_fit_all, prediction_time, horizon, time_variable, survival_variable_all, survival_trans_function, bandcount1, bandcount2, interval_method)`,
+where `time_variable`, `survival_variable_all` and
+`survival_trans_function` are as for
+[`predictRisk`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md).
+
 ## Examples
 
 ``` r
@@ -179,7 +163,7 @@ fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + s
 
 # apparent performance on the fitting data, 2-year window; fixed
 # bandcounts, as over a whole cohort "auto" is slow
-performancePlot(pbc3, fit, prediction_time = c(1, 3, 5), horizon = 2,
+performancePlot(fit, pbc3, prediction_time = c(1, 3, 5), horizon = 2,
                 bandcount1 = 40, bandcount2 = 160)
 
 # }

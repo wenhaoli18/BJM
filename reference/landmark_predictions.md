@@ -31,16 +31,10 @@ landmark_predictions(
 
 - data_predict_all:
 
-  The evaluation data, in the same format as for
-  [`predictRisk`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md):
-  a list of long-format `data.frame`s, one per longitudinal outcome (or
-  a single `data.frame` used for all). Unlike for
-  [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md),
-  it must also contain each subject's observed outcome: the survival
-  time and status variables of `survival_fit_all`'s Cox formula and,
-  with competing risks, the event type variable of its
-  `form_conditional_cr`. The outcome is taken from the first data frame
-  and is hidden from
+  The evaluation data: a list of long-format `data.frame`s, one per
+  longitudinal outcome (or a single `data.frame` used for all), with
+  each subject's observed outcome. The outcome is taken from the first
+  data frame and is hidden from
   [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md).
 
 - long_fit_all, survival_fit_all:

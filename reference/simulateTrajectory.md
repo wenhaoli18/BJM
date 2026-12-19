@@ -38,57 +38,34 @@ covariates, i.e. as a new synthetic patient.
 
 ``` r
 simulateTrajectory(
-  data_predict_all,
-  long_fit_all,
-  survival_fit_all,
+  fit,
+  newdata,
   prediction_time,
   times,
-  time_variable,
-  survival_variable_all,
-  survival_trans_function,
   n_sim = 100,
   bandcount2 = 100,
   max_event_time = NULL,
   truncate = TRUE,
   future_covariates = NULL,
-  seed = NULL
+  seed = NULL,
+  ...
 )
 ```
 
 ## Arguments
 
-- data_predict_all:
+- fit:
 
-  This involves a collection of `data.frame` objects for dynamic
-  prediction, each corresponding to a distinct longitudinal outcome.
-  These data frames should contain the variables specified in
-  `long_sub_fixed` and `long_sub_random`. Utilizing a list structure
-  allows for the incorporation of multiple longitudinal outcomes, each
-  potentially following different measurement protocols. In instances
-  where all longitudinal outcomes are recorded at identical time points
-  across patients, a singular `data.frame` object may be used in a
-  `list`. Alternatively, a single bare `data.frame` (not wrapped in a
-  list) may be supplied directly; it is then reused for every
-  longitudinal outcome. It is presumed that each data frame is
-  structured in a long format.
+  A [`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  fit. For the two sub-models instead, see the section on them below.
 
-- long_fit_all:
+- newdata:
 
-  A `longitudinalSub.BJM` object from
-  [`longitudinalSub`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md),
-  or a [`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
-  fit. A fit also supplies `survival_fit_all`, `time_variable`,
-  `survival_variable_all` and `survival_trans_function`: leave them out
-  and name the arguments that follow, e.g.
-  `simulateTrajectory(history, fit, prediction_time = 3, times = 3:8)`.
-  (`time_variable` and the event-time transformations may still be
-  given, if they agree with the fit's.)
-
-- survival_fit_all:
-
-  A `survivalSub.BJM` object from
-  [`survivalSub`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md);
-  left out with a `fitBJM` fit.
+  The patients' histories, in long format: a `data.frame` (or a list of
+  them, one per longitudinal outcome) with the variables of the fit's
+  formulas, one patient or many. Only the rows up to `prediction_time`
+  are used; the event time and type can be left out, as for
+  [`predict()`](https://wenhaoli18.github.io/BJM/reference/predict.fitBJM.md).
 
 - prediction_time:
 
@@ -98,12 +75,6 @@ simulateTrajectory(
 
   Numeric vector of times (on the scale of `time_variable`) at which to
   simulate the biomarkers, each at least `prediction_time`.
-
-- time_variable, survival_variable_all, survival_trans_function:
-
-  As for
-  [`predictRisk`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md);
-  taken from a `fitBJM` fit.
 
 - n_sim:
 
@@ -140,6 +111,10 @@ simulateTrajectory(
 
   Optional integer seed, for reproducible draws. The caller's random
   number stream is left unchanged.
+
+- ...:
+
+  Only for a call with the sub-models; see the section on them.
 
 ## Value
 
@@ -190,20 +165,20 @@ turns this off and reproduces the event-time distribution
 integrates over.
 
 The biomarkers at `times` are evaluated with the covariates of the
-patient's last row in `data_predict_all` (with `time_variable` set to
-each element of `times`), so a time-varying covariate is carried forward
-at its last value, unless `future_covariates` says otherwise. Each row
-of `future_covariates` sets the covariates in its columns from its
+patient's last row in `newdata` (with `time_variable` set to each
+element of `times`), so a time-varying covariate is carried forward at
+its last value, unless `future_covariates` says otherwise. Each row of
+`future_covariates` sets the covariates in its columns from its
 `time_variable` on, until a later row changes them: a time in `times`
 takes the covariates of the last row at or before it, and those of the
-patient's last row in `data_predict_all` for anything that row does not
-set. The history, and so the posterior of the event time and random
-effects, is unaffected. A covariate that is a known function of time
-(such as current age) is better written into the model formula as one
-(e.g. `I(age + year)`), so that it is updated without
-`future_covariates`. Comparing draws under different `future_covariates`
-compares the outcomes the model associates with those covariate paths;
-it is not a causal effect of changing them.
+patient's last row in `newdata` for anything that row does not set. The
+history, and so the posterior of the event time and random effects, is
+unaffected. A covariate that is a known function of time (such as
+current age) is better written into the model formula as one (e.g.
+`I(age + year)`), so that it is updated without `future_covariates`.
+Comparing draws under different `future_covariates` compares the
+outcomes the model associates with those covariate paths; it is not a
+causal effect of changing them.
 
 The backward model describes the biomarkers before the event. With
 `truncate = TRUE` (the default) a value at a time at or after the drawn
@@ -228,6 +203,18 @@ continuous measurements (by rejection, or by Gibbs sampling when few
 proposals fall in the box), and then the random effects given those
 scores. Supply `seed` for reproducible draws.
 
+## The two sub-models
+
+The futures can also be drawn from the two sub-models, fitted with
+[`survivalSub`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)
+and
+[`longitudinalSub`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md),
+by the call of earlier versions, with the data first:
+`simulateTrajectory(data_predict_all, long_fit_all, survival_fit_all, prediction_time, times, time_variable, survival_variable_all, survival_trans_function, n_sim, bandcount2, max_event_time, truncate, future_covariates, seed)`,
+where `time_variable`, `survival_variable_all` and
+`survival_trans_function` are as for
+[`predictRisk`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md).
+
 ## See also
 
 [`plot.simulateTrajectory.BJM`](https://wenhaoli18.github.io/BJM/reference/plot.simulateTrajectory.BJM.md)
@@ -246,7 +233,7 @@ fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + s
 
 # Patient 2's history up to year 3: 200 possible futures over years 3-8
 history <- pbc3[pbc3$id == 2 & pbc3$year <= 3, ]
-sims <- simulateTrajectory(history, fit, prediction_time = 3, times = seq(3, 8, by = 0.5),
+sims <- simulateTrajectory(fit, history, prediction_time = 3, times = seq(3, 8, by = 0.5),
                            n_sim = 200, seed = 1)
 head(sims)
 #>   id sim year event_time event  serBilir  albumin
@@ -263,7 +250,7 @@ head(sims)
 # on age; a time-varying covariate such as ascites would be set the same
 # way, e.g. data.frame(year = 6, ascites = "Yes").
 older <- data.frame(year = 5, age = history$age[1] + 10)
-sims_older <- simulateTrajectory(history, fit, prediction_time = 3, times = seq(3, 8, by = 0.5),
+sims_older <- simulateTrajectory(fit, history, prediction_time = 3, times = seq(3, 8, by = 0.5),
                                  n_sim = 200, seed = 1, future_covariates = older)
 tapply(sims_older$serBilir - sims$serBilir, sims$year, mean, na.rm = TRUE)
 #>         3       3.5         4       4.5         5       5.5         6       6.5 
@@ -279,7 +266,7 @@ mean(first$event == 1 & first$event_time <= 5)
 # A new synthetic patient: baseline covariates only, biomarkers NA
 new_patient <- data.frame(id = "new", year = 0, age = 50, sex = 1,
                           serBilir = NA, albumin = NA)
-synthetic <- simulateTrajectory(new_patient, fit, prediction_time = 0, times = 0:6,
+synthetic <- simulateTrajectory(fit, new_patient, prediction_time = 0, times = 0:6,
                                 n_sim = 100, seed = 1)
 
 plot(sims)

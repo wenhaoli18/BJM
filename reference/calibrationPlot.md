@@ -2,7 +2,7 @@
 
 Checks whether the predicted risks are numerically right, not just well
 ranked. At each landmark `s` in `prediction_time`, every subject in
-`data_predict_all` still event-free at `s` gets a predicted risk from
+`newdata` still event-free at `s` gets a predicted risk from
 [`predictRisk`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
 of an event in `(s, s + horizon]`, using only their longitudinal history
 up to `s`. The subjects are split into `n_groups` groups of about equal
@@ -16,8 +16,8 @@ mean the model overestimates the risk, above it that it underestimates
 it.
 
 Evaluating on the data the sub-models were fit on gives an optimistic
-(apparent) calibration; pass held-out validation data in
-`data_predict_all` when available.
+(apparent) calibration; pass held-out validation data in `newdata` when
+available.
 
 For an **interval-censored** fit (experimental), the observed risk of a
 group is a nonparametric (Turnbull-type) estimate from the subjects'
@@ -40,53 +40,33 @@ miscalibrated model instead of the truth, so it is not offered.
 
 ``` r
 calibrationPlot(
-  data_predict_all,
-  long_fit_all,
-  survival_fit_all,
+  fit,
+  newdata,
   prediction_time,
   horizon,
-  time_variable,
-  survival_variable_all,
-  survival_trans_function,
   n_groups = 10,
   bandcount1 = "auto",
-  bandcount2 = "auto"
+  bandcount2 = "auto",
+  ...
 )
 ```
 
 ## Arguments
 
-- data_predict_all:
+- fit:
 
-  The evaluation data, in the same format as for
-  [`predictRisk`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md):
-  a list of long-format `data.frame`s, one per longitudinal outcome (or
-  a single `data.frame` used for all). Unlike for
-  [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md),
-  it must also contain each subject's observed outcome: the survival
-  time and status variables of `survival_fit_all`'s Cox formula and,
-  with competing risks, the event type variable of its
-  `form_conditional_cr`. The outcome is taken from the first data frame
-  and is hidden from
-  [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md).
+  A [`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  fit. For the two sub-models instead, see the section on them below.
 
-- long_fit_all:
+- newdata:
 
-  A `longitudinalSub.BJM` object from
-  [`longitudinalSub`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md),
-  or a [`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
-  fit. A fit also supplies `survival_fit_all`, `time_variable`,
-  `survival_variable_all` and `survival_trans_function`: leave them out
-  and name the arguments that follow, e.g.
-  `prediction_time = c(1, 3, 5), horizon = 2`. (`time_variable` and the
-  event-time transformations may still be given, if they agree with the
-  fit's.)
-
-- survival_fit_all:
-
-  A `survivalSub.BJM` object from
-  [`survivalSub`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md);
-  left out with a `fitBJM` fit.
+  The evaluation data, in long format: a `data.frame` (or a list of
+  them, one per longitudinal outcome) with the variables of the fit's
+  formulas and each subject's observed outcome: the survival time and
+  status variables of the survival sub-model's Cox formula and, with
+  competing risks, the event type variable of its `form_conditional_cr`.
+  The outcome is taken from the first data frame and is hidden from the
+  predictions.
 
 - prediction_time:
 
@@ -96,17 +76,6 @@ calibrationPlot(
 
   The prediction horizon (a single positive number): the window after
   each landmark in which events are counted.
-
-- time_variable:
-
-  The name of the time variable in the linear mixed models; taken from a
-  `fitBJM` fit.
-
-- survival_variable_all, survival_trans_function:
-
-  As for
-  [`predictRisk`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md);
-  taken from a `fitBJM` fit.
 
 - n_groups:
 
@@ -124,6 +93,10 @@ calibrationPlot(
   [`checkBandcountConvergence`](https://wenhaoli18.github.io/BJM/reference/checkBandcountConvergence.md)
   and pass the numbers.
 
+- ...:
+
+  Only for a call with the sub-models; see the section on them.
+
 ## Value
 
 A `ggplot` object with one panel per landmark (and, with competing
@@ -131,6 +104,18 @@ risks, per event type). Its `data` element is a `data.frame` with one
 row per risk group, and columns `landmark`, `cause`, `group`,
 `predicted`, `observed`, `lower`, `upper`, `n` (subjects in the group)
 and `n_cases` (events of that type observed in the window).
+
+## The two sub-models
+
+The plot can also be drawn from the two sub-models, fitted with
+[`survivalSub`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)
+and
+[`longitudinalSub`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md),
+by the call of earlier versions, with the data first:
+`calibrationPlot(data_predict_all, long_fit_all, survival_fit_all, prediction_time, horizon, time_variable, survival_variable_all, survival_trans_function, n_groups, bandcount1, bandcount2)`,
+where `time_variable`, `survival_variable_all` and
+`survival_trans_function` are as for
+[`predictRisk`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md).
 
 ## Examples
 
@@ -143,7 +128,7 @@ fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + s
               long_sub_random = ~ year | id, time_variable = "year")
 
 # apparent calibration on the fitting data: 3-year landmark, 2-year window
-calibrationPlot(pbc3, fit, prediction_time = 3, horizon = 2, n_groups = 5)
+calibrationPlot(fit, pbc3, prediction_time = 3, horizon = 2, n_groups = 5)
 
 # }
 ```

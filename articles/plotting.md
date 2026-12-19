@@ -10,7 +10,7 @@ labels with `+`, and save it with
 
 | Stage | Function | Shows |
 |----|----|----|
-| Data | [`spaghettiPlot()`](https://wenhaoli18.github.io/BJM/reference/spaghettiPlot.md) | each patient’s biomarker trajectory |
+| Data | `cmtPlot(type = "individual")` | each patient’s biomarker trajectory |
 | Data | [`cmtPlot()`](https://wenhaoli18.github.io/BJM/reference/cmtPlot.md) | mean trajectory of patients with the same event time |
 | Data | [`cifPlot()`](https://wenhaoli18.github.io/BJM/reference/cifPlot.md) | cumulative incidence of each event type |
 | Fitted models | `plot(fit$survival_fit_all)` | hazard and odds ratios, baseline hazard |
@@ -34,15 +34,15 @@ event type: 0 censored, 1 death, 2 transplantation.
 
 ## Exploring the data
 
-### Individual trajectories: `spaghettiPlot()`
+### Individual trajectories: `cmtPlot(type = "individual")`
 
 One line per patient, colored here by whether the patient died
 (`status2 = 1`), with a smoothed mean trajectory per group.
 
 ``` r
 
-spaghettiPlot(pbc3, bio_variable = "serBilir", time_variable = "year",
-              event_type_variable = "status2")
+cmtPlot(pbc3, bio_variable = "serBilir", time_variable = "year",
+        event_type_variable = "status2", type = "individual")
 ```
 
 ![Spaghetti plot of serum bilirubin against visit year, one thin line
@@ -59,9 +59,9 @@ event. Here bilirubin rises steeply in the years before death.
 
 ``` r
 
-spaghettiPlot(pbc3, bio_variable = "serBilir", time_variable = "year",
-              survival_variable = "years", event_type_variable = "status2",
-              align = "event")
+cmtPlot(pbc3, bio_variable = "serBilir", time_variable = "year",
+        survival_variable = "years", event_type_variable = "status2",
+        type = "individual", align = "event")
 ```
 
 ![Spaghetti plot of serum bilirubin against years before each patient's
@@ -70,7 +70,9 @@ bilirubin of patients who died climbs steeply over the last few years
 before death, while that of the other patients rises only
 slightly.](plotting_files/figure-html/spaghetti-event-1.png)
 
-With many patients, `n_subjects` draws a random subset.
+With many patients, `n_subjects` draws a random subset. This was
+[`spaghettiPlot()`](https://wenhaoli18.github.io/BJM/reference/BJM-deprecated.md),
+which still works but is deprecated.
 
 ### Conditional mean trajectories: `cmtPlot()`
 
@@ -90,6 +92,9 @@ cmtPlot(pbc3[!is.na(pbc3$status4), ], condi_time2event = 5,
 around year 5, for the two competing event types; points are the mean
 albumin at each time point with a fitted line per event type, and both
 decline over follow-up.](plotting_files/figure-html/cmt-1.png)
+
+With `type = "individual"` and the same `condi_time2event`, the plot
+shows the patients these means are computed from, one line each.
 
 ### Cumulative incidence: `cifPlot()`
 
@@ -253,7 +258,7 @@ event type, and the predicted future bilirubin.
 
 ``` r
 
-predictPlot(patient, fit, prediction_time = 5, horizon = seq(0, 3, 0.5),
+predictPlot(fit, patient, prediction_time = 5, horizon = seq(0, 3, 0.5),
             bandcount1 = 10, bandcount2 = 20, bandcount3 = 50)
 ```
 
@@ -271,7 +276,7 @@ point uses more of the patient’s history.
 
 ``` r
 
-riskPlot(patient, fit, prediction_time = c(1, 2, 3, 4, 5), bio_i = 1, horizon = 1,
+riskPlot(fit, patient, prediction_time = c(1, 2, 3, 4, 5), horizon = 1, bio_i = 1,
          bandcount1 = 10, bandcount2 = 20)
 ```
 
@@ -317,7 +322,7 @@ Patient 2’s history up to year 5, as above, with 500 futures over years
 
 ``` r
 
-sims <- simulateTrajectory(patient, fit, prediction_time = 5, times = seq(5, 12, 0.5),
+sims <- simulateTrajectory(fit, patient, prediction_time = 5, times = seq(5, 12, 0.5),
                            n_sim = 500, seed = 1)
 ```
 
@@ -370,7 +375,7 @@ cohort$id <- paste0("synthetic", seq_len(nrow(cohort)))
 cohort$year <- 0
 cohort$serBilir <- NA
 cohort$albumin <- NA
-synthetic <- simulateTrajectory(cohort, fit, prediction_time = 0, times = 0:10,
+synthetic <- simulateTrajectory(fit, cohort, prediction_time = 0, times = 0:10,
                                 n_sim = 1, seed = 1)
 ```
 
@@ -439,7 +444,7 @@ weighting.
 
 ``` r
 
-performancePlot(test, fit_train, prediction_time = c(1, 2, 3, 4, 5), horizon = 2,
+performancePlot(fit_train, test, prediction_time = c(1, 2, 3, 4, 5), horizon = 2,
                 bandcount1 = 20, bandcount2 = 80)
 #> AUC is undefined (no cases or no event-free subjects in the window) at some landmarks; those points are left out.
 ```
@@ -467,7 +472,7 @@ underestimates it.
 
 ``` r
 
-calibrationPlot(test, fit_train, prediction_time = c(2, 4), horizon = 2,
+calibrationPlot(fit_train, test, prediction_time = c(2, 4), horizon = 2,
                 n_groups = 4, bandcount1 = 20, bandcount2 = 80)
 ```
 

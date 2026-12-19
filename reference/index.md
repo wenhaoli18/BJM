@@ -85,8 +85,6 @@ the predictions; see the plotting article.
   : Plot predicted risk across a sweep of landmark times
 - [`cmtPlot()`](https://wenhaoli18.github.io/BJM/reference/cmtPlot.md) :
   Plot conditional mean trajectories (CMT)
-- [`spaghettiPlot()`](https://wenhaoli18.github.io/BJM/reference/spaghettiPlot.md)
-  : Plot individual longitudinal trajectories (spaghetti plot)
 - [`cifPlot()`](https://wenhaoli18.github.io/BJM/reference/cifPlot.md) :
   Plot cumulative incidence functions
 - [`performancePlot()`](https://wenhaoli18.github.io/BJM/reference/performancePlot.md)

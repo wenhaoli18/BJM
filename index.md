@@ -72,7 +72,7 @@ bio <- predict(fit, newdata = history, prediction_time = 5, horizon = 1,
 bio$Y_predict
 
 ## 3. Plot their serum bilirubin and risks within 2 years of landmarks 2, 3, 4
-riskPlot(pbc3[pbc3$id == 2, ], fit, prediction_time = c(2, 3, 4), horizon = 2, bio_i = 1)
+riskPlot(fit, pbc3[pbc3$id == 2, ], prediction_time = c(2, 3, 4), horizon = 2, bio_i = 1)
 ```
 
 The longitudinal sub-model `f(Y | T)` has the event time `T` as a
@@ -118,12 +118,13 @@ for terms in the time left to the event).
 [`predictPlot()`](https://wenhaoli18.github.io/BJM/reference/predictPlot.md)
 and
 [`riskPlot()`](https://wenhaoli18.github.io/BJM/reference/riskPlot.md)
-visualize these predictions for a single patient;
+visualize these predictions for a single patient, taking the fit first
+as [`predict()`](https://rdrr.io/r/stats/predict.html) does;
 [`cmtPlot()`](https://wenhaoli18.github.io/BJM/reference/cmtPlot.md)
 plots observed longitudinal trajectories stratified by eventual outcome,
-[`spaghettiPlot()`](https://wenhaoli18.github.io/BJM/reference/spaghettiPlot.md)
-draws every subject’s trajectory (optionally aligned at the event time),
-and [`cifPlot()`](https://wenhaoli18.github.io/BJM/reference/cifPlot.md)
+as means or, with `type = "individual"`, one line per subject
+(optionally aligned at the event time), and
+[`cifPlot()`](https://wenhaoli18.github.io/BJM/reference/cifPlot.md)
 plots the cumulative incidence of each event type.
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) works on the
 fitted sub-models and on

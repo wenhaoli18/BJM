@@ -73,17 +73,13 @@ A `ggplot` object.
 ``` r
 # \donttest{
 data(pbc3)
-survival_fit_all <- survivalSub(pbc3[!duplicated(pbc3$id), ],
-                                Surv(years, status3) ~ age + sex, NULL)
-long_fit_all <- longitudinalSub(list(pbc3[pbc3$status3 == 1, ], pbc3[pbc3$status3 == 1, ]),
-                                list(serBilir ~ year + age + sex + years,
-                                     albumin ~ year + age + sex + years),
-                                list(~ year | id, ~ year | id))
+fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + sex,
+              long_sub_fixed = list(serBilir ~ year + age + sex + I(exp(-years / 5)),
+                                    albumin ~ year + age + sex + I(exp(-years / 5))),
+              long_sub_random = list(~ year | id, ~ year | id), time_variable = "year")
 history <- pbc3[pbc3$id == 2 & pbc3$year <= 3, ]
-sims <- simulateTrajectory(history, long_fit_all, survival_fit_all,
-                           prediction_time = 3, times = seq(3, 8, by = 0.5),
-                           time_variable = "year", survival_variable_all = list(),
-                           survival_trans_function = list(), n_sim = 200, seed = 1)
+sims <- simulateTrajectory(fit, history, prediction_time = 3, times = seq(3, 8, by = 0.5),
+                           n_sim = 200, seed = 1)
 plot(sims)
 
 plot(sims, which = "event")

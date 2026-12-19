@@ -3,12 +3,12 @@
 Fixes the landmark time at `prediction_time` and sweeps forward over a
 range of prediction horizons, calling
 [`predictRisk`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
-(and, when `bio_pred` is supplied,
+(and, with `prediction = TRUE`,
 [`predictLongitudinal`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md))
 at each horizon to trace out how predicted event risk (and, optionally,
-the predicted density/point-forecast of biomarker `bio_pred`) evolves
-the further out the prediction window extends from a single fixed
-landmark. This contrasts with
+the predicted density/point-forecast of biomarker `bio_i`) evolves the
+further out the prediction window extends from a single fixed landmark.
+This contrasts with
 [`riskPlot`](https://wenhaoli18.github.io/BJM/reference/riskPlot.md),
 which instead fixes the horizon and sweeps over a set of landmark times.
 
@@ -16,62 +16,35 @@ which instead fixes the horizon and sweeps over a set of landmark times.
 
 ``` r
 predictPlot(
-  data_predict_all_one,
-  long_fit_all,
-  survival_fit_all,
-  prediction_time = 4,
+  fit,
+  newdata,
+  prediction_time,
   horizon = seq(0, 3, 0.5),
-  time_variable,
-  survival_variable_all,
-  survival_trans_function,
+  bio_i = 1,
+  prediction = TRUE,
+  density = TRUE,
   bandcount1 = "auto",
   bandcount2 = "auto",
   bandcount3 = "auto",
-  bio_his = 1,
-  bio_pred = 1,
-  density = 1,
-  n_cores = 1
+  n_cores = 1,
+  ...
 )
 ```
 
 ## Arguments
 
-- data_predict_all_one:
+- fit:
 
-  This involves a collection of `data.frame` one object for dynamic
-  prediction and making plots, each corresponding to a distinct
-  longitudinal outcome. These data frames should contain the variables
-  specified in `long_sub_fixed` and `long_sub_random`. Utilizing a list
-  structure allows for the incorporation of multiple longitudinal
-  outcomes, each potentially following different measurement protocols.
-  In instances where all longitudinal outcomes are recorded at identical
-  time points across patients, a singular `data.frame` object may be
-  used in a `list`. Alternatively, a single bare `data.frame` (not
-  wrapped in a list) may be supplied directly; it is then reused for
-  every longitudinal outcome. It is presumed that each data frame is
-  structured in a long format. Only the visits up to `prediction_time`
-  are used. With a
-  [`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) fit,
-  the patient's event time (and event type) can be left out, as for
+  A [`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  fit. For the two sub-models instead, see the section on them below.
+
+- newdata:
+
+  The patient's data, in long format: a `data.frame` (or a list of them,
+  one per longitudinal outcome) with the variables of the fit's
+  formulas. Only the visits up to `prediction_time` are used; the event
+  time (and event type) can be left out, as for
   [`predict()`](https://wenhaoli18.github.io/BJM/reference/predict.fitBJM.md).
-
-- long_fit_all:
-
-  A `longitudinalSub.BJM` object from
-  [`longitudinalSub`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md),
-  or a [`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
-  fit. A fit also supplies `survival_fit_all`, `time_variable`,
-  `survival_variable_all` and `survival_trans_function`: leave them out
-  and name the arguments that follow, e.g.
-  `predictPlot(history, fit, prediction_time = 5, horizon = 1:3)`.
-  (`time_variable` and the event-time transformations may still be
-  given, if they agree with the fit's.)
-
-- survival_fit_all:
-
-  A `survivalSub.BJM` object from
-  [`survivalSub`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md);
-  left out with a `fitBJM` fit.
 
 - prediction_time:
 
@@ -81,20 +54,23 @@ predictPlot(
 
   Prediction horizon.
 
-- time_variable:
+- bio_i:
 
-  The name of time variable in linear mixed model; taken from a `fitBJM`
-  fit.
+  The biomarker drawn (by position in the fit's `long_sub_fixed`): its
+  history and, with `prediction = TRUE`, its predicted future values.
+  Default `1`.
 
-- survival_variable_all:
+- prediction:
 
-  The name of the transformed time-to-event outcomes variable; taken
-  from a `fitBJM` fit.
+  Logical: also predict the biomarker's future values. Default `TRUE`;
+  `FALSE` draws the history and the risks only.
 
-- survival_trans_function:
+- density:
 
-  The transformation function used for time-to-event outcomes, in the
-  order of `survival_variable_all`; taken from a `fitBJM` fit.
+  Logical: draw the predicted density of the biomarker around its
+  predicted values. Default `TRUE`. For an ordinal biomarker the
+  prediction is instead drawn as each category's predicted probability
+  (points sized by it), with the axis labelled by category.
 
 - bandcount1:
 
@@ -122,7 +98,7 @@ predictPlot(
   The number of points in the candidate-biomarker-value grid used to
   build the predicted density curve; controls the resolution of the
   density, not a time integral. Defaults to `"auto"`; resolved the same
-  way, but only when `bio_pred` is non-`NULL` (it is unused otherwise).
+  way, but only when `prediction = TRUE` (it is unused otherwise).
 
   Pass explicit numbers instead of `"auto"` for full manual control, or
   use
@@ -134,21 +110,6 @@ predictPlot(
   [`vignette("BJM-intro", package = "BJM")`](https://wenhaoli18.github.io/BJM/articles/BJM-intro.md)
   for further guidance on choosing `bandcount1`/`bandcount2`/
   `bandcount3`.
-
-- bio_his:
-
-  Which biomarker history will be plotted
-
-- bio_pred:
-
-  Indicator, predict future biomarker or not, if NULL do not predict
-
-- density:
-
-  Indicator, plot future biomarker density or not, if NULL do not plot.
-  For an ordinal biomarker the prediction is instead drawn as each
-  category's predicted probability (points sized by it), with the axis
-  labelled by category.
 
 - n_cores:
 
@@ -166,9 +127,27 @@ predictPlot(
   the order in which iterations are computed (not the order results are
   assembled in) changes.
 
+- ...:
+
+  Only for a call with the sub-models; see the section on them.
+
 ## Value
 
 Plot of risk and future biomarker with density using dynamic prediction.
+
+## The two sub-models
+
+The plot can also be drawn from the two sub-models, fitted with
+[`survivalSub`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)
+and
+[`longitudinalSub`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md),
+by the call of earlier versions, with the data first:
+`predictPlot(data_predict_all_one, long_fit_all, survival_fit_all, prediction_time, horizon, time_variable, survival_variable_all, survival_trans_function, bandcount1, bandcount2, bandcount3, bio_his, bio_pred, density, n_cores)`.
+There `bio_his` is the biomarker drawn, `bio_pred` and `density` are
+`NULL` to leave out the prediction and the density (any other value
+keeps them), and `time_variable`, `survival_variable_all` and
+`survival_trans_function` are as for
+[`predictRisk`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md).
 
 ## Examples
 
@@ -184,8 +163,8 @@ fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + s
 # patient 2's serum bilirubin up to year 5, its predicted values and the
 # risk of an event 0.5, 1, ..., 3 years later
 patient <- pbc3[pbc3$id == 2, ]
-predictPlot(patient, fit, prediction_time = 5, horizon = seq(0.5, 3, 0.5),
-            bio_his = 1, bio_pred = 1, bandcount1 = 10, bandcount2 = 10, bandcount3 = 200)
+predictPlot(fit, patient, prediction_time = 5, horizon = seq(0.5, 3, 0.5),
+            bio_i = 1, bandcount1 = 10, bandcount2 = 10, bandcount3 = 200)
 
 # }
 ```

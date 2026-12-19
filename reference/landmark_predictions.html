@@ -92,14 +92,11 @@ outcome hidden.</p>
 
 
 <dl><dt id="arg-data-predict-all">data_predict_all<a class="anchor" aria-label="anchor" href="#arg-data-predict-all"></a></dt>
-<dd><p>The evaluation data, in the same format as for
-<code><a href="predictRisk.html">predictRisk</a></code>: a list of long-format <code>data.frame</code>s, one
-per longitudinal outcome (or a single <code>data.frame</code> used for all).
-Unlike for <code><a href="predictRisk.html">predictRisk()</a></code>, it must also contain each subject's
-observed outcome: the survival time and status variables of
-<code>survival_fit_all</code>'s Cox formula and, with competing risks, the event
-type variable of its <code>form_conditional_cr</code>. The outcome is taken
-from the first data frame and is hidden from <code><a href="predictRisk.html">predictRisk()</a></code>.</p></dd>
+<dd><p>The evaluation data: a list of long-format
+<code>data.frame</code>s, one per longitudinal outcome (or a single
+<code>data.frame</code> used for all), with each subject's observed outcome.
+The outcome is taken from the first data frame and is hidden from
+<code><a href="predictRisk.html">predictRisk()</a></code>.</p></dd>
 
 
 <dt id="arg-long-fit-all-survival-fit-all">long_fit_all, survival_fit_all<a class="anchor" aria-label="anchor" href="#arg-long-fit-all-survival-fit-all"></a></dt>

@@ -323,7 +323,7 @@ values (<code>bio_i</code>). Given the whole follow-up, it also marks
 how that ended. Patient 81’s risk of death within a year rose with their
 serum bilirubin, and they died shortly before year 7:</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/riskPlot.html">riskPlot</a></span><span class="op">(</span><span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span> <span class="op">==</span> <span class="fl">81</span>, <span class="op">]</span>, <span class="va">fit</span>, prediction_time <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">6</span>, horizon <span class="op">=</span> <span class="fl">1</span>, bio_i <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/riskPlot.html">riskPlot</a></span><span class="op">(</span><span class="va">fit</span>, <span class="va">pbc3</span><span class="op">[</span><span class="va">pbc3</span><span class="op">$</span><span class="va">id</span> <span class="op">==</span> <span class="fl">81</span>, <span class="op">]</span>, prediction_time <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">6</span>, horizon <span class="op">=</span> <span class="fl">1</span>, bio_i <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
 <p><img src="BJM-intro_files/figure-html/risk-plot-1.png" class="r-plt" alt="" width="100%"></p>
 </div>
 <div class="section level2">
@@ -443,7 +443,9 @@ separately:</p>
 <span><span class="co">#&gt; =================================================================</span></span></code></pre></div>
 <p><code><a href="../reference/predictPlot.html">predictPlot()</a></code>, <code><a href="../reference/riskPlot.html">riskPlot()</a></code>,
 <code><a href="../reference/performancePlot.html">performancePlot()</a></code> and <code><a href="../reference/calibrationPlot.html">calibrationPlot()</a></code> take
-either the fit, as above, or the sub-models with these settings.</p>
+the fit first, then the data, as <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> does. With the
+sub-models instead, they take the data first, then the two sub-models
+and these settings, as <code><a href="../reference/predictRisk.html">predictRisk()</a></code> above.</p>
 <p>The event time enters <code>long_sub_fixed</code> like any covariate,
 and is best transformed in the formula itself, as
 <code>I(exp(-years / 5))</code> above, or with
@@ -548,13 +550,13 @@ depth.</li>
 predictions for a single patient.</li>
 <li>
 <code><a href="../reference/cmtPlot.html">?cmtPlot</a></code> plots observed longitudinal trajectories
-stratified by eventual outcome, useful for checking whether a biomarker
-looks informative before fitting.</li>
+stratified by eventual outcome, as means or, with
+<code>type = "individual"</code>, one line per subject, optionally
+aligned at the event time; useful for checking whether a biomarker looks
+informative before fitting.</li>
 <li>
-<code><a href="../reference/spaghettiPlot.html">?spaghettiPlot</a></code> draws each subject’s observed
-trajectory, optionally aligned at the event time, and
-<code><a href="../reference/cifPlot.html">?cifPlot</a></code> plots the cumulative incidence of each (competing)
-event type.</li>
+<code><a href="../reference/cifPlot.html">?cifPlot</a></code> plots the cumulative incidence of each
+(competing) event type.</li>
 <li>
 <code><a href="../reference/performancePlot.html">?performancePlot</a></code> evaluates the risk predictions
 (time-dependent AUC and Brier score) across landmark times, ideally on

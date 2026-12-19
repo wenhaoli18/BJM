@@ -360,7 +360,7 @@ transplantation).
 
 ``` r
 
-predictPlot(patient, fit, prediction_time = 5, horizon = seq(0, 3, 0.5))
+predictPlot(fit, patient, prediction_time = 5, horizon = seq(0, 3, 0.5))
 ```
 
 ![Prediction plot for patient 2 at year 5: the observed bilirubin
@@ -376,7 +376,7 @@ risk uses more of the history:
 
 ``` r
 
-riskPlot(patient, fit, prediction_time = c(1, 2, 3, 4, 5), bio_i = 1, horizon = 1)
+riskPlot(fit, patient, prediction_time = c(1, 2, 3, 4, 5), horizon = 1, bio_i = 1)
 ```
 
 ![Patient 2's bilirubin history from year 0 to 5 together with the
@@ -393,7 +393,7 @@ has an event time *and* an event type, in the `status4` column:
 
 ``` r
 
-sims <- simulateTrajectory(patient, fit, prediction_time = 5, times = seq(5, 12, 0.5),
+sims <- simulateTrajectory(fit, patient, prediction_time = 5, times = seq(5, 12, 0.5),
                            n_sim = 500, seed = 1)
 draws <- sims[!duplicated(sims$sim), ]
 table(type = draws$status4, event = draws$event, useNA = "ifany")

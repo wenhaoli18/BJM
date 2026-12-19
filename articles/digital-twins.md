@@ -75,7 +75,7 @@ twin_at <- function(landmark) {
   history <- patient[patient$year <= landmark, ]
   history$years <- NA
   history$status4 <- NA
-  sims <- simulateTrajectory(history, fit, prediction_time = landmark,
+  sims <- simulateTrajectory(fit, history, prediction_time = landmark,
                              times = seq(landmark, landmark + 5, by = 0.25),
                              n_sim = 500, seed = 1)
   sims$landmark <- landmark
@@ -203,7 +203,7 @@ history5$years <- NA
 history5$status4 <- NA
 
 draw_twin <- function(future_covariates = NULL) {
-  simulateTrajectory(history5, fit, prediction_time = 5, times = 5:10,
+  simulateTrajectory(fit, history5, prediction_time = 5, times = 5:10,
                      n_sim = 500, future_covariates = future_covariates, seed = 1)
 }
 as_measured <- draw_twin()
@@ -238,7 +238,7 @@ two virtual patients, aged 40 and 70, otherwise alike.
 
 virtual <- data.frame(id = c("age 40", "age 70"), year = 0, age = c(40, 70), sex = 1,
                       serBilir = NA, albumin = NA)
-virtual_sims <- simulateTrajectory(virtual, fit, prediction_time = 0, times = 0:10,
+virtual_sims <- simulateTrajectory(fit, virtual, prediction_time = 0, times = 0:10,
                                    n_sim = 1000, seed = 1)
 virtual_futures <- virtual_sims[!duplicated(virtual_sims[c("id", "sim")]), ]
 aggregate(cbind(death_5_years = event == 1 & status4 == 0 & event_time <= 5,
@@ -314,7 +314,7 @@ baseline$years <- NA
 baseline$status3 <- NA
 baseline$status4 <- NA
 
-trial_twins <- simulateTrajectory(baseline, fit, prediction_time = 0, times = 2,
+trial_twins <- simulateTrajectory(fit, baseline, prediction_time = 0, times = 2,
                                   n_sim = 200, truncate = FALSE, seed = 1)
 prognosis <- aggregate(cbind(twin_serBilir = serBilir) ~ id, data = trial_twins, FUN = mean)
 trial <- merge(visit_2y, prognosis, by = "id")

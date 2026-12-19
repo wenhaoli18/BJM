@@ -345,9 +345,7 @@ within their own interval.
 ``` r
 
 evaluation <- merge(study$long, study$surv[, c("id", "L", "R")], by = "id")
-performancePlot(evaluation, fit$long_fit_all, fit$survival_fit_all,
-                prediction_time = c(2, 4, 6), horizon = 2, time_variable = "year",
-                survival_variable_all = NULL, survival_trans_function = NULL,
+performancePlot(fit, evaluation, prediction_time = c(2, 4, 6), horizon = 2,
                 bandcount1 = 20, bandcount2 = 40)
 ```
 
@@ -377,9 +375,7 @@ predicts:
 
 ``` r
 
-calibrationPlot(evaluation, fit$long_fit_all, fit$survival_fit_all,
-                prediction_time = c(2, 4), horizon = 2, time_variable = "year",
-                survival_variable_all = NULL, survival_trans_function = NULL,
+calibrationPlot(fit, evaluation, prediction_time = c(2, 4), horizon = 2,
                 n_groups = 4, bandcount1 = 20, bandcount2 = 40)
 ```
 

@@ -106,7 +106,7 @@ change themes or labels with <code>+</code>, and save it with
 <tbody>
 <tr class="odd">
 <td>Data</td>
-<td><code><a href="../reference/spaghettiPlot.html">spaghettiPlot()</a></code></td>
+<td><code>cmtPlot(type = "individual")</code></td>
 <td>each patient’s biomarker trajectory</td>
 </tr>
 <tr class="even">
@@ -172,14 +172,15 @@ death or transplantation, and <code>status5</code> codes the event type:
 <h2 id="exploring-the-data">Exploring the data<a class="anchor" aria-label="anchor" href="#exploring-the-data"></a>
 </h2>
 <div class="section level3">
-<h3 id="individual-trajectories-spaghettiplot">Individual trajectories: <code>spaghettiPlot()</code><a class="anchor" aria-label="anchor" href="#individual-trajectories-spaghettiplot"></a>
+<h3 id="individual-trajectories-cmtplottype-individual">Individual trajectories:
+<code>cmtPlot(type = "individual")</code><a class="anchor" aria-label="anchor" href="#individual-trajectories-cmtplottype-individual"></a>
 </h3>
 <p>One line per patient, colored here by whether the patient died
 (<code>status2 = 1</code>), with a smoothed mean trajectory per
 group.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/spaghettiPlot.html">spaghettiPlot</a></span><span class="op">(</span><span class="va">pbc3</span>, bio_variable <span class="op">=</span> <span class="st">"serBilir"</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>              event_type_variable <span class="op">=</span> <span class="st">"status2"</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/cmtPlot.html">cmtPlot</a></span><span class="op">(</span><span class="va">pbc3</span>, bio_variable <span class="op">=</span> <span class="st">"serBilir"</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
+<span>        event_type_variable <span class="op">=</span> <span class="st">"status2"</span>, type <span class="op">=</span> <span class="st">"individual"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="plotting_files/figure-html/spaghetti-1.png" class="r-plt" alt="Spaghetti plot of serum bilirubin against visit year, one thin line per patient, colored by whether the patient died; the smoothed mean of patients who died is higher throughout follow-up and rises over time, while that of the other patients stays near zero." width="100%"></p>
 <p>With <code>align = "event"</code>, the horizontal axis becomes the
 time remaining until each patient’s event or censoring time, so 0 is the
@@ -188,12 +189,13 @@ is how the backward joint model looks at a biomarker: as a function of
 time to the event. Here bilirubin rises steeply in the years before
 death.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/spaghettiPlot.html">spaghettiPlot</a></span><span class="op">(</span><span class="va">pbc3</span>, bio_variable <span class="op">=</span> <span class="st">"serBilir"</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
-<span>              survival_variable <span class="op">=</span> <span class="st">"years"</span>, event_type_variable <span class="op">=</span> <span class="st">"status2"</span>,</span>
-<span>              align <span class="op">=</span> <span class="st">"event"</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/cmtPlot.html">cmtPlot</a></span><span class="op">(</span><span class="va">pbc3</span>, bio_variable <span class="op">=</span> <span class="st">"serBilir"</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
+<span>        survival_variable <span class="op">=</span> <span class="st">"years"</span>, event_type_variable <span class="op">=</span> <span class="st">"status2"</span>,</span>
+<span>        type <span class="op">=</span> <span class="st">"individual"</span>, align <span class="op">=</span> <span class="st">"event"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="plotting_files/figure-html/spaghetti-event-1.png" class="r-plt" alt="Spaghetti plot of serum bilirubin against years before each patient's event or censoring time, with the event at 0 on the left; the mean bilirubin of patients who died climbs steeply over the last few years before death, while that of the other patients rises only slightly." width="100%"></p>
-<p>With many patients, <code>n_subjects</code> draws a random
-subset.</p>
+<p>With many patients, <code>n_subjects</code> draws a random subset.
+This was <code><a href="../reference/BJM-deprecated.html">spaghettiPlot()</a></code>, which still works but is
+deprecated.</p>
 </div>
 <div class="section level3">
 <h3 id="conditional-mean-trajectories-cmtplot">Conditional mean trajectories: <code>cmtPlot()</code><a class="anchor" aria-label="anchor" href="#conditional-mean-trajectories-cmtplot"></a>
@@ -207,6 +209,9 @@ for the two competing event types.</p>
 <span>        bio_variable <span class="op">=</span> <span class="st">"albumin"</span>, time_variable <span class="op">=</span> <span class="st">"year"</span>,</span>
 <span>        survival_variable <span class="op">=</span> <span class="st">"years"</span>, interval_time <span class="op">=</span> <span class="fl">1</span> <span class="op">/</span> <span class="fl">4</span><span class="op">)</span></span></code></pre></div>
 <p><img src="plotting_files/figure-html/cmt-1.png" class="r-plt" alt="Conditional mean trajectories of albumin for patients with an event around year 5, for the two competing event types; points are the mean albumin at each time point with a fitted line per event type, and both decline over follow-up." width="100%"></p>
+<p>With <code>type = "individual"</code> and the same
+<code>condi_time2event</code>, the plot shows the patients these means
+are computed from, one line each.</p>
 </div>
 <div class="section level3">
 <h3 id="cumulative-incidence-cifplot">Cumulative incidence: <code>cifPlot()</code><a class="anchor" aria-label="anchor" href="#cumulative-incidence-cifplot"></a>
@@ -308,7 +313,7 @@ measurements and the event time are not known yet.</p>
 plot shows the patient’s bilirubin history, the predicted risk of each
 event type, and the predicted future bilirubin.</p>
 <div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/predictPlot.html">predictPlot</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">fit</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">3</span>, <span class="fl">0.5</span><span class="op">)</span>,</span>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/predictPlot.html">predictPlot</a></span><span class="op">(</span><span class="va">fit</span>, <span class="va">patient</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">3</span>, <span class="fl">0.5</span><span class="op">)</span>,</span>
 <span>            bandcount1 <span class="op">=</span> <span class="fl">10</span>, bandcount2 <span class="op">=</span> <span class="fl">20</span>, bandcount3 <span class="op">=</span> <span class="fl">50</span><span class="op">)</span></span></code></pre></div>
 <p><img src="plotting_files/figure-html/predict-plot-1.png" class="r-plt" alt="Prediction plot for patient 2 at year 5: the observed bilirubin history up to year 5, the predicted future bilirubin with widening uncertainty bands from year 5 to 8, and the predicted risk of the two event types growing with the horizon, death to about 0.19 by year 8 and transplantation staying near 0." width="100%"></p>
 </div>
@@ -318,7 +323,7 @@ event type, and the predicted future bilirubin.</p>
 <p>Here the window is fixed at one year and the landmark moves, so each
 point uses more of the patient’s history.</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/riskPlot.html">riskPlot</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">fit</span>, prediction_time <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">3</span>, <span class="fl">4</span>, <span class="fl">5</span><span class="op">)</span>, bio_i <span class="op">=</span> <span class="fl">1</span>, horizon <span class="op">=</span> <span class="fl">1</span>,</span>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/riskPlot.html">riskPlot</a></span><span class="op">(</span><span class="va">fit</span>, <span class="va">patient</span>, prediction_time <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">3</span>, <span class="fl">4</span>, <span class="fl">5</span><span class="op">)</span>, horizon <span class="op">=</span> <span class="fl">1</span>, bio_i <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>         bandcount1 <span class="op">=</span> <span class="fl">10</span>, bandcount2 <span class="op">=</span> <span class="fl">20</span><span class="op">)</span></span></code></pre></div>
 <p><img src="plotting_files/figure-html/risk-plot-1.png" class="r-plt" alt="Patient 2's bilirubin history from year 0 to 5 together with the predicted one-year risks of the two event types at landmarks 1 to 5; the risk of death rises slowly as bilirubin increases, and the transplantation risk stays near 0." width="100%"></p>
 </div>
@@ -351,7 +356,7 @@ chosen times. Its <code><a href="https://rdrr.io/r/graphics/plot.default.html" c
 <p>Patient 2’s history up to year 5, as above, with 500 futures over
 years 5 to 12.</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">sims</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulateTrajectory.html">simulateTrajectory</a></span><span class="op">(</span><span class="va">patient</span>, <span class="va">fit</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">5</span>, <span class="fl">12</span>, <span class="fl">0.5</span><span class="op">)</span>,</span>
+<code class="sourceCode R"><span><span class="va">sims</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulateTrajectory.html">simulateTrajectory</a></span><span class="op">(</span><span class="va">fit</span>, <span class="va">patient</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">5</span>, <span class="fl">12</span>, <span class="fl">0.5</span><span class="op">)</span>,</span>
 <span>                           n_sim <span class="op">=</span> <span class="fl">500</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
 <p><code>plot(sims)</code> draws 30 of the simulated trajectories in
 grey, the median and 90% interval of the draws at each time in blue, and
@@ -385,7 +390,7 @@ each.</p>
 <span><span class="va">cohort</span><span class="op">$</span><span class="va">year</span> <span class="op">&lt;-</span> <span class="fl">0</span></span>
 <span><span class="va">cohort</span><span class="op">$</span><span class="va">serBilir</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span>
 <span><span class="va">cohort</span><span class="op">$</span><span class="va">albumin</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span>
-<span><span class="va">synthetic</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulateTrajectory.html">simulateTrajectory</a></span><span class="op">(</span><span class="va">cohort</span>, <span class="va">fit</span>, prediction_time <span class="op">=</span> <span class="fl">0</span>, times <span class="op">=</span> <span class="fl">0</span><span class="op">:</span><span class="fl">10</span>,</span>
+<span><span class="va">synthetic</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulateTrajectory.html">simulateTrajectory</a></span><span class="op">(</span><span class="va">fit</span>, <span class="va">cohort</span>, prediction_time <span class="op">=</span> <span class="fl">0</span>, times <span class="op">=</span> <span class="fl">0</span><span class="op">:</span><span class="fl">10</span>,</span>
 <span>                                n_sim <span class="op">=</span> <span class="fl">1</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
 <p>The plot now pools one draw from each of the 200 patients, so it
 shows the spread of the cohort rather than one patient’s uncertainty.
@@ -430,7 +435,7 @@ perfect); the Brier score is the mean squared error of the risks (lower
 is better). Censoring is handled by inverse probability of censoring
 weighting.</p>
 <div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/performancePlot.html">performancePlot</a></span><span class="op">(</span><span class="va">test</span>, <span class="va">fit_train</span>, prediction_time <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">3</span>, <span class="fl">4</span>, <span class="fl">5</span><span class="op">)</span>, horizon <span class="op">=</span> <span class="fl">2</span>,</span>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/performancePlot.html">performancePlot</a></span><span class="op">(</span><span class="va">fit_train</span>, <span class="va">test</span>, prediction_time <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span>, <span class="fl">3</span>, <span class="fl">4</span>, <span class="fl">5</span><span class="op">)</span>, horizon <span class="op">=</span> <span class="fl">2</span>,</span>
 <span>                bandcount1 <span class="op">=</span> <span class="fl">20</span>, bandcount2 <span class="op">=</span> <span class="fl">80</span><span class="op">)</span></span>
 <span><span class="co">#&gt; AUC is undefined (no cases or no event-free subjects in the window) at some landmarks; those points are left out.</span></span></code></pre></div>
 <p><img src="plotting_files/figure-html/performance-1.png" class="r-plt" alt="Time-dependent AUC and Brier score at landmarks 1 to 5 for death and transplantation on the test patients; AUCs are well above the chance line of 0.5 and Brier scores stay below 0.1, with the transplantation AUC missing at landmark 1." width="100%"></p>
@@ -450,7 +455,7 @@ observed in it. Points near the diagonal mean the predictions are
 accurate; below it, the model overestimates the risk, above it, it
 underestimates it.</p>
 <div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/calibrationPlot.html">calibrationPlot</a></span><span class="op">(</span><span class="va">test</span>, <span class="va">fit_train</span>, prediction_time <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">4</span><span class="op">)</span>, horizon <span class="op">=</span> <span class="fl">2</span>,</span>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/calibrationPlot.html">calibrationPlot</a></span><span class="op">(</span><span class="va">fit_train</span>, <span class="va">test</span>, prediction_time <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">4</span><span class="op">)</span>, horizon <span class="op">=</span> <span class="fl">2</span>,</span>
 <span>                n_groups <span class="op">=</span> <span class="fl">4</span>, bandcount1 <span class="op">=</span> <span class="fl">20</span>, bandcount2 <span class="op">=</span> <span class="fl">80</span><span class="op">)</span></span></code></pre></div>
 <p><img src="plotting_files/figure-html/calibration-1.png" class="r-plt" alt="Calibration plots for landmarks 2 and 4 and the two event types: mean predicted against observed risk in four risk groups with 95% confidence intervals; the points lie near the diagonal, with wide intervals where few events occurred." width="100%"></p>
 <p>With only about a hundred test patients, and few transplants among

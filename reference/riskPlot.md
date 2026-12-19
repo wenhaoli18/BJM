@@ -18,7 +18,7 @@ The optional `bio_i` argument only selects which biomarker's observed
 trajectory is overlaid on the plot for visual reference – it does not
 affect the risk computation itself (unlike
 [`predictPlot`](https://wenhaoli18.github.io/BJM/reference/predictPlot.md)'s
-`bio_pred`, which drives a biomarker density prediction).
+`prediction`, which drives a biomarker density prediction).
 
 When the data give the subject's survival time and status, a vertical
 line marks the end of follow-up: solid for an observed event (coloured
@@ -28,59 +28,32 @@ by event type with competing risks), dashed grey for a censoring.
 
 ``` r
 riskPlot(
-  data_predict_all_pre,
-  long_fit_all,
-  survival_fit_all,
+  fit,
+  newdata,
   prediction_time = NULL,
-  bio_i = NULL,
   horizon,
-  time_variable,
-  survival_variable_all,
-  survival_trans_function,
+  bio_i = NULL,
   bandcount1 = "auto",
   bandcount2 = "auto",
-  n_cores = 1
+  n_cores = 1,
+  ...
 )
 ```
 
 ## Arguments
 
-- data_predict_all_pre:
+- fit:
 
-  This involves a collection of `data.frame` objects for dynamic
-  prediction, each corresponding to a distinct longitudinal outcome.
-  These data frames should contain the variables specified in
-  `long_sub_fixed` and `long_sub_random`. Utilizing a list structure
-  allows for the incorporation of multiple longitudinal outcomes, each
-  potentially following different measurement protocols. In instances
-  where all longitudinal outcomes are recorded at identical time points
-  across patients, a singular `data.frame` object may be used in a
-  `list`. Alternatively, a single bare `data.frame` (not wrapped in a
-  list) may be supplied directly; it is then reused for every
-  longitudinal outcome. It is presumed that each data frame is
-  structured in a long format. With a
-  [`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) fit,
-  the patient's event time (and event type) can be left out, as for
+  A [`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  fit. For the two sub-models instead, see the section on them below.
+
+- newdata:
+
+  The patient's data, in long format: a `data.frame` (or a list of them,
+  one per longitudinal outcome) with the variables of the fit's
+  formulas. The event time (and event type) can be left out, as for
   [`predict()`](https://wenhaoli18.github.io/BJM/reference/predict.fitBJM.md);
-  no end of follow-up is then drawn.
-
-- long_fit_all:
-
-  A `longitudinalSub.BJM` object from
-  [`longitudinalSub`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md),
-  or a [`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
-  fit. A fit also supplies `survival_fit_all`, `time_variable`,
-  `survival_variable_all` and `survival_trans_function`: leave them out
-  and name the arguments that follow, e.g.
-  `riskPlot(patient, fit, prediction_time = c(2, 3, 4), horizon = 2)`.
-  (`time_variable` and the event-time transformations may still be
-  given, if they agree with the fit's.)
-
-- survival_fit_all:
-
-  A `survivalSub.BJM` object from
-  [`survivalSub`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md);
-  left out with a `fitBJM` fit.
+  given, they mark the end of follow-up on the plot.
 
 - prediction_time:
 
@@ -90,30 +63,15 @@ riskPlot(
   `2 * s`; a vector uses those times. At each landmark only the history
   up to it is used.
 
-- bio_i:
-
-  Biomarker whose observed history is drawn alongside the predicted
-  risks (by position in `long_fit_all`); `NULL` (the default) draws the
-  predicted risks only.
-
 - horizon:
 
   Prediction horizon.
 
-- time_variable:
+- bio_i:
 
-  The name of time variable in linear mixed model; taken from a `fitBJM`
-  fit.
-
-- survival_variable_all:
-
-  The name of the transformed time-to-event outcomes variable; taken
-  from a `fitBJM` fit.
-
-- survival_trans_function:
-
-  The transformation function used for time-to-event outcomes, in the
-  order of `survival_variable_all`; taken from a `fitBJM` fit.
+  Biomarker whose observed history is drawn alongside the predicted
+  risks (by position in the fit's `long_sub_fixed`); `NULL` (the
+  default) draws the predicted risks only.
 
 - bandcount1:
 
@@ -161,9 +119,25 @@ riskPlot(
   the order in which iterations are computed (not the order results are
   assembled in) changes.
 
+- ...:
+
+  Only for a call with the sub-models; see the section on them.
+
 ## Value
 
 Plot of risk using dynamic prediction.
+
+## The two sub-models
+
+The plot can also be drawn from the two sub-models, fitted with
+[`survivalSub`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)
+and
+[`longitudinalSub`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md),
+by the call of earlier versions, with the data first:
+`riskPlot(data_predict_all_pre, long_fit_all, survival_fit_all, prediction_time, bio_i, horizon, time_variable, survival_variable_all, survival_trans_function, bandcount1, bandcount2, n_cores)`,
+where `time_variable`, `survival_variable_all` and
+`survival_trans_function` are as for
+[`predictRisk`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md).
 
 ## Examples
 
@@ -178,7 +152,7 @@ fit <- fitBJM(pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + s
 
 # one patient's whole history; risks within 2 years of landmarks 2, 3, 4
 patient <- pbc3[pbc3$id == 2, ]
-riskPlot(patient, fit, prediction_time = c(2, 3, 4), bio_i = 1, horizon = 2,
+riskPlot(fit, patient, prediction_time = c(2, 3, 4), horizon = 2, bio_i = 1,
          bandcount1 = 10, bandcount2 = 20)
 
 

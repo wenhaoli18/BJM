@@ -234,7 +234,7 @@ shortly before year 7:
 
 ``` r
 
-riskPlot(pbc3[pbc3$id == 81, ], fit, prediction_time = 1:6, horizon = 1, bio_i = 1)
+riskPlot(fit, pbc3[pbc3$id == 81, ], prediction_time = 1:6, horizon = 1, bio_i = 1)
 ```
 
 ![](BJM-intro_files/figure-html/risk-plot-1.png)
@@ -377,7 +377,12 @@ predictRisk(history, fit$long_fit_all, fit$survival_fit_all,
 [`performancePlot()`](https://wenhaoli18.github.io/BJM/reference/performancePlot.md)
 and
 [`calibrationPlot()`](https://wenhaoli18.github.io/BJM/reference/calibrationPlot.md)
-take either the fit, as above, or the sub-models with these settings.
+take the fit first, then the data, as
+[`predict()`](https://rdrr.io/r/stats/predict.html) does. With the
+sub-models instead, they take the data first, then the two sub-models
+and these settings, as
+[`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
+above.
 
 The event time enters `long_sub_fixed` like any covariate, and is best
 transformed in the formula itself, as `I(exp(-years / 5))` above, or
@@ -486,12 +491,10 @@ longitudinalSub(pbc3, serBilir ~ year + not_a_column, ~ year | id)
   visualize the predictions for a single patient.
 - [`?cmtPlot`](https://wenhaoli18.github.io/BJM/reference/cmtPlot.md)
   plots observed longitudinal trajectories stratified by eventual
-  outcome, useful for checking whether a biomarker looks informative
-  before fitting.
-- [`?spaghettiPlot`](https://wenhaoli18.github.io/BJM/reference/spaghettiPlot.md)
-  draws each subject’s observed trajectory, optionally aligned at the
-  event time, and
-  [`?cifPlot`](https://wenhaoli18.github.io/BJM/reference/cifPlot.md)
+  outcome, as means or, with `type = "individual"`, one line per
+  subject, optionally aligned at the event time; useful for checking
+  whether a biomarker looks informative before fitting.
+- [`?cifPlot`](https://wenhaoli18.github.io/BJM/reference/cifPlot.md)
   plots the cumulative incidence of each (competing) event type.
 - [`?performancePlot`](https://wenhaoli18.github.io/BJM/reference/performancePlot.md)
   evaluates the risk predictions (time-dependent AUC and Brier score)

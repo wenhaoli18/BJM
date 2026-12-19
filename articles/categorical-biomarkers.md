@@ -155,7 +155,7 @@ fit
 #> 
 #>   [2] edema
 #>                       estimate std_error       fmi
-#> none|controlled        5.10300   0.57930 0.0001444
+#> none|controlled        5.10300   0.57930 0.0001445
 #> controlled|persistent  6.81400   0.60150 0.0003177
 #> age                    0.04163   0.01064 0.0022530
 #> year                   0.09400   0.02580 0.2184000
@@ -337,24 +337,24 @@ both <- predict(fit, newdata = three, prediction_time = 3, horizon = 1, type = "
 names(both)
 #> [1] "serBilir" "edema"
 both$edema$Y_density
-#>               2         4          5
-#> [1,] 0.83546855 0.0208103 0.07567121
-#> [2,] 0.14643130 0.2177160 0.38871567
-#> [3,] 0.01809896 0.7614737 0.53561312
+#>               2          4         5
+#> [1,] 0.83546855 0.02081029 0.0756712
+#> [2,] 0.14643129 0.21771603 0.3887157
+#> [3,] 0.01809896 0.76147368 0.5356131
 ```
 
 ## Plotting a patient’s predictions
 
 [`predictPlot()`](https://wenhaoli18.github.io/BJM/reference/predictPlot.md)
-shows the history of one biomarker, chosen with `bio_his`, with its
+shows the history of one biomarker, chosen with `bio_i`, with its
 categories on the vertical axis, the risks of the two event types, and
 the predicted category probabilities as the horizon grows, as circles
 whose size is the probability:
 
 ``` r
 
-predictPlot(patient, fit, prediction_time = 5, horizon = seq(0, 3, 0.5),
-            bio_his = 2, bio_pred = 2)
+predictPlot(fit, patient, prediction_time = 5, horizon = seq(0, 3, 0.5),
+            bio_i = 2)
 ```
 
 ![Prediction plot for patient 2 at year 5 with edema on the vertical
@@ -371,7 +371,7 @@ appears:
 
 ``` r
 
-riskPlot(patient, fit, prediction_time = c(1, 2, 3, 4, 5), bio_i = 2, horizon = 1)
+riskPlot(fit, patient, prediction_time = c(1, 2, 3, 4, 5), horizon = 1, bio_i = 2)
 ```
 
 ![Patient 2's edema history, none until year 2 and controlled just
@@ -387,16 +387,16 @@ it at the thresholds, so the draws are categories:
 
 ``` r
 
-sims <- simulateTrajectory(patient, fit, prediction_time = 5, times = seq(5, 10, 0.5),
+sims <- simulateTrajectory(fit, patient, prediction_time = 5, times = seq(5, 10, 0.5),
                            n_sim = 300, seed = 1)
 head(as.data.frame(sims)[, c("sim", "year", "serBilir", "edema")])
-#>   sim year  serBilir      edema
-#> 1   1  5.0 1.4297572 controlled
-#> 2   1  5.5 1.1202111 controlled
-#> 3   1  6.0 1.1243451       none
-#> 4   1  6.5 0.4043431 controlled
-#> 5   1  7.0 0.9092041       none
-#> 6   1  7.5 1.1744789       none
+#>   sim year serBilir      edema
+#> 1   1  5.0 1.628568       none
+#> 2   1  5.5 1.567010       none
+#> 3   1  6.0 1.698901       none
+#> 4   1  6.5 2.070443 controlled
+#> 5   1  7.0 1.863425       none
+#> 6   1  7.5 2.000646       none
 ```
 
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) shows, at each
