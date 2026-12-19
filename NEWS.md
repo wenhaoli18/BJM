@@ -584,8 +584,9 @@
   `colorectalLongi` data (150 patients of the FFCD 2000-05 trial: new
   lesions, death and the tumor size), with predictions for held-out
   patients and a repeated 5-fold cross-validation against the survival
-  sub-model alone, a landmark logistic regression and two frailty versions
-  (scripts in `simulations/colorectal-cv`). The data stay in `frailtypack`, which the
+  sub-model alone, a landmark logistic regression and two frailty versions,
+  for the next event and for the number of new lesions in a year (scripts
+  in `simulations/colorectal-cv`). The data stay in `frailtypack`, which the
   article needs (`Config/Needs/website`); BJM does not bundle them.
 
 * The recurrent-events article fits its main example with `fitBJM()`, so

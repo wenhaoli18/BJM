@@ -34,6 +34,17 @@ copied into BJM; `run.R` loads them from `frailtypack`.
   mean and standard deviation over the repetitions; and patient-bootstrap
   intervals of the AUC differences (BJM against `surv` and `lr`, and the
   two frailty versions against BJM). `Rscript summarize.R <output directory>`
+- `count.R` -- the same folds for `predict(type = "recurrent_count")`: at 0
+  and 3 months into each open episode whose next year is fully observed,
+  the number of new lesions in that year (200 paths per episode), for BJM,
+  `frail` and `shared`, against Poisson regressions of the count on the
+  last tumor size, the landmark, `who.PS` and `episode` (`pois`) and also
+  the previous gap (`poish`). `Rscript count.R <repetitions> <output directory> [data directory]`
+- `summarize_count.R` -- mean count, calibration slope of the expected
+  count, AUC for 1 or more and 2 or more new lesions and for death, and
+  patient-bootstrap intervals of the differences.
+  `Rscript summarize_count.R <output directory>`
+- `results/count_*.csv` -- 20 repetitions of `count.R`.
 - `results/by_repetition.csv`, `results/summary.csv`,
   `results/auc_differences.csv` -- 20 repetitions x 5 folds (the
   predictions themselves are not kept).
