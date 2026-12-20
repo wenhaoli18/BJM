@@ -47,11 +47,22 @@ the biomarker visits are taken to be the inspection visits, so no
 measurement lies between \\L\\ and \\R\\.
 
 By default only subjects whose event was observed (finite \\R\\) enter
-the longitudinal fit, mirroring the complete-case fit used for
-right-censored data, which is valid when censoring is independent of
-\\(T, Y)\\ given the covariates. `include_right_censored = TRUE` also
+the longitudinal fit: a complete-case fit, valid when censoring is
+independent of \\(T, Y)\\ given the covariates. (For right-censored data
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+instead uses the censored subjects too, by an exact EM; there is no such
+EM for interval-censored data yet.) `include_right_censored = TRUE` also
 imputes \\T \in (L, \infty)\\ for right-censored subjects and uses them;
-their draws then rely on the survival model's extrapolated tail.
+their draws then rely on the survival model's extrapolated tail. Its
+standard errors are not reliable: in simulations (300 subjects, 38\\
+standard error of the event-time coefficient was about half its
+empirical standard deviation (95\\ because each censored subject's \\T\\
+is drawn from its own biomarker history using the current fit, and
+refitting on those draws then reproduces that fit with apparent
+precision; its estimates were not more precise than the default's
+either. Use it for point estimates and prediction only. Drawing the
+fixed effects from their sampling distribution before each imputation
+did not fix this.
 
 The saved draws come from one chain, so successive draws are correlated;
 saving only every `n_thin`-th iteration makes them closer to

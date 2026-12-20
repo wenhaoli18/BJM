@@ -258,11 +258,11 @@ hazard, as in a stratified Cox model.</p>
 <div class="section level2">
 <h2 id="fitting-the-longitudinal-sub-model-fitbjm">Fitting the longitudinal sub-model: <code>fitBJM()</code><a class="anchor" aria-label="anchor" href="#fitting-the-longitudinal-sub-model-fitbjm"></a>
 </h2>
-<p>With right-censored data, the longitudinal sub-model is fit to the
-subjects whose event was observed, using their event times. With
-interval censoring no event time is known. Given an interval-censored
-outcome, <code><a href="../reference/fitBJM.html">fitBJM()</a></code> fills it in by stochastic EM and multiple
-imputation:</p>
+<p>With right-censored data, <code><a href="../reference/fitBJM.html">fitBJM()</a></code> fits the longitudinal
+sub-model to every subject, using the observed event times and, by EM,
+the censored subjects’ histories. With interval censoring no event time
+is known. Given an interval-censored outcome, <code><a href="../reference/fitBJM.html">fitBJM()</a></code>
+fills it in by stochastic EM and multiple imputation:</p>
 <ol style="list-style-type: decimal">
 <li>fit the survival sub-model to the intervals;</li>
 <li>start every event time at its interval midpoint and fit
@@ -283,6 +283,12 @@ computes. <code>event_time</code> names the column that holds
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>
 in the longitudinal formula; <code><a href="../reference/fitIntervalBJM.html">?fitIntervalBJM</a></code> describes the
 method in detail.</p>
+<p>Only the subjects whose event was detected enter this fit, which is
+valid when follow-up ends independently of the event and the biomarker.
+<code>include_right_censored = TRUE</code> also imputes the event times
+of the right-censored subjects, but in simulations its standard errors
+were about half as large as they should be, and its estimates were no
+more precise, so the default leaves them out.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitBJM.html">fitBJM</a></span><span class="op">(</span></span>
 <span>  <span class="va">study</span><span class="op">$</span><span class="va">surv</span>, <span class="va">study</span><span class="op">$</span><span class="va">long</span>,</span>

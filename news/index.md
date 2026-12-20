@@ -619,6 +619,15 @@
 
 ### Bug fixes
 
+- An interval-censored survival sub-model with `baseline = "piecewise"`
+  and a [`strata()`](https://rdrr.io/pkg/survival/man/strata.html) term
+  failed with “non-conformable arguments” when tied cut points gave one
+  stratum fewer pieces than another; each stratum’s hazards are now read
+  from their own parameters. The piecewise baseline also no longer
+  requires `df + 1` distinct interval endpoints (tied cut points merge,
+  so a fixed visit schedule just gives fewer pieces); the spline’s error
+  for too few endpoints now suggests a smaller `df`.
+
 - [`predictPlot()`](https://wenhaoli18.github.io/BJM/reference/predictPlot.md)
   failed when drawn, with “Discrete value supplied to a continuous
   scale”, if its history panel (`bio_his`) showed a biomarker the
@@ -755,6 +764,16 @@
   stand-in level at a subject’s single measurement of a biomarker.
 
 ### Documentation
+
+- [`?fitIntervalBJM`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)
+  and the interval-censoring article: the default complete-case fit is
+  no longer described as mirroring the right-censored fit
+  ([`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  uses the censored subjects there), and both warn that
+  `include_right_censored = TRUE` understates standard errors: in
+  simulations the pooled standard error of the event-time coefficient
+  was about half its empirical standard deviation, with no gain in
+  precision.
 
 - New article “Recurrent events in real data: colorectal cancer”: the
   recurrent-event model fit to `frailtypack`’s `colorectal` and

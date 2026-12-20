@@ -8,7 +8,7 @@ tabulated at – goes through these helpers, so the same prediction code
 serves both a right-censored fit (a
 [`coxph`](https://rdrr.io/pkg/survival/man/coxph.html) model,
 `survival_fit_all$coxph_fit`) and an interval-censored fit (a
-piecewise-constant-hazard proportional hazards model,
+proportional hazards model with a parametric baseline,
 `survival_fit_all$ic_fit`; see
 [`icphFit()`](https://wenhaoli18.github.io/BJM/reference/icphFit.md)).
 For a right-censored fit each accessor returns exactly what the code

@@ -164,14 +164,14 @@ mean(sapply(split(at5, at5$sim), function(d) {
   at8 <- d[d$year == 8, ]
   !is.na(at8$serBilir) && at8$serBilir > 2
 }))
-#> [1] 0.086
+#> [1] 0.138
 
 # probability that albumin falls below 2.8 before any event, within 3 years
 mean(sapply(split(at5, at5$sim), function(d) {
   window <- d[d$year <= 8 & !is.na(d$albumin), ]
   any(window$albumin < 2.8)
 }))
-#> [1] 0.668
+#> [1] 0.692
 ```
 
 ## Covariates after the last visit
@@ -213,12 +213,12 @@ older_from_7 <- draw_twin(data.frame(year = 7, age = history5$age[1] + 10))
 cbind(as_measured = tapply(as_measured$serBilir, as_measured$year, median, na.rm = TRUE),
       older_from_7 = tapply(older_from_7$serBilir, older_from_7$year, median, na.rm = TRUE))
 #>    as_measured older_from_7
-#> 5     0.926815     0.926815
-#> 6     1.085834     1.085834
-#> 7     1.217301     1.090372
-#> 8     1.358363     1.231434
-#> 9     1.504040     1.377111
-#> 10    1.687747     1.560818
+#> 5    0.9236713    0.9236713
+#> 6    1.0898623    1.0898623
+#> 7    1.2823257    1.1553964
+#> 8    1.4334304    1.3065011
+#> 9    1.5872651    1.4603359
+#> 10   1.6755656    1.5486364
 ```
 
 The forecasts agree up to year 6 and differ from year 7 on, by the

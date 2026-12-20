@@ -149,10 +149,11 @@ each stratum its own baseline hazard, as in a stratified Cox model.
 
 ## Fitting the longitudinal sub-model: `fitBJM()`
 
-With right-censored data, the longitudinal sub-model is fit to the
-subjects whose event was observed, using their event times. With
-interval censoring no event time is known. Given an interval-censored
-outcome,
+With right-censored data,
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) fits
+the longitudinal sub-model to every subject, using the observed event
+times and, by EM, the censored subjects’ histories. With interval
+censoring no event time is known. Given an interval-censored outcome,
 [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) fills
 it in by stochastic EM and multiple imputation:
 
@@ -172,6 +173,13 @@ grid of event times is exactly what dynamic prediction already computes.
 formula;
 [`?fitIntervalBJM`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)
 describes the method in detail.
+
+Only the subjects whose event was detected enter this fit, which is
+valid when follow-up ends independently of the event and the biomarker.
+`include_right_censored = TRUE` also imputes the event times of the
+right-censored subjects, but in simulations its standard errors were
+about half as large as they should be, and its estimates were no more
+precise, so the default leaves them out.
 
 ``` r
 

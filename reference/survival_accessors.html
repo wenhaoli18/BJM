@@ -5,8 +5,8 @@ variable, each patient's linear predictor, the baseline cumulative hazard
 (per stratum), and the last time it is tabulated at – goes through these
 helpers, so the same prediction code serves both a right-censored fit (a
 coxph model, survival_fit_all$coxph_fit)
-and an interval-censored fit (a piecewise-constant-hazard proportional
-hazards model, survival_fit_all$ic_fit; see icphFit()).
+and an interval-censored fit (a proportional hazards model with a
+parametric baseline, survival_fit_all$ic_fit; see icphFit()).
 For a right-censored fit each accessor returns exactly what the code used
 to compute from coxph_fit inline."><meta property="og:description" content="Everything the prediction code needs from the marginal
 survival model of survivalSub() – the name of the event-time
@@ -14,8 +14,8 @@ variable, each patient's linear predictor, the baseline cumulative hazard
 (per stratum), and the last time it is tabulated at – goes through these
 helpers, so the same prediction code serves both a right-censored fit (a
 coxph model, survival_fit_all$coxph_fit)
-and an interval-censored fit (a piecewise-constant-hazard proportional
-hazards model, survival_fit_all$ic_fit; see icphFit()).
+and an interval-censored fit (a proportional hazards model with a
+parametric baseline, survival_fit_all$ic_fit; see icphFit()).
 For a right-censored fit each accessor returns exactly what the code used
 to compute from coxph_fit inline."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -80,8 +80,8 @@ variable, each patient's linear predictor, the baseline cumulative hazard
 (per stratum), and the last time it is tabulated at – goes through these
 helpers, so the same prediction code serves both a right-censored fit (a
 <code><a href="https://rdrr.io/pkg/survival/man/coxph.html" class="external-link">coxph</a></code> model, <code>survival_fit_all$coxph_fit</code>)
-and an interval-censored fit (a piecewise-constant-hazard proportional
-hazards model, <code>survival_fit_all$ic_fit</code>; see <code><a href="icphFit.html">icphFit()</a></code>).
+and an interval-censored fit (a proportional hazards model with a
+parametric baseline, <code>survival_fit_all$ic_fit</code>; see <code><a href="icphFit.html">icphFit()</a></code>).
 For a right-censored fit each accessor returns exactly what the code used
 to compute from <code>coxph_fit</code> inline.</p>
     </div>
