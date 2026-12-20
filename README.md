@@ -83,8 +83,8 @@ overestimated, increasingly so at later landmarks. `fitBJM()` also uses
 the censored patients, who carry the information on long event times: it
 maximizes the observed-data likelihood exactly (EM), which needs no
 simulation and, without censoring, is the usual maximum-likelihood fit. An
-interval-censored outcome, `Surv(L, R, type = "interval2")`, is passed to
-`fitIntervalBJM()`.
+interval-censored outcome, `Surv(L, R, type = "interval2")`, is fit by the
+same EM, integrating each event time over its interval.
 
 How the event time enters matters. `exp(-years / 5)` changes most when the
 event is near and levels off when it is far; a term linear in `years` would

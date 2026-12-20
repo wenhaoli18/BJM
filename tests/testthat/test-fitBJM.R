@@ -110,7 +110,7 @@ test_that("fitBJM without censored subjects is the maximum-likelihood fit", {
                tolerance = 1e-6)
 })
 
-test_that("fitBJM passes interval-censored event times to fitIntervalBJM", {
+test_that("fitBJM passes interval-censored event times to fitIntervalBJM with method = \"sem\"", {
   skip_on_cran()
   d <- sim_right_censored(n = 60, seed = 3)
   # the event known only to lie between the last visit before it and the next one
@@ -137,8 +137,11 @@ test_that("fitBJM passes interval-censored event times to fitIntervalBJM", {
   expect_equal(nrow(thinned$trace), 1 + formals(fitIntervalBJM)$n_thin)
   expect_error(fitBJM(d$surv, d$long, form, y ~ year + Tev, ~ 1 | id, "year"), "`event_time` must name")
   expect_error(fitBJM(d$surv, d$long, form, y ~ year + Tev, ~ 1 | id, "year", event_time = "Tev",
-                      method = "em", max_iter = 10),
-               "`method = \"em\"`, `max_iter` do not apply")
+                      method = "sem", max_iter = 10),
+               "`max_iter` does not apply to interval-censored event times with method = \"sem\"")
+  expect_error(fitBJM(d$surv, d$long, form, y ~ year + Tev, ~ 1 | id, "year", event_time = "Tev",
+                      method = "em", n_burnin = 2),
+               "`n_burnin` apply to method = \"sem\" only")
   expect_error(fitBJM(d$surv, d$long, Surv(Tobs, status) ~ x, y ~ year + Tobs, ~ 1 | id, "year",
                       event_time = "Tev"),
                "only for interval-censored")

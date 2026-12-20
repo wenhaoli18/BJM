@@ -68,7 +68,7 @@
 censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_fixed, long_sub_random,
                         survival_fit_all, event_time, event_type, refit_event_type,
                         survival_variable_all, survival_trans_function, tau, n_grid,
-                        max_iter, tol, start_fit, time_variable = NULL) {
+                        max_iter, tol, start_fit, time_variable = NULL, upper = NULL) {
   M <- length(long_sub_fixed)
   has_cr <- !is.null(event_type)
   ids <- as.character(data_survival[[id]])
@@ -109,13 +109,24 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
   }
   states <- vector("list", n)
   for (i in seq_len(n)) {
-    if (status[i] == 1) {
+    interval <- status[i] == 1 && !is.null(upper) && upper[i] > time[i]
+    if (status[i] == 1 && !interval) {
       states[[i]] <- data.frame(subj = i, t = min(time[i], tau_state[i]), logp = 0, d = d_obs[i], score = NA_real_,
                                 variance = NA_real_)
       next
     }
     cbh <- if (is.null(strata)) cbh_all else cbh_all[cbh_all$strata == strata[i], , drop = FALSE]
     cbh <- cbh[order(cbh$time), c("hazard", "time")]
+    if (interval) {
+      ### an interval-censored event, L < T <= R: equal cells on (L, R],
+      ### each at its midpoint, weighted by the survival sub-model's
+      ### probability of T in the cell given L < T <= R; the event type is
+      ### known once the event is detected
+      cells <- interval_cells(cbh, time[i], upper[i], exp(lp[i]), n_grid)
+      states[[i]] <- data.frame(subj = i, t = pmin(cells$t, tau_state[i]), logp = log(cells$p), d = d_obs[i],
+                                score = NA_real_, variance = NA_real_)
+      next
+    }
     cells <- censored_cells(cbh, time[i], exp(lp[i]), tau_state[i], n_grid,
                             shape = frail_rows$shape[i], rate = frail_rows$rate[i])
     score <- if (is.null(cells$score)) NA_real_ else cells$score
@@ -410,7 +421,7 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
   ## and log-likelihood: record what the EM was fit to, for print() and plot().
   ## Without censored subjects the starting fit is the ML fit on everyone,
   ## which the EM reproduces, so the lme objects then describe this fit.
-  if (any(status == 0)) {
+  if (any(status == 0 | n_states_subj > 1)) {
     long_fit_all$em_counts <- lapply(blk, function(b) c(subjects = length(unique(b$subj)), observations = b$N))
   }
   long_fit_all$em_diagnostics <- diagnostics
@@ -435,11 +446,33 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
   }
   n_par <- sum(vapply(blk, function(b) length(b$beta) + 1, numeric(1))) + q * (q + 1) / 2 +
     if (has_cr && refit_event_type) length(gamma) else 0
-  cens <- which(status == 0)
+  cens <- which(status == 0 | n_states_subj > 1)
   posterior <- data.frame(id = ids[st$subj], t = st$t, d = st$d, weight = w, score = st$score,
                           variance = st$variance)[st$subj %in% cens, , drop = FALSE]
   list(long_fit_all = long_fit_all, survival_fit_all = survival_fit_all, loglik = ll, n_parameters = n_par,
        iterations = it, converged = converged, trace = trace, n_states = S, posterior = posterior)
+}
+
+#' Cells of an interval-censored event time
+#'
+#' @description For \code{censored_em()}: \eqn{n} equal cells tiling
+#' \eqn{(L, R]}, each represented by its midpoint, with the survival
+#' sub-model's probability of \eqn{T} in the cell given \eqn{L < T \le R},
+#' as \code{imputeEventTime()} uses for the stochastic EM.
+#' @param cbh Baseline cumulative hazard table (\code{hazard}, \code{time}).
+#' @param L,R The interval.
+#' @param r The patient's relative hazard.
+#' @param n Number of cells.
+#' @return A list with \code{t} and \code{p} (summing to 1).
+#' @keywords internal
+#' @noRd
+interval_cells <- function(cbh, L, R, r, n) {
+  edges <- seq(L, R, length.out = n + 1)
+  S <- exp(-cumulative_baseline_at(cbh, edges) * r)
+  p <- pmax(-diff(S), 0)
+  ### all the mass underflowed (an interval far in the tail): equal weights
+  p <- if (sum(p) > 0) p / sum(p) else rep(1 / n, n)
+  list(t = (edges[-1] + edges[-(n + 1)]) / 2, p = p)
 }
 
 #' The matrix that sums rows by state
