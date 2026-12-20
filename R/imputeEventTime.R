@@ -385,6 +385,8 @@ imputeEventTime <- function(data_fit_all, long_fit_all, survival_fit_all, bounds
          call. = FALSE)
   }
 
+  ### the baseline hazard is the same for every subject: tabulate it once
+  survival_fit_all$cum_basehaz_cache <- survival_cum_basehaz(survival_fit_all)
   data_fit_all <- align_ordinal_levels(data_fit_all, long_fit_all)
   data_fit_all <- suppressWarnings(drop_missing_longitudinal(data_fit_all, long_fit_all, survival_variable,
                                                              survival_variable_all))

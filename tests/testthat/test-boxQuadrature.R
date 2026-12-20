@@ -1,7 +1,7 @@
 # The ordinal box probability of a patient's observed categories is computed
-# by adaptive Gauss-Hermite quadrature when one ordinal random effect is
-# involved (see mixed_density_copula_prep()), and by mvtnorm::pmvnorm()
-# otherwise.
+# by adaptive Gauss-Hermite quadrature when one or two ordinal random
+# effects are involved (see mixed_density_copula_prep()), and by
+# mvtnorm::pmvnorm() otherwise.
 
 reference_box <- function(lo, up, mean, sigma) {
   log(as.numeric(mvtnorm::pmvnorm(lo, up, mean, sigma = sigma,
@@ -27,14 +27,38 @@ test_that("box_prob_quadrature matches a high-precision pmvnorm, also far in the
   }
 })
 
-test_that("latent_factor finds a single random effect and refuses the rest", {
+test_that("latent_factor finds one or two random effects and refuses the rest", {
   l <- c(0.5, 1, -0.3)
   expect_equal(abs(latent_factor(tcrossprod(l) + diag(3))), abs(l), tolerance = 1e-10)
   expect_equal(latent_factor(diag(3)), rep(0, 3))
-  # two random effects, or a latent residual variance other than 1: pmvnorm
+  # two random effects: a two-column factor
   Z <- cbind(1, c(0, 1, 2))
-  expect_null(latent_factor(Z %*% diag(c(1, 0.2)) %*% t(Z) + diag(3)))
+  LLt <- Z %*% diag(c(1, 0.2)) %*% t(Z)
+  L <- latent_factor(LLt + diag(3))
+  expect_equal(dim(L), c(3L, 2L))
+  expect_equal(tcrossprod(L), LLt, tolerance = 1e-10)
+  # three random effects, or a latent residual variance other than 1: pmvnorm
+  Z3 <- cbind(1, c(0, 1, 2, 3), c(0, 1, 4, 9))
+  expect_null(latent_factor(Z3 %*% diag(c(1, 0.2, 0.05)) %*% t(Z3) + diag(4)))
   expect_null(latent_factor(0.5 * diag(3)))
+})
+
+test_that("box_prob_quadrature2 matches a high-precision pmvnorm with a random intercept and slope", {
+  set.seed(3)
+  thr <- c(-Inf, -0.5, 0.8, Inf)
+  for (n_o in c(2, 5, 8)) {
+    t <- sort(stats::runif(n_o, 0, 6))
+    L <- cbind(1, t) %*% t(chol(matrix(c(1.5, 0.1, 0.1, 0.08), 2)))
+    S <- tcrossprod(L) + diag(n_o)
+    cats <- sample(1:3, n_o, TRUE)
+    lo <- thr[cats]
+    up <- thr[cats + 1]
+    N <- 10
+    m <- matrix(stats::rnorm(n_o * N, 0, 1), n_o, N)
+    quad <- box_prob_quadrature2(m, matrix(lo, n_o, N), matrix(up, n_o, N), latent_factor(S))
+    ref <- vapply(seq_len(N), function(k) reference_box(lo, up, m[, k], S), numeric(1))
+    expect_lt(max(abs(exp(quad - ref) - 1)), 1e-4)
+  }
 })
 
 test_that("the mixed density by quadrature agrees with pmvnorm, and is reproducible", {
@@ -92,8 +116,10 @@ test_that("interpolate_log_box follows a smooth curve and is -Inf where the prob
 test_that("a continuous biomarker's prediction with interpolated box probabilities matches computing every value", {
   skip_if_not_installed("ordinal")
   skip_on_cran()
-  # the ordinal biomarker has a random intercept and slope: Monte Carlo box
-  # probabilities, interpolated over the candidate values of serBilir
+  # Monte Carlo box probabilities (forced here; used with three or more
+  # ordinal random effects), interpolated over the candidate values of serBilir
+  prep <- mixed_density_copula_prep
+  local_mocked_bindings(mixed_density_copula_prep = function(...) prep(..., box = "pmvnorm"))
   fx <- setup_copula_predict_fixture()
   survival_fit_all <- survivalSub(fx$pbc3[!duplicated(fx$pbc3$id), ], Surv(years, status3) ~ age + sex, NULL)
   raw <- fx$pbc3[fx$pbc3$id %in% c(2, 5) & fx$pbc3$year <= 3, ]
@@ -110,4 +136,19 @@ test_that("a continuous biomarker's prediction with interpolated box probabiliti
   normalize <- function(d) sweep(d, 2, colSums(d), "/")
   expect_equal(normalize(interpolated$Y_density), normalize(full$Y_density), tolerance = 2e-3)
   expect_equal(interpolated$Y_predict, full$Y_predict, tolerance = 2e-3)
+})
+
+test_that("predictions with an ordinal random intercept and slope no longer depend on the random seed", {
+  skip_if_not_installed("ordinal")
+  skip_on_cran()
+  fx <- setup_copula_predict_fixture()
+  survival_fit_all <- survivalSub(fx$pbc3[!duplicated(fx$pbc3$id), ], Surv(years, status3) ~ age + sex, NULL)
+  raw <- fx$pbc3[fx$pbc3$id %in% c(2, 5) & fx$pbc3$year <= 3, ]
+  data_predict_all <- list(fx$to_cat(raw), fx$to_cat(raw))
+  pr <- function(seed) {
+    set.seed(seed)
+    predictRisk(data_predict_all, fx$long_fit_all, survival_fit_all, prediction_time = 3, horizon = 2,
+                time_variable = "year", list(), list(), bandcount1 = 10, bandcount2 = 20)
+  }
+  expect_identical(pr(1), pr(2))
 })

@@ -50,7 +50,7 @@ point, and the means at all grid points come from
 \code{copula_mean_grid()}. All densities are evaluated at once.
 
 Predicting a continuous biomarker with the Monte Carlo box probability
-(two or more ordinal random effects, see
+(three or more ordinal random effects, see
 \code{mixed_density_copula_prep()}) needs it at every grid point for
 every candidate value, which made this the slowest prediction in BJM.
 The candidate value only shifts the ordinal latent scores' conditional

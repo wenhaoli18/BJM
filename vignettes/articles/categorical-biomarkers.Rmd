@@ -114,7 +114,7 @@ are pooled with Rubin's rules. `seed` makes the draws reproducible; another
 seed gives a slightly different fit (over six seeds, patient 2's 3-year
 risk of death below ranged from 0.46 to 0.47, and the much smaller risk of
 transplantation from 0.015 to 0.026), and more imputations make the
-difference smaller. The fit takes about a minute here.
+difference smaller. The fit takes about half a minute here.
 
 (`ordinal::clmm()` may warn about a non-finite log-likelihood at an
 intermediate iteration of its optimizer; it does here, and the warnings are
@@ -285,15 +285,16 @@ plot(sims)
   give wrong predictions; `fitBJM()` and `longitudinalSub()` warn about
   them. Use `poly(..., raw = TRUE)`, `I(x^2)` or `log()` instead (see the
   [Nonlinear terms](nonlinear-terms.html) article).
-* **Two or more ordinal random effects.** The probability of a patient's
-  observed categories is then computed by Monte Carlo
-  (`mvtnorm::pmvnorm()`) instead of numerical integration, with an error in
-  about the fourth significant digit (each patient's draws use a fixed seed,
-  so the results are still the same on every run), and predictions are
-  several times slower. Fitting is slower too: on `pbc3`, adding `ascites`
-  to the model with bilirubin and `edema` above made `fitBJM()` take over
-  half an hour instead of a minute. `n_cores` in `predict()` spreads the
-  patients over several cores (on Linux and macOS).
+* **Three or more ordinal random effects.** With one or two (a random
+  intercept and slope for `edema`, or `edema` and `ascites` with a random
+  intercept each) the probability of a patient's observed categories is
+  computed by numerical integration: on `pbc3`, adding `ascites` to the
+  model above takes `fitBJM()` from about half a minute to just over one.
+  With three or more it is computed by Monte Carlo (`mvtnorm::pmvnorm()`),
+  with an error in about the fourth significant digit (each patient's
+  draws use a fixed seed, so the results are still the same on every run),
+  and fits and predictions are many times slower. `n_cores` in `predict()`
+  spreads the patients over several cores (on Linux and macOS).
 * **Speed.** That probability is needed at every point of the integration
   grid, so a prediction with an ordinal biomarker takes longer than with
   continuous ones only. Predicting a continuous biomarker's future value in

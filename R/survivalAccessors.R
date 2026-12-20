@@ -47,6 +47,8 @@ survival_lp <- function(survival_fit_all, newdata) {
 #'   with columns \code{hazard} and \code{time} (and \code{strata} for a
 #'   stratified Cox model).
 survival_cum_basehaz <- function(survival_fit_all) {
+  ### a table computed once for many calls with the same fit (see imputeEventTime())
+  if (!is.null(survival_fit_all$cum_basehaz_cache)) return(survival_fit_all$cum_basehaz_cache)
   if (is_interval_censored(survival_fit_all)) return(survival_fit_all$ic_fit$cum_basehaz)
   ### the target population's baseline, for a fit from transportBJM()
   if (!is.null(survival_fit_all$transport)) return(survival_fit_all$transport$cum_basehaz)

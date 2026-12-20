@@ -36,20 +36,21 @@ many means, observed values and threshold bounds at once (one per
 column), e.g. a patient's density at every integration grid point.
 
 The ordinal box probability is computed by adaptive Gauss-Hermite
-quadrature (\code{box_prob_quadrature()}) when the patient's ordinal rows
-involve a single ordinal random effect (e.g. one ordinal biomarker with a
-random intercept). Given the continuous values, the ordinal latent scores
-then have covariance \eqn{l l^T + I}, \eqn{l l^T} from the random effect
-and \eqn{I} from the latent residuals, so they are independent given the
-random effect, and the probability is a one-dimensional integral of a
-product of univariate normal probabilities. It used to be computed by
+quadrature when the patient's ordinal rows involve one or two ordinal
+random effects (e.g. one ordinal biomarker with a random intercept, or
+with a random intercept and slope). Given the continuous values, the
+ordinal latent scores then have covariance \eqn{L L^T + I}, \eqn{L L^T}
+from the random effects and \eqn{I} from the latent residuals, so they
+are independent given the random effects, and the probability is a one-
+or two-dimensional integral of a product of univariate normal
+probabilities (\code{box_prob_quadrature()},
+\code{box_prob_quadrature2()}). It used to be computed by
 \code{mvtnorm::pmvnorm()}'s Monte Carlo algorithm, which dominated the run
-time of every prediction with an ordinal biomarker, differed between runs
-(relative error around \eqn{10^{-4}}), and needed \code{set.seed()} to be
-reproducible. With two or more ordinal random effects \code{pmvnorm()} is
-still used: a product quadrature grid then needs so many nodes to match
-its accuracy (a random intercept with a large variance makes the
-integrand lopsided) that it is no faster. It is also used when the
-covariance does not have this structure, and when \code{box = "pmvnorm"}.
+time of every fit and prediction with an ordinal biomarker, differed
+between runs (relative error around \eqn{10^{-4}}, up to about
+\eqn{10^{-3}}), and needed \code{set.seed()} to be reproducible.
+\code{pmvnorm()} is still used with three or more ordinal random effects,
+when the covariance does not have this structure, and when
+\code{box = "pmvnorm"}.
 }
 \keyword{internal}

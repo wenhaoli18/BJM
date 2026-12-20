@@ -206,19 +206,23 @@ copula_estep_setup <- function(thetaLong, l, biomarker_type, thresholds) {
 #' a category far in a tail keeps its precision.
 #' @param eta Linear predictors; \code{lo}, \code{hi} the category bounds.
 #' @param lo,hi Lower and upper thresholds (\code{-Inf}/\code{Inf} at the ends).
+#' @param derivs \code{FALSE} for \code{logP} alone.
 #' @return A list with \code{logP}, \code{g} (first derivative) and \code{h}
 #'   (second derivative, \eqn{\le 0}).
 #' @keywords internal
-probit_box_derivs <- function(eta, lo, hi) {
+probit_box_derivs <- function(eta, lo, hi, derivs = TRUE) {
   u <- lo - eta
   v <- hi - eta
-  upper_tail <- (u + v) / 2 > 0
-  P <- ifelse(upper_tail, stats::pnorm(-u) - stats::pnorm(-v), stats::pnorm(v) - stats::pnorm(u))
-  P <- pmax(P, 1e-300)
+  ### Phi(v) - Phi(u) below the mean, Phi(-u) - Phi(-v) above it
+  s <- 1 - 2 * ((u + v) / 2 > 0)
+  P <- pmax(abs(stats::pnorm(s * v) - stats::pnorm(s * u)), 1e-300)
+  if (!derivs) return(list(logP = log(P)))
   fu <- stats::dnorm(u)
   fv <- stats::dnorm(v)
-  ufu <- ifelse(is.finite(u), u * fu, 0)
-  vfv <- ifelse(is.finite(v), v * fv, 0)
+  ufu <- u * fu
+  ufu[!is.finite(u)] <- 0
+  vfv <- v * fv
+  vfv[!is.finite(v)] <- 0
   g <- (fu - fv) / P
   list(logP = log(P), g = g, h = (ufu - vfv) / P - g^2)
 }
@@ -271,20 +275,68 @@ copula_D_aghq <- function(D, setup, tol.em = 1e-04, max.iter = 500, verbose = FA
   grid <- as.matrix(expand.grid(rep(list(gh$x), q)))
   log_w_grid <- rowSums(log(as.matrix(expand.grid(rep(list(gh$w), q))))) + 0.5 * rowSums(grid^2)
   n_nodes <- nrow(grid)
-  mode <- lapply(setup$subjects, function(s) rep(0, q))
+  subjects <- setup$subjects
+  n_sub <- length(subjects)
+  ### the ordinal rows of every subject stacked, with the subject of each
+  ### row, so that the Newton steps and the quadrature run for all subjects
+  ### at once rather than subject by subject
+  n_o <- vapply(subjects, function(s) length(s$mu_o), integer(1))
+  subj <- rep(seq_len(n_sub), n_o)
+  mu_o <- unlist(lapply(subjects, `[[`, "mu_o"), use.names = FALSE)
+  lo <- unlist(lapply(subjects, `[[`, "lo"), use.names = FALSE)
+  hi <- unlist(lapply(subjects, `[[`, "hi"), use.names = FALSE)
+  Zo <- do.call(rbind, lapply(subjects, `[[`, "Zo"))
+  sum_by <- function(x) {
+    x <- as.matrix(x)
+    out <- matrix(0, n_sub, ncol(x))
+    out[n_o > 0, ] <- rowsum(x, subj, reorder = TRUE)
+    out
+  }
+  ### per-subject q x q matrices are kept as n x q x q arrays
+  qq <- as.matrix(expand.grid(j = seq_len(q), k = seq_len(q)))
+  solve_each <- function(A, b) {                          # A[i, , ] x = b[i, ]
+    if (q == 1) return(b / A[, 1, 1])
+    if (q == 2) {
+      det <- A[, 1, 1] * A[, 2, 2] - A[, 1, 2] * A[, 2, 1]
+      return(cbind(A[, 2, 2] * b[, 1] - A[, 1, 2] * b[, 2],
+                   A[, 1, 1] * b[, 2] - A[, 2, 1] * b[, 1]) / det)
+    }
+    t(vapply(seq_len(n_sub), function(i) solve(A[i, , ], b[i, ]), numeric(q)))
+  }
+  ### upper-triangular R_i with R_i' R_i = A_i^-1
+  chol_inv_each <- function(A) {
+    R <- array(0, c(n_sub, q, q))
+    if (q == 1) {
+      R[, 1, 1] <- 1 / sqrt(A[, 1, 1])
+    } else if (q == 2) {
+      det <- A[, 1, 1] * A[, 2, 2] - A[, 1, 2] * A[, 2, 1]
+      R[, 1, 1] <- sqrt(A[, 2, 2] / det)
+      R[, 1, 2] <- -A[, 1, 2] / det / R[, 1, 1]
+      R[, 2, 2] <- sqrt(A[, 1, 1] / det - R[, 1, 2]^2)
+    } else {
+      for (i in seq_len(n_sub)) R[i, , ] <- chol(solve(A[i, , ]))
+    }
+    R
+  }
+  quad_form <- function(N, A) {                           # N[i, ]' A[i, , ] N[i, ]
+    out <- numeric(n_sub)
+    for (r in seq_len(nrow(qq))) out <- out + N[, qq[r, 1]] * A[, qq[r, 1], qq[r, 2]] * N[, qq[r, 2]]
+    out
+  }
+  mode <- matrix(0, n_sub, q)
 
   ### one EM update of D (also moves the posterior modes it warm-starts from)
   em_update <- function(D) {
     Doo_inv <- pd_inverse(D[ro, ro, drop = FALSE])
+    P <- array(rep(Doo_inv, each = n_sub), c(n_sub, q, q))
+    h <- matrix(0, n_sub, q)
     if (length(rc) > 0) {
       C <- D[rc, ro, drop = FALSE] %*% Doo_inv           # E[b_c | b_o] = C b_o
       Vc_inv <- pd_inverse(D[rc, rc, drop = FALSE] - C %*% D[ro, rc, drop = FALSE])
-    }
-    S <- matrix(0, nrow(D), ncol(D))
-    for (i in names(setup$subjects)) {
-      s <- setup$subjects[[i]]
-      # the Gaussian part of log p(b_o, y_c): -0.5 b_o' P b_o + h' b_o
-      if (length(rc) > 0) {
+      gauss <- vector("list", n_sub)
+      for (i in seq_len(n_sub)) {
+        s <- subjects[[i]]
+        # the Gaussian part of log p(b_o, y_c): -0.5 b_o' P b_o + h' b_o
         ZRZ <- crossprod(s$Zc, s$Rinv_c * s$Zc)
         Ac <- solve(ZRZ + Vc_inv)
         a <- as.vector(Ac %*% crossprod(s$Zc, s$Rinv_c * s$resid_c))
@@ -292,40 +344,73 @@ copula_D_aghq <- function(D, setup, tol.em = 1e-04, max.iter = 500, verbose = FA
         RZ <- s$Rinv_c * s$Zc
         W_inv <- diag(s$Rinv_c, length(s$Rinv_c)) - RZ %*% Ac %*% t(RZ)   # Var(y_c | b_o)^-1
         ZC <- s$Zc %*% C
-        P <- Doo_inv + t(ZC) %*% W_inv %*% ZC
-        h <- as.vector(t(ZC) %*% W_inv %*% s$resid_c)
-      } else {
-        P <- Doo_inv
-        h <- rep(0, q)
-      }
-      # posterior mode of b_o and the curvature there
-      bo <- mode[[i]]
-      for (step_i in seq_len(50)) {
-        dd <- probit_box_derivs(s$mu_o + as.vector(s$Zo %*% bo), s$lo, s$hi)
-        H <- P - crossprod(s$Zo, dd$h * s$Zo)
-        step <- solve(H, as.vector(crossprod(s$Zo, dd$g)) - as.vector(P %*% bo) + h)
-        bo <- bo + step
-        if (max(abs(step)) < 1e-8) break
-      }
-      dd <- probit_box_derivs(s$mu_o + as.vector(s$Zo %*% bo), s$lo, s$hi)
-      H <- P - crossprod(s$Zo, dd$h * s$Zo)
-      mode[[i]] <<- bo
-      nodes <- sweep(grid %*% chol(solve(H)), 2, bo, "+")   # rows b_o + R'x, R'R = H^-1
-      eta <- rep(s$mu_o, each = n_nodes) + as.vector(nodes %*% t(s$Zo))
-      log_lik <- rowSums(matrix(probit_box_derivs(eta, rep(s$lo, each = n_nodes),
-                                                  rep(s$hi, each = n_nodes))$logP, n_nodes))
-      lw <- log_lik - 0.5 * rowSums((nodes %*% P) * nodes) + as.vector(nodes %*% h) + log_w_grid
-      w <- exp(lw - max(lw))
-      w <- w / sum(w)
-      S[ro, ro] <- S[ro, ro] + crossprod(nodes, w * nodes)
-      if (length(rc) > 0) {
-        mc <- sweep(nodes %*% t(B), 2, a, "+")
-        S[rc, ro] <- S[rc, ro] + crossprod(mc, w * nodes)
-        S[rc, rc] <- S[rc, rc] + Ac + crossprod(mc, w * mc)
+        P[i, , ] <- Doo_inv + t(ZC) %*% W_inv %*% ZC
+        h[i, ] <- as.vector(t(ZC) %*% W_inv %*% s$resid_c)
+        gauss[[i]] <- list(Ac = Ac, a = a, B = B)
       }
     }
-    if (length(rc) > 0) S[ro, rc] <- t(S[rc, ro])
-    D_new <- S / length(setup$subjects)
+    Pb <- function(b) {                                   # P[i, , ] b[i, ]
+      out <- matrix(0, n_sub, q)
+      for (r in seq_len(nrow(qq))) out[, qq[r, 1]] <- out[, qq[r, 1]] + P[, qq[r, 1], qq[r, 2]] * b[, qq[r, 2]]
+      out
+    }
+    hessian <- function(dd) {
+      H <- P
+      for (r in seq_len(nrow(qq))) {
+        j <- qq[r, 1]; k <- qq[r, 2]
+        H[, j, k] <- H[, j, k] - sum_by(dd$h * Zo[, j] * Zo[, k])
+      }
+      H
+    }
+    # posterior modes of b_o (Newton, every subject at once) and the curvature there
+    bo <- mode
+    for (step_i in seq_len(50)) {
+      dd <- probit_box_derivs(mu_o + rowSums(Zo * bo[subj, , drop = FALSE]), lo, hi)
+      step <- solve_each(hessian(dd), sum_by(Zo * dd$g) - Pb(bo) + h)
+      bo <- bo + step
+      if (max(abs(step)) < 1e-8) break
+    }
+    dd <- probit_box_derivs(mu_o + rowSums(Zo * bo[subj, , drop = FALSE]), lo, hi)
+    R <- chol_inv_each(hessian(dd))
+    mode <<- bo
+    # nodes b_o + R'x of every subject, one n x q matrix per grid point
+    lw <- matrix(0, n_sub, n_nodes)
+    nodes <- vector("list", n_nodes)
+    for (k in seq_len(n_nodes)) {
+      N <- bo
+      for (j in seq_len(q)) N <- N + grid[k, j] * matrix(R[, j, ], n_sub, q)
+      nodes[[k]] <- N
+      log_lik <- sum_by(probit_box_derivs(mu_o + rowSums(Zo * N[subj, , drop = FALSE]), lo, hi,
+                                          derivs = FALSE)$logP)
+      lw[, k] <- log_lik - 0.5 * quad_form(N, P) + rowSums(N * h) + log_w_grid[k]
+    }
+    w <- exp(lw - apply(lw, 1, max))
+    w <- w / rowSums(w)
+    E1 <- matrix(0, n_sub, q)
+    E2 <- array(0, c(n_sub, q, q))
+    for (k in seq_len(n_nodes)) {
+      N <- nodes[[k]]
+      E1 <- E1 + w[, k] * N
+      for (r in seq_len(nrow(qq))) {
+        j <- qq[r, 1]; l2 <- qq[r, 2]
+        E2[, j, l2] <- E2[, j, l2] + w[, k] * N[, j] * N[, l2]
+      }
+    }
+    S <- matrix(0, nrow(D), ncol(D))
+    S[ro, ro] <- matrix(colSums(matrix(E2, n_sub)), q, q)
+    if (length(rc) > 0) {
+      for (i in seq_len(n_sub)) {
+        g <- gauss[[i]]
+        e1 <- E1[i, ]
+        e2 <- matrix(E2[i, , ], q, q)
+        BE1 <- as.vector(g$B %*% e1)
+        S[rc, ro] <- S[rc, ro] + outer(g$a, e1) + g$B %*% e2
+        S[rc, rc] <- S[rc, rc] + g$Ac + outer(g$a, g$a) + outer(g$a, BE1) + outer(BE1, g$a) +
+          g$B %*% e2 %*% t(g$B)
+      }
+      S[ro, rc] <- t(S[rc, ro])
+    }
+    D_new <- S / n_sub
     dimnames(D_new) <- dimnames(D)
     D_new
   }

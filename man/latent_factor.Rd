@@ -2,18 +2,24 @@
 % Please edit documentation in R/conditionalDesignCopula.R
 \name{latent_factor}
 \alias{latent_factor}
-\title{Rank-one factor of the ordinal latent scores' covariance}
+\title{Low-rank factor of the ordinal latent scores' covariance}
 \usage{
-latent_factor(cov)
+latent_factor(cov, max_rank = 2)
+}
+\arguments{
+\item{cov}{Covariance of the ordinal latent scores.}
+
+\item{max_rank}{Largest rank to factor.}
 }
 \value{
-The vector \eqn{l} (all zero for rank zero), or \code{NULL}.
+For rank at most one the vector \eqn{l} (all zero for rank
+zero); for rank two the two-column matrix \eqn{L}; or \code{NULL}.
 }
 \description{
-Writes \code{cov} as \eqn{l l^T + I} when \code{cov - I} has
-rank at most one: a single ordinal random effect, as seen through the
-patient's ordinal rows. Returns \code{NULL} (use \code{pmvnorm()})
-otherwise, including when \code{cov - I} is not positive semi-definite
-(the latent residual variance is then not 1).
+Writes \code{cov} as \eqn{L L^T + I} when \code{cov - I} has
+rank at most \code{max_rank}: one or two ordinal random effects, as seen
+through the patient's ordinal rows. Returns \code{NULL} (use
+\code{pmvnorm()}) otherwise, including when \code{cov - I} is not
+positive semi-definite (the latent residual variance is then not 1).
 }
 \keyword{internal}
