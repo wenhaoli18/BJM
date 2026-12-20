@@ -84,23 +84,36 @@ icphFit <- function(formula, data, event_time, baseline = c("spline", "piecewise
   }
   bases <- lapply(seq_along(strata_levels), function(h) {
     endpoints <- endpoints_of(rows[[h]])
-    if (length(unique(endpoints)) < df + 1) {
-      stop(sprintf("Too few distinct interval endpoints (%d) for df = %d%s.",
+    # the spline needs df + 1 distinct knots; the piecewise baseline merges
+    # tied cut points, so a fixed visit schedule with few distinct visit
+    # times just gives fewer pieces
+    if (baseline == "spline" && length(unique(endpoints)) < df + 1) {
+      stop(sprintf("Too few distinct interval endpoints (%d) for df = %d%s; use a smaller df.",
                    length(unique(endpoints)), df,
+                   if (is.null(strata_var)) "" else sprintf(" in stratum %s", strata_levels[h])),
+           call. = FALSE)
+    }
+    if (length(endpoints) == 0) {
+      stop(sprintf("No finite, positive interval endpoints%s.",
                    if (is.null(strata_var)) "" else sprintf(" in stratum %s", strata_levels[h])),
            call. = FALSE)
     }
     make_base(endpoints)
   })
-  k <- bases[[1]]$n_par
+  # a piecewise baseline can have fewer pieces in one stratum than in
+  # another (tied cut points are merged), so each stratum's parameters are
+  # located by offset rather than by a common block size
   H <- length(bases)
-  gamma_index <- function(h) (h - 1) * k + seq_len(k)
+  n_base <- vapply(bases, `[[`, numeric(1), "n_par")
+  offset <- c(0, cumsum(n_base))
+  gamma_index <- function(h) offset[h] + seq_len(n_base[h])
+  n_gamma <- offset[H + 1]
 
   exact <- is.finite(R) & L == R
   fin <- is.finite(R) & !exact
   p <- ncol(X)
   negloglik <- function(theta) {
-    e <- exp(if (p > 0) c(X %*% theta[H * k + seq_len(p)]) else rep(0, nrow(X)))
+    e <- exp(if (p > 0) c(X %*% theta[n_gamma + seq_len(p)]) else rep(0, nrow(X)))
     total <- 0
     for (h in seq_len(H)) {
       g <- theta[gamma_index(h)]
@@ -154,8 +167,8 @@ icphFit <- function(formula, data, event_time, baseline = c("spline", "piecewise
   vc <- tryCatch(solve(opt$hessian), error = function(e) {
     matrix(NA_real_, length(start), length(start))
   })
-  beta <- stats::setNames(opt$par[H * k + seq_len(p)], coef_names)
-  vcov_beta <- vc[H * k + seq_len(p), H * k + seq_len(p), drop = FALSE]
+  beta <- stats::setNames(opt$par[n_gamma + seq_len(p)], coef_names)
+  vcov_beta <- vc[n_gamma + seq_len(p), n_gamma + seq_len(p), drop = FALSE]
   dimnames(vcov_beta) <- list(coef_names, coef_names)
   gammas <- stats::setNames(lapply(seq_len(H), function(h) opt$par[gamma_index(h)]), strata_levels)
 

@@ -548,3 +548,28 @@ test_that("the baseline plot of an interval-censored fit names the event time", 
   # it showed "L", the lower end of the interval
   expect_equal(plot(fit, which = "basehaz")$labels$x, "Tev")
 })
+
+test_that("a piecewise baseline may have fewer pieces in one stratum than in another", {
+  # stratum 1 sees every event between two fixed visits, so its cut points
+  # tie and merge; each stratum's hazards must still be read from its own
+  # block of parameters
+  d <- simulate_interval_data(400, seed = 3)
+  d$g <- rep(0:1, length.out = nrow(d))
+  tied <- d$g == 1 & !is.na(d$R)
+  d$L[tied] <- 1
+  d$R[tied] <- 2
+  d$L[d$g == 1 & is.na(d$R)] <- 2
+  form <- Surv(L, R, type = "interval2") ~ x1 + strata(g)
+  ic <- survivalSub(d, form, NULL, event_time = "T", baseline = "piecewise", df = 4)$ic_fit
+  n_par <- vapply(ic$bases, `[[`, numeric(1), "n_par")
+  expect_lt(n_par[2], n_par[1])
+  expect_length(unlist(ic$gammas), sum(n_par))
+  expect_true(all(is.finite(ic$coefficients)))
+  # a regular schedule with few distinct visit times is fine for the
+  # piecewise baseline (pieces merge) but too few knots for the spline
+  d1 <- d[d$g == 1, ]
+  expect_no_error(survivalSub(d1, Surv(L, R, type = "interval2") ~ x1, NULL, event_time = "T",
+                              baseline = "piecewise", df = 6))
+  expect_error(survivalSub(d1, Surv(L, R, type = "interval2") ~ x1, NULL, event_time = "T"),
+               "smaller df")
+})
