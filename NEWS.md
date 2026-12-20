@@ -586,7 +586,10 @@
   patients and a repeated 5-fold cross-validation against the survival
   sub-model alone, a landmark logistic regression and two frailty versions,
   for the next event and for the number of new lesions in a year (scripts
-  in `simulations/colorectal-cv`). The data stay in `frailtypack`, which the
+  in `simulations/colorectal-cv`). Its tumor size model includes `event_type`:
+  without it, the biomarker could not tell a new lesion from a death, and
+  the count prediction was much worse. The recurrent-events article now
+  says to include it when a biomarker may differ by how an episode ends. The data stay in `frailtypack`, which the
   article needs (`Config/Needs/website`); BJM does not bundle them.
 
 * The recurrent-events article fits its main example with `fitBJM()`, so

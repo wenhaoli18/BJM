@@ -32,7 +32,7 @@ end_fu <- tapply(events$time, events$id, max)
 SURV <- Surv(gap, event_any) ~ who.PS + episode
 SURV_F <- Surv(gap, event_any) ~ who.PS + episode + frailty(id)
 CRF <- event_type ~ gap + who.PS + episode
-LONG <- tumor.size ~ time_in_episode + gap + gap:time_in_episode + episode
+LONG <- tumor.size ~ time_in_episode + gap + gap:time_in_episode + episode + event_type
 H <- 1                            # window: one year
 LMS <- c(0, 0.25)                 # landmarks: years since the episode started
 N_SIM <- 200
