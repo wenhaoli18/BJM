@@ -11,9 +11,9 @@ the patients are spread over that many cores with
 random-number seed, derived from its id
 ([`patient_seed()`](https://wenhaoli18.github.io/BJM/reference/patient_seed.md)),
 and the caller's random-number state is restored afterwards, so the
-Monte Carlo box probabilities still used with two or more ordinal random
-effects give the same result serially, in parallel, and on every run,
-without [`set.seed()`](https://rdrr.io/r/base/Random.html).
+Monte Carlo box probabilities still used with three or more ordinal
+random effects give the same result serially, in parallel, and on every
+run, without [`set.seed()`](https://rdrr.io/r/base/Random.html).
 
 ## Usage
 

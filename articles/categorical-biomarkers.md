@@ -125,7 +125,7 @@ pooled with Rubin’s rules. `seed` makes the draws reproducible; another
 seed gives a slightly different fit (over six seeds, patient 2’s 3-year
 risk of death below ranged from 0.46 to 0.47, and the much smaller risk
 of transplantation from 0.015 to 0.026), and more imputations make the
-difference smaller. The fit takes about a minute here.
+difference smaller. The fit takes about half a minute here.
 
 ([`ordinal::clmm()`](https://rdrr.io/pkg/ordinal/man/clmm.html) may warn
 about a non-finite log-likelihood at an intermediate iteration of its
@@ -390,13 +390,13 @@ it at the thresholds, so the draws are categories:
 sims <- simulateTrajectory(fit, patient, prediction_time = 5, times = seq(5, 10, 0.5),
                            n_sim = 300, seed = 1)
 head(as.data.frame(sims)[, c("sim", "year", "serBilir", "edema")])
-#>   sim year serBilir      edema
-#> 1   1  5.0 1.628568       none
-#> 2   1  5.5 1.567010       none
-#> 3   1  6.0 1.698901       none
-#> 4   1  6.5 2.070443 controlled
-#> 5   1  7.0 1.863425       none
-#> 6   1  7.5 2.000646       none
+#>   sim year  serBilir      edema
+#> 1   1  5.0 1.3748715 controlled
+#> 2   1  5.5 0.8088635 controlled
+#> 3   1  6.0 0.6159781 controlled
+#> 4   1  6.5 1.3079263       none
+#> 5   1  7.0 0.5422163 controlled
+#> 6   1  7.5 0.9726252 persistent
 ```
 
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) shows, at each
@@ -433,16 +433,18 @@ half to around 0.4 and persistent edema rising from about 0.1 to about
   [`log()`](https://rdrr.io/r/base/Log.html) instead (see the [Nonlinear
   terms](https://wenhaoli18.github.io/BJM/articles/nonlinear-terms.md)
   article).
-- **Two or more ordinal random effects.** The probability of a patient’s
-  observed categories is then computed by Monte Carlo
-  ([`mvtnorm::pmvnorm()`](https://rdrr.io/pkg/mvtnorm/man/pmvnorm.html))
-  instead of numerical integration, with an error in about the fourth
-  significant digit (each patient’s draws use a fixed seed, so the
-  results are still the same on every run), and predictions are several
-  times slower. Fitting is slower too: on `pbc3`, adding `ascites` to
-  the model with bilirubin and `edema` above made
+- **Three or more ordinal random effects.** With one or two (a random
+  intercept and slope for `edema`, or `edema` and `ascites` with a
+  random intercept each) the probability of a patient’s observed
+  categories is computed by numerical integration: on `pbc3`, adding
+  `ascites` to the model above takes
   [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
-  take over half an hour instead of a minute. `n_cores` in
+  from about half a minute to just over one. With three or more it is
+  computed by Monte Carlo
+  ([`mvtnorm::pmvnorm()`](https://rdrr.io/pkg/mvtnorm/man/pmvnorm.html)),
+  with an error in about the fourth significant digit (each patient’s
+  draws use a fixed seed, so the results are still the same on every
+  run), and fits and predictions are many times slower. `n_cores` in
   [`predict()`](https://rdrr.io/r/stats/predict.html) spreads the
   patients over several cores (on Linux and macOS).
 - **Speed.** That probability is needed at every point of the

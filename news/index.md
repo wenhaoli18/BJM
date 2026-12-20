@@ -641,6 +641,27 @@
   for each value. The predicted values agree with those before to within
   1e-10 of their size, the densities to within 1e-13. Fits with an
   ordinal biomarker take the copula path as before.
+- Fits and predictions with ordinal biomarkers are faster.
+  - With two ordinal random effects (an ordinal biomarker with a random
+    intercept and slope, or two with a random intercept each) the
+    probability of a patient’s observed categories is now computed by
+    two-dimensional adaptive Gauss-Hermite quadrature instead of
+    [`mvtnorm::pmvnorm()`](https://rdrr.io/pkg/mvtnorm/man/pmvnorm.html)’s
+    Monte Carlo. Its error is below 1e-4 (that of `pmvnorm()` was up to
+    1.4e-3), and the results no longer depend on random numbers. On
+    `pbc3`, the model of the categorical-biomarkers article with
+    `ascites` added (an ordinal random intercept each for `edema` and
+    `ascites`) took 73 s to fit against 36 minutes, and 2.9 s against 79
+    s to predict for 30 patients. Three or more ordinal random effects
+    still use `pmvnorm()`.
+  - The joint random-effects covariance of the Gaussian copula is
+    estimated for all subjects at once instead of subject by subject,
+    3-5 times faster, with the same result to within 1e-8.
+  - The stochastic EM’s event-time draws tabulate the survival model’s
+    baseline hazard once per iteration instead of once per subject.
+  - The article’s model itself (one ordinal random intercept) took 33 s
+    against 51 s; a simulated fit with a random intercept (300 subjects)
+    17 s against 25 s, with the same estimates.
 
 ### Bug fixes
 

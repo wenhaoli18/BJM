@@ -8,7 +8,7 @@ its precision.
 ## Usage
 
 ``` r
-probit_box_derivs(eta, lo, hi)
+probit_box_derivs(eta, lo, hi, derivs = TRUE)
 ```
 
 ## Arguments
@@ -20,6 +20,10 @@ probit_box_derivs(eta, lo, hi)
 - lo, hi:
 
   Lower and upper thresholds (`-Inf`/`Inf` at the ends).
+
+- derivs:
+
+  `FALSE` for `logP` alone.
 
 ## Value
 

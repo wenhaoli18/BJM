@@ -225,7 +225,7 @@ their measurements, then refits the model to all patients. After
 slightly different fit (over six seeds, patient 2’s 3-year risk of death
 below ranged from 0.46 to 0.47, and the much smaller risk of
 transplantation from 0.015 to 0.026), and more imputations make the
-difference smaller. The fit takes about a minute here.</p>
+difference smaller. The fit takes about half a minute here.</p>
 <p>(<code><a href="https://rdrr.io/pkg/ordinal/man/clmm.html" class="external-link">ordinal::clmm()</a></code> may warn about a non-finite
 log-likelihood at an intermediate iteration of its optimizer; it does
 here, and the warnings are hidden above. They are harmless when the fits
@@ -434,13 +434,13 @@ cut it at the thresholds, so the draws are categories:</p>
 <code class="sourceCode R"><span><span class="va">sims</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/simulateTrajectory.html">simulateTrajectory</a></span><span class="op">(</span><span class="va">fit</span>, <span class="va">patient</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, times <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">5</span>, <span class="fl">10</span>, <span class="fl">0.5</span><span class="op">)</span>,</span>
 <span>                           n_sim <span class="op">=</span> <span class="fl">300</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">sims</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"sim"</span>, <span class="st">"year"</span>, <span class="st">"serBilir"</span>, <span class="st">"edema"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
-<span><span class="co">#&gt;   sim year serBilir      edema</span></span>
-<span><span class="co">#&gt; 1   1  5.0 1.628568       none</span></span>
-<span><span class="co">#&gt; 2   1  5.5 1.567010       none</span></span>
-<span><span class="co">#&gt; 3   1  6.0 1.698901       none</span></span>
-<span><span class="co">#&gt; 4   1  6.5 2.070443 controlled</span></span>
-<span><span class="co">#&gt; 5   1  7.0 1.863425       none</span></span>
-<span><span class="co">#&gt; 6   1  7.5 2.000646       none</span></span></code></pre></div>
+<span><span class="co">#&gt;   sim year  serBilir      edema</span></span>
+<span><span class="co">#&gt; 1   1  5.0 1.3748715 controlled</span></span>
+<span><span class="co">#&gt; 2   1  5.5 0.8088635 controlled</span></span>
+<span><span class="co">#&gt; 3   1  6.0 0.6159781 controlled</span></span>
+<span><span class="co">#&gt; 4   1  6.5 1.3079263       none</span></span>
+<span><span class="co">#&gt; 5   1  7.0 0.5422163 controlled</span></span>
+<span><span class="co">#&gt; 6   1  7.5 0.9726252 persistent</span></span></code></pre></div>
 <p><code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> shows, at each time, the share of the draws still
 event-free in each category:</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
@@ -466,17 +466,18 @@ give wrong predictions; <code><a href="../reference/fitBJM.html">fitBJM()</a></c
 <code>poly(..., raw = TRUE)</code>, <code>I(x^2)</code> or
 <code><a href="https://rdrr.io/r/base/Log.html" class="external-link">log()</a></code> instead (see the <a href="nonlinear-terms.html">Nonlinear terms</a> article).</li>
 <li>
-<strong>Two or more ordinal random effects.</strong> The probability
-of a patient’s observed categories is then computed by Monte Carlo
-(<code><a href="https://rdrr.io/pkg/mvtnorm/man/pmvnorm.html" class="external-link">mvtnorm::pmvnorm()</a></code>) instead of numerical integration, with
-an error in about the fourth significant digit (each patient’s draws use
-a fixed seed, so the results are still the same on every run), and
-predictions are several times slower. Fitting is slower too: on
-<code>pbc3</code>, adding <code>ascites</code> to the model with
-bilirubin and <code>edema</code> above made <code><a href="../reference/fitBJM.html">fitBJM()</a></code> take
-over half an hour instead of a minute. <code>n_cores</code> in
-<code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> spreads the patients over several cores (on Linux
-and macOS).</li>
+<strong>Three or more ordinal random effects.</strong> With one or
+two (a random intercept and slope for <code>edema</code>, or
+<code>edema</code> and <code>ascites</code> with a random intercept
+each) the probability of a patient’s observed categories is computed by
+numerical integration: on <code>pbc3</code>, adding <code>ascites</code>
+to the model above takes <code><a href="../reference/fitBJM.html">fitBJM()</a></code> from about half a minute
+to just over one. With three or more it is computed by Monte Carlo
+(<code><a href="https://rdrr.io/pkg/mvtnorm/man/pmvnorm.html" class="external-link">mvtnorm::pmvnorm()</a></code>), with an error in about the fourth
+significant digit (each patient’s draws use a fixed seed, so the results
+are still the same on every run), and fits and predictions are many
+times slower. <code>n_cores</code> in <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> spreads the
+patients over several cores (on Linux and macOS).</li>
 <li>
 <strong>Speed.</strong> That probability is needed at every point of
 the integration grid, so a prediction with an ordinal biomarker takes

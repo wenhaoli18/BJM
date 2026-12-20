@@ -7,7 +7,7 @@ cores with parallel::mclapply() (serially on Windows). Each
 patient is computed with its own fixed random-number seed, derived from
 its id (patient_seed()), and the caller's random-number state is
 restored afterwards, so the Monte Carlo box probabilities still used with
-two or more ordinal random effects give the same result serially, in
+three or more ordinal random effects give the same result serially, in
 parallel, and on every run, without set.seed()."><meta property="og:description" content="Used by the copula density functions, whose cost is per
 patient. With getOption(&quot;BJM.n_cores&quot;) above 1 (set by the
 n_cores argument of predictRisk() and
@@ -16,7 +16,7 @@ cores with parallel::mclapply() (serially on Windows). Each
 patient is computed with its own fixed random-number seed, derived from
 its id (patient_seed()), and the caller's random-number state is
 restored afterwards, so the Monte Carlo box probabilities still used with
-two or more ordinal random effects give the same result serially, in
+three or more ordinal random effects give the same result serially, in
 parallel, and on every run, without set.seed()."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
@@ -82,7 +82,7 @@ cores with <code><a href="https://rdrr.io/r/parallel/mclapply.html" class="exter
 patient is computed with its own fixed random-number seed, derived from
 its id (<code><a href="patient_seed.html">patient_seed()</a></code>), and the caller's random-number state is
 restored afterwards, so the Monte Carlo box probabilities still used with
-two or more ordinal random effects give the same result serially, in
+three or more ordinal random effects give the same result serially, in
 parallel, and on every run, without <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code>.</p>
     </div>
 
