@@ -47,15 +47,16 @@
 #' independent of \eqn{(T, Y)} given the covariates.
 #' \code{include_right_censored = TRUE} also imputes \eqn{T \in (L,
 #' \infty)} for right-censored subjects and uses them; their draws then rely
-#' on the survival model's extrapolated tail. Its standard errors are not
-#' reliable: in simulations (300 subjects, 38\% right-censored) the pooled
-#' standard error of the event-time coefficient was about half its
-#' empirical standard deviation (95\% intervals covered 62\% of the time),
-#' and its estimates were not more precise than the default's. The exact EM
-#' of \code{fitBJM()} showed the same: what a right-censored subject says
-#' about the event-time effect rests on the survival model's tail beyond
-#' follow-up, which both treat as known. Use it for point estimates and
-#' prediction only.
+#' on the survival model's extrapolated tail, which is treated as known.
+#' When the biomarker depends on \eqn{T} far beyond follow-up its standard
+#' errors are not reliable: in simulations (300 subjects, 38\% right-censored,
+#' biomarker linear in \eqn{T}) the pooled standard error of the event-time
+#' coefficient was about half its empirical standard deviation (95\%
+#' intervals covered 62\% of the time), and its estimates were not more
+#' precise than the default's. With the exact EM of \code{fitBJM()} and a
+#' backward-time term that fades away from the event, such as
+#' \code{exp(-(Tev - year) / 3)}, the standard errors were accurate and the
+#' estimates more precise.
 #'
 #' The saved draws come from one chain, so successive draws are correlated;
 #' saving only every \code{n_thin}-th iteration makes them closer to
@@ -287,7 +288,7 @@ fitIntervalBJM <- function(data_survival, data_fit_all, form_marginal_surv, even
     long_fit_all <- new_fit
     # the event-type model uses T too: refit it on the same draw
     survival_fit_all <- refit_event_type(T_cur)
-    trace[[it]] <- c(unlist(lapply(long_fit_all$lfit, nlme::fixef)),
+    trace[[it]] <- c(unlist(lapply(long_fit_all$lfit, function(f) marker_estimates(f)$estimate)),
                      if (has_cr) stats::setNames(stats::coef(survival_fit_all$glm_fit),
                                                  paste0("cr.", names(stats::coef(survival_fit_all$glm_fit)))))
     k <- saved_index(it)

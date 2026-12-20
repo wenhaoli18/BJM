@@ -630,3 +630,43 @@ test_that("fitBJM's exact EM fits interval-censored event times", {
   em <- suppressMessages(fitBJM(d$surv, d$long, form, y ~ year + Tev + x, ~ 1 | id, "year", event_time = "Tev"))
   expect_equal(nlme::fixef(em$long_fit_all$lfit[[1]]), nlme::fixef(sem$long_fit_all$lfit[[1]]), tolerance = 0.1)
 })
+
+test_that("an ordinal biomarker with interval-censored event times uses the stochastic EM", {
+  skip_on_cran()
+  skip_if_not_installed("ordinal")
+  set.seed(21)
+  n <- 120
+  x <- stats::rnorm(n)
+  T <- (-log(stats::runif(n)) / (0.05 * exp(0.5 * x)))^(1 / 1.5)
+  surv <- data.frame(id = seq_len(n), x = x, L = NA_real_, R = NA_real_)
+  long <- list()
+  for (i in seq_len(n)) {
+    v <- c(0, cumsum(stats::runif(20, 0.5, 1.5)))
+    v <- v[v < stats::runif(1, 4, 15)]
+    if (T[i] > max(v)) {
+      surv$L[i] <- max(v)
+      obs <- v
+    } else {
+      k <- findInterval(T[i], v)
+      surv$L[i] <- v[k]
+      surv$R[i] <- v[k + 1]
+      obs <- v[v <= T[i]]
+    }
+    z <- 0.3 * obs - 0.2 * T[i] + 0.4 * x[i] + stats::rnorm(1, 0, 0.7) + stats::rnorm(length(obs))
+    long[[i]] <- data.frame(id = i, year = obs, x = x[i],
+                            y = cut(z, c(-Inf, -0.5, 0.5, Inf), labels = c("a", "b", "c"), ordered_result = TRUE))
+  }
+  long <- do.call(rbind, long)
+  # the trace of a clmm fit failed with "no applicable method for 'fixef'"
+  expect_message(fit <- suppressWarnings(fitBJM(surv, long, Surv(L, R, type = "interval2") ~ x,
+                                                y ~ year + Tev + x, ~ 1 | id, "year", event_time = "Tev",
+                                                seed = 1)),
+                 "using method = \"sem\"")
+  expect_s3_class(fit, "fitIntervalBJM")
+  expect_identical(unname(fit$long_fit_all$biomarker_type), "ordinal")
+  expect_true(all(c("a|b", "b|c", "Tev") %in% colnames(fit$trace)))
+  history <- long[long$id %in% with(surv, id[is.na(R) & L >= 4])[1:2] & long$year <= 4, ]
+  history$Tev <- NA
+  p <- predict(fit, history, prediction_time = 4, horizon = 2)
+  expect_true(all(p$risk_prob_1 >= 0 & p$risk_prob_1 + p$prob_undetected_1 <= 1))
+})

@@ -112,7 +112,15 @@
 #' the denominator's integral beyond \eqn{\tau} is \eqn{f(Y \mid \tau)
 #' S(\tau)}. Without the cap (\code{event_time_cap = Inf}) the event-time
 #' effect of \code{long_sub_fixed} is extrapolated there instead, and a
-#' term linear in \eqn{T} can drift.
+#' term linear in \eqn{T} can drift. Either way the censored subjects
+#' inform a term linear in \eqn{T} mostly through the extrapolation: in a
+#' simulation where the biomarker kept changing linearly with \eqn{T}
+#' beyond follow-up, the capped fit's event-time coefficient was 20\% too
+#' small and the uncapped fit's standard error about half its empirical
+#' standard deviation, while a fit to the subjects with an event was valid.
+#' With a backward-time term that fades away from the event (below) the
+#' default fit was unbiased, with accurate standard errors, and more
+#' precise than the fit to the subjects with an event.
 #'
 #' A term in the backward time \eqn{u = T - s} (a term whose expression
 #' uses both the event time and \code{time_variable}, such as
@@ -240,12 +248,15 @@
 #' @param include_right_censored Interval-censored event times only: also
 #'   use the right-censored subjects in the longitudinal fit, with their
 #'   event time integrated (\code{"em"}) or imputed (\code{"sem"}) over
-#'   \eqn{(L, \infty)}. \code{FALSE} by default: in simulations both methods
-#'   then understated the standard errors (about half the empirical standard
-#'   deviation without an event-time cap), because what a right-censored
-#'   subject says about the event-time effect rests on the survival model's
-#'   tail beyond follow-up, which is treated as known; with the default cap
-#'   the estimates describe the capped model. See \code{\link{fitIntervalBJM}}.
+#'   \eqn{(L, \infty)}. What they say about the event-time effect rests on
+#'   the survival model's tail beyond follow-up, which is treated as known.
+#'   In simulations this was harmless when the biomarker's dependence on the
+#'   event time fades away from it (accurate standard errors, more precise
+#'   estimates), but when the biomarker kept changing with the event time
+#'   far beyond follow-up (linear in it) the standard errors were about half
+#'   the empirical standard deviation and the default event-time cap biased
+#'   the estimates. \code{FALSE} by default, which was valid in both. See
+#'   \code{\link{fitIntervalBJM}}.
 #'
 #' @return An object of class \code{"fitBJM"} (for interval-censored event
 #'   times with \code{method = "sem"}, of class \code{c("fitIntervalBJM",

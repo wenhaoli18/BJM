@@ -18,9 +18,11 @@
     `n_imputations` or `n_thin` is given without `method`, and are used for
     ordinal biomarkers.
   * Right-censored subjects stay out by default. With
-    `include_right_censored = TRUE` the standard errors are understated by
-    either method, because the fit treats the survival model's tail beyond
-    follow-up as known.
+    `include_right_censored = TRUE` the fit treats the survival model's
+    tail beyond follow-up as known. In simulations the standard errors
+    were then about half the empirical SD when the biomarker was linear in
+    the event time, but accurate (and the estimates more precise) when its
+    dependence on the event time faded away from it.
 
 * New `fitBJM()`, the package's main function, fits both sub-models, the
   longitudinal one to **every** subject, the censored included, and the
@@ -487,6 +489,11 @@
 
 ## Bug fixes
 
+* `fitBJM()` with interval-censored event times and an ordinal biomarker
+  (which uses `method = "sem"`) failed with "no applicable method for
+  'fixef' applied to an object of class "clmm"": the convergence trace now
+  takes the ordinal model's thresholds and coefficients.
+
 * An interval-censored survival sub-model with `baseline = "piecewise"` and
   a `strata()` term failed with "non-conformable arguments" when tied cut
   points gave one stratum fewer pieces than another; each stratum's hazards
@@ -610,9 +617,10 @@
 * `?fitIntervalBJM` and the interval-censoring article: the default
   complete-case fit is no longer described as mirroring the right-censored
   fit (`fitBJM()` uses the censored subjects there), and both warn that
-  `include_right_censored = TRUE` understates standard errors: in
-  simulations the pooled standard error of the event-time coefficient was
-  about half its empirical standard deviation, with no gain in precision.
+  `include_right_censored = TRUE` can understate standard errors: in
+  simulations where the biomarker was linear in the event time, the pooled
+  standard error of the event-time coefficient was about half its
+  empirical standard deviation, with no gain in precision.
 
 * New article "Recurrent events in real data: colorectal cancer": the
   recurrent-event model fit to `frailtypack`'s `colorectal` and
