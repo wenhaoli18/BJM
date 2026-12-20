@@ -88,7 +88,15 @@ With 147 patients, the model is kept small:
   number;
 - the event type depends on these and on the gap;
 - the tumor size has a random intercept and slope per episode, and its
-  mean depends on the episode number and on the gap.
+  mean depends on the episode number, on the gap and on how the episode
+  ends (`event_type`, 1 for death).
+
+The `event_type` term matters here. Without them, the tumor size can
+tell the model only *when* an episode will end, not *how*: whether in a
+new lesion or in death. In these data the tumor size before a death is
+clearly larger than before a new lesion, and leaving that out made the
+predictions of new lesions, and of their number, much worse (see
+“Further checks” below).
 
 `cluster(id)` makes the standard errors robust to the correlation
 between a patient’s episodes. It does not change the estimates.
@@ -98,7 +106,8 @@ between a patient’s episodes. It does not change the estimates.
 fit <- fitBJM(built$episode_data, built$long_data,
               form_marginal_surv = Surv(gap, event_any) ~ who.PS + episode + cluster(id),
               form_conditional_cr = event_type ~ gap + who.PS + episode,
-              long_sub_fixed = tumor.size ~ time_in_episode + gap + gap:time_in_episode + episode,
+              long_sub_fixed = tumor.size ~ time_in_episode + gap + gap:time_in_episode + episode +
+                event_type,
               long_sub_random = ~ time_in_episode | episode_id,
               time_variable = "time_in_episode")
 fit
@@ -106,21 +115,22 @@ fit
 #> Backward joint model (fitBJM, exact EM)
 #> 
 #>   253 subjects with an event, 28 censored; event time held constant beyond 3.849
-#>   EM converged after 33 iterations; observed-data log-likelihood -1762.67 (14 parameters)
+#>   EM converged after 33 iterations; observed-data log-likelihood -1755.44 (15 parameters)
 #> 
 #> Longitudinal sub-model, fixed effects (maximum likelihood; standard errors robust, clustered by id):
 #> 
 #>   [1] tumor.size
 #>                     estimate std_error
-#> (Intercept)           4.1700    0.2348
-#> time_in_episode      -1.0680    0.2397
-#> gap                  -0.4292    0.1365
-#> episode              -0.5194    0.1236
-#> time_in_episode:gap   0.2242    0.1240
+#> (Intercept)           4.0970    0.2280
+#> time_in_episode      -0.9856    0.2399
+#> gap                  -0.4782    0.1373
+#> episode              -0.6603    0.1452
+#> event_type            0.7602    0.1994
+#> time_in_episode:gap   0.1918    0.1242
 #> 
 #> Event-type model:
 #> (Intercept)         gap     who.PS1     who.PS2     episode 
-#>     -2.1210      0.3242      0.4566      0.6209      0.8932 
+#>     -2.1470      0.3483      0.4675      0.6336      0.8977 
 #> 
 #> predict(x, newdata, prediction_time, horizon) makes dynamic predictions.
 ```
@@ -130,11 +140,14 @@ What the estimates say:
 - **Episode number.** Each new lesion shortens the next episode
   (`summary(fit$survival_fit_all)` gives a hazard ratio of 1.35 per
   episode) and makes it more likely to end in death. The tumor size is
-  smaller in later episodes (-0.52 per episode).
+  smaller in later episodes (-0.66 per episode).
 - **The gap.** An episode that will be short starts with a larger tumor
-  size (`gap` -0.43 per year of gap). The tumor size falls during an
-  episode, less steeply in a long one (`time_in_episode:gap` +0.22).
-  This is the information about the coming event that BJM uses.
+  size (`gap` -0.48 per year of gap). The tumor size falls during an
+  episode, less steeply in a long one (`time_in_episode:gap` +0.19).
+- **The event type.** In an episode that will end in death, the tumor
+  size is 0.76 larger (on the transformed scale) than in one that will
+  end in a new lesion. With the gap, this is the information about the
+  coming event that BJM uses.
 
 ## Step 3: predict for the held-out patients
 
@@ -159,9 +172,9 @@ open <- now$long_data[now$long_data$episode == ave(now$long_data$episode, now$lo
 risk <- predict(fit, newdata = open, prediction_time = 0.25, horizon = 0.5)
 round(data.frame(new_lesion = risk$risk_prob_1, death = risk$risk_prob_2), 3)
 #>      new_lesion death
-#> 20:2      0.247 0.326
-#> 31:2      0.111 0.148
-#> 32:2      0.309 0.259
+#> 20:2      0.159 0.411
+#> 31:2      0.190 0.071
+#> 32:2      0.267 0.301
 ```
 
 These are the risks that the next event, within 6 months, is a new
@@ -174,17 +187,19 @@ lesion or death. The number of new lesions in the next year comes from
 count <- predict(fit, newdata = open, prediction_time = 0.25, horizon = 1,
                  type = "recurrent_count", n_sim = 400, seed = 1)
 count$summary[, c("episode_id", "mean_count", "p_ge1", "p_ge2", "p_death")]
-#>   episode_id mean_count  p_ge1  p_ge2 p_death
-#> 1       20:2      0.395 0.3600 0.0350  0.6625
-#> 2       31:2      0.205 0.1875 0.0175  0.3225
-#> 3       32:2      0.570 0.4650 0.0925  0.6050
+#>   episode_id mean_count  p_ge1 p_ge2 p_death
+#> 1       20:2     0.2350 0.2000 0.035  0.7450
+#> 2       31:2     0.3425 0.3000 0.040  0.3100
+#> 3       32:2     0.4675 0.3675 0.090  0.6775
 ```
 
 What happened to these three patients:
 
 - Patient 32 had a new lesion 2 months later and died within the year.
-- Patient 20 died 11 months later, with no new lesion.
-- Patient 31 had their next new lesion after 7 months.
+- Patient 20 died 11 months later, with no new lesion. Their tumor size
+  was large and rising, and their predicted risk of death the highest.
+- Patient 31 had their next new lesion after 7 months. Their tumor size
+  was small, and their predicted risk of death the lowest.
 
 Three patients cannot show whether the predictions are good. The next
 section checks that.
@@ -215,14 +230,14 @@ repository.
 
 | Mean over 20 repetitions | BJM | survival sub-model alone | landmark logistic |
 |----|----|----|----|
-| **Death within 6 months**: AUC | 0.71 | 0.69 | 0.71 |
-| … Brier score | 0.153 | 0.157 | 0.151 |
-| … calibration slope | 0.83 | 0.75 | 0.81 |
-| … mean predicted risk (observed 0.209) | 0.232 | 0.231 | 0.214 |
-| **New lesion within 6 months**: AUC | 0.55 | 0.57 | 0.56 |
-| … Brier score | 0.207 | 0.204 | 0.206 |
-| … calibration slope | 0.33 | 0.57 | 0.46 |
-| … mean predicted risk (observed 0.287) | 0.268 | 0.262 | 0.286 |
+| **Death within 6 months**: AUC | 0.72 | 0.69 | 0.71 |
+| … Brier score | 0.153 | 0.156 | 0.151 |
+| … calibration slope | 0.75 | 0.75 | 0.81 |
+| … mean predicted risk (observed 0.209) | 0.234 | 0.231 | 0.214 |
+| **New lesion within 6 months**: AUC | 0.57 | 0.57 | 0.56 |
+| … Brier score | 0.204 | 0.204 | 0.206 |
+| … calibration slope | 0.51 | 0.58 | 0.46 |
+| … mean predicted risk (observed 0.287) | 0.266 | 0.262 | 0.286 |
 | **Either event within 6 months**: AUC | 0.63 | 0.62 | 0.63 |
 | … calibration slope | 0.63 | 0.69 | 0.71 |
 
@@ -233,37 +248,43 @@ shows three things:
 
 - **Death.** The tumor size adds to the survival sub-model: the AUC
   rises by about 0.03 (95% patient-bootstrap interval of the difference
-  0.02 to 0.06). BJM matches the landmark logistic regression (interval
-  of the difference -0.03 to 0.03).
+  0.003 to 0.086). BJM matches the landmark logistic regression
+  (interval of the difference -0.006 to 0.024).
 - **New lesions.** None of the methods predicts them much better than
   chance. The size of the existing target lesions says little about when
-  a new lesion appears. BJM’s risks of a new lesion vary too much
-  between patients (calibration slope 0.33): it lets the tumor size move
-  a risk that the tumor size hardly predicts.
+  a new lesion appears.
 - **Overfitting.** With 150 patients, every method has a calibration
   slope below 1, so its risks are too extreme. BJM also overestimates
-  the risk of death a little (0.232 against 0.209).
+  the risk of death a little (0.234 against 0.209).
 
-## Two further checks
+## Further checks
 
 The same cross-validation, with the scripts in
-`simulations/colorectal-cv`, also checked two other things:
+`simulations/colorectal-cv`, also checked:
 
 - **A frailty helps the next-event prediction.** With `frailty(id)` in
   the survival sub-model, and each patient’s earlier episodes passed to
   [`updateFrailty()`](https://wenhaoli18.github.io/BJM/reference/updateFrailty.md),
   the AUC for the next event of either kind rose from 0.63 to 0.65. For
-  a new lesion it rose from 0.55 to 0.58 (95% patient-bootstrap
+  a new lesion it rose from 0.57 to 0.60 (95% patient-bootstrap
   intervals of both differences above 0). Adding `frailty_score` to the
   tumor size model added nothing, and the event type showed no
   difference between patients beyond `episode`.
-- **For the number of new lesions in a year, a Poisson regression did
-  better.** It was a regression of the count on the last tumor size,
-  `who.PS` and `episode`. Its AUC for 2 or more new lesions was 0.66,
-  against 0.55 for `predict(type = "recurrent_count")`, with or without
-  a frailty. BJM builds the count episode by episode from its prediction
-  of how and when each episode ends, and here it predicts new lesions
-  poorly.
+- **The number of new lesions in a year.**
+  `predict(type = "recurrent_count")` was compared with a Poisson
+  regression of the count on the last tumor size, `who.PS` and
+  `episode`. BJM’s expected counts were better calibrated (slope 0.69,
+  or 0.76 with the frailty, against 0.60), and ranked the patients with
+  1 or more new lesions about as well (AUC 0.60-0.61 against 0.60). The
+  Poisson regression ranked those with 2 or more better (0.66 against
+  0.61-0.62), and BJM’s counts were too low on average (0.51 against
+  0.57 observed).
+- **Without `event_type`** in the tumor size model, BJM did much worse
+  at both: the calibration slope of the expected count was 0.44 and the
+  AUC for 2 or more new lesions 0.55, and for a new lesion as the next
+  event the AUC was 0.55, with a slope of 0.33. The tumor size then
+  moved the risk of when the next event comes, but not of which one it
+  is.
 
 ## What this does and does not show
 

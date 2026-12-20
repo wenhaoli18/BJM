@@ -345,6 +345,19 @@ the whole distribution for each patient.
   readmission or death: a value measured at the event depends on how
   long the episode lasted and biases the survival sub-model. Biomarkers
   that change within an episode belong in `labs`.
+- **A biomarker that differs by how the episode ends.** If the biomarker
+  may behave differently before a readmission than before a death, put
+  `event_type` in `long_sub_fixed` (and its interaction with
+  `time_in_episode` if the trajectories differ in slope too). Without
+  it, the biomarker can tell the model only when the episode will end,
+  not how, and the risks of each kind of event, and the count prediction
+  built from them, suffer. In the [colorectal cancer
+  data](https://wenhaoli18.github.io/BJM/articles/recurrent-events-colorectal.md)
+  the tumor size was clearly larger before a death, and adding
+  `event_type` raised the calibration slope of the expected number of
+  new lesions from 0.44 to 0.69. (In the example here the simulated
+  biomarker does not depend on the kind of event, so the model leaves it
+  out.)
 - **Covariates that change by episode in the count prediction.** The
   episode number is advanced for you. If your survival model uses other
   episode-specific covariates that you know in advance (age at the
@@ -729,5 +742,6 @@ about the patient’s frailty, from the labs.
   landmark logistic regression on it did, and no method predicted new
   lesions much better than chance. A frailty, `frailty(id)`, improved
   the prediction of the next event; `frailty_score` added nothing there.
-  For the number of new lesions in a year, a Poisson regression did
-  better than `type = "recurrent_count"`.
+  For the number of new lesions in a year, `type = "recurrent_count"`
+  was better calibrated than a Poisson regression but ranked the
+  patients with 2 or more less well.

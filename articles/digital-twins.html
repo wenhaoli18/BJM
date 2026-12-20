@@ -243,14 +243,14 @@ Using the twin built at year 5:</p>
 <span>  <span class="va">at8</span> <span class="op">&lt;-</span> <span class="va">d</span><span class="op">[</span><span class="va">d</span><span class="op">$</span><span class="va">year</span> <span class="op">==</span> <span class="fl">8</span>, <span class="op">]</span></span>
 <span>  <span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">at8</span><span class="op">$</span><span class="va">serBilir</span><span class="op">)</span> <span class="op">&amp;&amp;</span> <span class="va">at8</span><span class="op">$</span><span class="va">serBilir</span> <span class="op">&gt;</span> <span class="fl">2</span></span>
 <span><span class="op">}</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 0.138</span></span>
+<span><span class="co">#&gt; [1] 0.086</span></span>
 <span></span>
 <span><span class="co"># probability that albumin falls below 2.8 before any event, within 3 years</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/split.html" class="external-link">split</a></span><span class="op">(</span><span class="va">at5</span>, <span class="va">at5</span><span class="op">$</span><span class="va">sim</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">d</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">window</span> <span class="op">&lt;-</span> <span class="va">d</span><span class="op">[</span><span class="va">d</span><span class="op">$</span><span class="va">year</span> <span class="op">&lt;=</span> <span class="fl">8</span> <span class="op">&amp;</span> <span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">albumin</span><span class="op">)</span>, <span class="op">]</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/any.html" class="external-link">any</a></span><span class="op">(</span><span class="va">window</span><span class="op">$</span><span class="va">albumin</span> <span class="op">&lt;</span> <span class="fl">2.8</span><span class="op">)</span></span>
 <span><span class="op">}</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 0.692</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] 0.668</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="covariates-after-the-last-visit">Covariates after the last visit<a class="anchor" aria-label="anchor" href="#covariates-after-the-last-visit"></a>
@@ -289,12 +289,12 @@ cannot change, but it shows how the path enters the forecast.</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span>as_measured <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tapply.html" class="external-link">tapply</a></span><span class="op">(</span><span class="va">as_measured</span><span class="op">$</span><span class="va">serBilir</span>, <span class="va">as_measured</span><span class="op">$</span><span class="va">year</span>, <span class="va">median</span>, na.rm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>,</span>
 <span>      older_from_7 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tapply.html" class="external-link">tapply</a></span><span class="op">(</span><span class="va">older_from_7</span><span class="op">$</span><span class="va">serBilir</span>, <span class="va">older_from_7</span><span class="op">$</span><span class="va">year</span>, <span class="va">median</span>, na.rm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;    as_measured older_from_7</span></span>
-<span><span class="co">#&gt; 5    0.9236713    0.9236713</span></span>
-<span><span class="co">#&gt; 6    1.0898623    1.0898623</span></span>
-<span><span class="co">#&gt; 7    1.2823257    1.1553964</span></span>
-<span><span class="co">#&gt; 8    1.4334304    1.3065011</span></span>
-<span><span class="co">#&gt; 9    1.5872651    1.4603359</span></span>
-<span><span class="co">#&gt; 10   1.6755656    1.5486364</span></span></code></pre></div>
+<span><span class="co">#&gt; 5     0.926815     0.926815</span></span>
+<span><span class="co">#&gt; 6     1.085834     1.085834</span></span>
+<span><span class="co">#&gt; 7     1.217301     1.090372</span></span>
+<span><span class="co">#&gt; 8     1.358363     1.231434</span></span>
+<span><span class="co">#&gt; 9     1.504040     1.377111</span></span>
+<span><span class="co">#&gt; 10    1.687747     1.560818</span></span></code></pre></div>
 <p>The forecasts agree up to year 6 and differ from year 7 on, by the
 model’s age coefficient times 10. The history the twin conditions on is
 the same in both, so the drawn event times and random effects are the

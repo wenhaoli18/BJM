@@ -79,7 +79,7 @@ for a basis in the event time itself;
 backwardTimeBasis(serBilir ~ year + age + sex + years, c(1, 3))
 #> serBilir ~ year + age + sex + years + I(abs(years - year - 1)) + 
 #>     I(abs(years - year - 3))
-#> <environment: 0x55b708ec7050>
+#> <environment: 0x55fc7bb2ec58>
 
 long_sub_fixed <- backwardTimeBasis(
   list("serBilir" = serBilir ~ year + age + sex + years,
@@ -90,12 +90,12 @@ long_sub_fixed
 #> $serBilir
 #> serBilir ~ year + age + sex + years + I(abs(years - year - 1)) + 
 #>     I(abs(years - year - 3)) + I(abs(years - year - 5))
-#> <environment: 0x55b708ec7050>
+#> <environment: 0x55fc7bb2ec58>
 #> 
 #> $albumin
 #> albumin ~ year + age + sex + years + I(abs(years - year - 1)) + 
 #>     I(abs(years - year - 3)) + I(abs(years - year - 5))
-#> <environment: 0x55b708ec7050>
+#> <environment: 0x55fc7bb2ec58>
 #> 
 
 # \donttest{

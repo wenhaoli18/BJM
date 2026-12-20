@@ -172,8 +172,15 @@ of the next.</p>
 number;</li>
 <li>the event type depends on these and on the gap;</li>
 <li>the tumor size has a random intercept and slope per episode, and its
-mean depends on the episode number and on the gap.</li>
+mean depends on the episode number, on the gap and on how the episode
+ends (<code>event_type</code>, 1 for death).</li>
 </ul>
+<p>The <code>event_type</code> term matters here. Without them, the
+tumor size can tell the model only <em>when</em> an episode will end,
+not <em>how</em>: whether in a new lesion or in death. In these data the
+tumor size before a death is clearly larger than before a new lesion,
+and leaving that out made the predictions of new lesions, and of their
+number, much worse (see “Further checks” below).</p>
 <p><code>cluster(id)</code> makes the standard errors robust to the
 correlation between a patient’s episodes. It does not change the
 estimates.</p>
@@ -181,7 +188,8 @@ estimates.</p>
 <code class="sourceCode R"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fitBJM.html">fitBJM</a></span><span class="op">(</span><span class="va">built</span><span class="op">$</span><span class="va">episode_data</span>, <span class="va">built</span><span class="op">$</span><span class="va">long_data</span>,</span>
 <span>              form_marginal_surv <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/pkg/survival/man/Surv.html" class="external-link">Surv</a></span><span class="op">(</span><span class="va">gap</span>, <span class="va">event_any</span><span class="op">)</span> <span class="op">~</span> <span class="va">who.PS</span> <span class="op">+</span> <span class="va">episode</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/pkg/survival/man/cluster.html" class="external-link">cluster</a></span><span class="op">(</span><span class="va">id</span><span class="op">)</span>,</span>
 <span>              form_conditional_cr <span class="op">=</span> <span class="va">event_type</span> <span class="op">~</span> <span class="va">gap</span> <span class="op">+</span> <span class="va">who.PS</span> <span class="op">+</span> <span class="va">episode</span>,</span>
-<span>              long_sub_fixed <span class="op">=</span> <span class="va">tumor.size</span> <span class="op">~</span> <span class="va">time_in_episode</span> <span class="op">+</span> <span class="va">gap</span> <span class="op">+</span> <span class="va">gap</span><span class="op">:</span><span class="va">time_in_episode</span> <span class="op">+</span> <span class="va">episode</span>,</span>
+<span>              long_sub_fixed <span class="op">=</span> <span class="va">tumor.size</span> <span class="op">~</span> <span class="va">time_in_episode</span> <span class="op">+</span> <span class="va">gap</span> <span class="op">+</span> <span class="va">gap</span><span class="op">:</span><span class="va">time_in_episode</span> <span class="op">+</span> <span class="va">episode</span> <span class="op">+</span></span>
+<span>                <span class="va">event_type</span>,</span>
 <span>              long_sub_random <span class="op">=</span> <span class="op">~</span> <span class="va">time_in_episode</span> <span class="op">|</span> <span class="va">episode_id</span>,</span>
 <span>              time_variable <span class="op">=</span> <span class="st">"time_in_episode"</span><span class="op">)</span></span>
 <span><span class="va">fit</span></span>
@@ -189,21 +197,22 @@ estimates.</p>
 <span><span class="co">#&gt; Backward joint model (fitBJM, exact EM)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;   253 subjects with an event, 28 censored; event time held constant beyond 3.849</span></span>
-<span><span class="co">#&gt;   EM converged after 33 iterations; observed-data log-likelihood -1762.67 (14 parameters)</span></span>
+<span><span class="co">#&gt;   EM converged after 33 iterations; observed-data log-likelihood -1755.44 (15 parameters)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Longitudinal sub-model, fixed effects (maximum likelihood; standard errors robust, clustered by id):</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;   [1] tumor.size</span></span>
 <span><span class="co">#&gt;                     estimate std_error</span></span>
-<span><span class="co">#&gt; (Intercept)           4.1700    0.2348</span></span>
-<span><span class="co">#&gt; time_in_episode      -1.0680    0.2397</span></span>
-<span><span class="co">#&gt; gap                  -0.4292    0.1365</span></span>
-<span><span class="co">#&gt; episode              -0.5194    0.1236</span></span>
-<span><span class="co">#&gt; time_in_episode:gap   0.2242    0.1240</span></span>
+<span><span class="co">#&gt; (Intercept)           4.0970    0.2280</span></span>
+<span><span class="co">#&gt; time_in_episode      -0.9856    0.2399</span></span>
+<span><span class="co">#&gt; gap                  -0.4782    0.1373</span></span>
+<span><span class="co">#&gt; episode              -0.6603    0.1452</span></span>
+<span><span class="co">#&gt; event_type            0.7602    0.1994</span></span>
+<span><span class="co">#&gt; time_in_episode:gap   0.1918    0.1242</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Event-type model:</span></span>
 <span><span class="co">#&gt; (Intercept)         gap     who.PS1     who.PS2     episode </span></span>
-<span><span class="co">#&gt;     -2.1210      0.3242      0.4566      0.6209      0.8932 </span></span>
+<span><span class="co">#&gt;     -2.1470      0.3483      0.4675      0.6336      0.8977 </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; predict(x, newdata, prediction_time, horizon) makes dynamic predictions.</span></span></code></pre></div>
 <p>What the estimates say:</p>
@@ -212,13 +221,17 @@ estimates.</p>
 <strong>Episode number.</strong> Each new lesion shortens the next
 episode (<code>summary(fit$survival_fit_all)</code> gives a hazard ratio
 of 1.35 per episode) and makes it more likely to end in death. The tumor
-size is smaller in later episodes (-0.52 per episode).</li>
+size is smaller in later episodes (-0.66 per episode).</li>
 <li>
 <strong>The gap.</strong> An episode that will be short starts with
-a larger tumor size (<code>gap</code> -0.43 per year of gap). The tumor
+a larger tumor size (<code>gap</code> -0.48 per year of gap). The tumor
 size falls during an episode, less steeply in a long one
-(<code>time_in_episode:gap</code> +0.22). This is the information about
-the coming event that BJM uses.</li>
+(<code>time_in_episode:gap</code> +0.19).</li>
+<li>
+<strong>The event type.</strong> In an episode that will end in
+death, the tumor size is 0.76 larger (on the transformed scale) than in
+one that will end in a new lesion. With the gap, this is the information
+about the coming event that BJM uses.</li>
 </ul>
 </div>
 <div class="section level2">
@@ -243,9 +256,9 @@ row with status 0 at the current time.</p>
 <span><span class="va">risk</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="va">open</span>, prediction_time <span class="op">=</span> <span class="fl">0.25</span>, horizon <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>new_lesion <span class="op">=</span> <span class="va">risk</span><span class="op">$</span><span class="va">risk_prob_1</span>, death <span class="op">=</span> <span class="va">risk</span><span class="op">$</span><span class="va">risk_prob_2</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      new_lesion death</span></span>
-<span><span class="co">#&gt; 20:2      0.247 0.326</span></span>
-<span><span class="co">#&gt; 31:2      0.111 0.148</span></span>
-<span><span class="co">#&gt; 32:2      0.309 0.259</span></span></code></pre></div>
+<span><span class="co">#&gt; 20:2      0.159 0.411</span></span>
+<span><span class="co">#&gt; 31:2      0.190 0.071</span></span>
+<span><span class="co">#&gt; 32:2      0.267 0.301</span></span></code></pre></div>
 <p>These are the risks that the next event, within 6 months, is a new
 lesion or death. The number of new lesions in the next year comes from
 <code>type = "recurrent_count"</code>. There are no hospital stays, so
@@ -254,16 +267,19 @@ lesion or death. The number of new lesions in the next year comes from
 <code class="sourceCode R"><span><span class="va">count</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="va">open</span>, prediction_time <span class="op">=</span> <span class="fl">0.25</span>, horizon <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>                 type <span class="op">=</span> <span class="st">"recurrent_count"</span>, n_sim <span class="op">=</span> <span class="fl">400</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">count</span><span class="op">$</span><span class="va">summary</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"episode_id"</span>, <span class="st">"mean_count"</span>, <span class="st">"p_ge1"</span>, <span class="st">"p_ge2"</span>, <span class="st">"p_death"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt;   episode_id mean_count  p_ge1  p_ge2 p_death</span></span>
-<span><span class="co">#&gt; 1       20:2      0.395 0.3600 0.0350  0.6625</span></span>
-<span><span class="co">#&gt; 2       31:2      0.205 0.1875 0.0175  0.3225</span></span>
-<span><span class="co">#&gt; 3       32:2      0.570 0.4650 0.0925  0.6050</span></span></code></pre></div>
+<span><span class="co">#&gt;   episode_id mean_count  p_ge1 p_ge2 p_death</span></span>
+<span><span class="co">#&gt; 1       20:2     0.2350 0.2000 0.035  0.7450</span></span>
+<span><span class="co">#&gt; 2       31:2     0.3425 0.3000 0.040  0.3100</span></span>
+<span><span class="co">#&gt; 3       32:2     0.4675 0.3675 0.090  0.6775</span></span></code></pre></div>
 <p>What happened to these three patients:</p>
 <ul>
 <li>Patient 32 had a new lesion 2 months later and died within the
 year.</li>
-<li>Patient 20 died 11 months later, with no new lesion.</li>
-<li>Patient 31 had their next new lesion after 7 months.</li>
+<li>Patient 20 died 11 months later, with no new lesion. Their tumor
+size was large and rising, and their predicted risk of death the
+highest.</li>
+<li>Patient 31 had their next new lesion after 7 months. Their tumor
+size was small, and their predicted risk of death the lowest.</li>
 </ul>
 <p>Three patients cannot show whether the predictions are good. The next
 section checks that.</p>
@@ -310,50 +326,50 @@ package’s source repository.</p>
 <tr class="odd">
 <td>
 <strong>Death within 6 months</strong>: AUC</td>
-<td>0.71</td>
+<td>0.72</td>
 <td>0.69</td>
 <td>0.71</td>
 </tr>
 <tr class="even">
 <td>… Brier score</td>
 <td>0.153</td>
-<td>0.157</td>
+<td>0.156</td>
 <td>0.151</td>
 </tr>
 <tr class="odd">
 <td>… calibration slope</td>
-<td>0.83</td>
+<td>0.75</td>
 <td>0.75</td>
 <td>0.81</td>
 </tr>
 <tr class="even">
 <td>… mean predicted risk (observed 0.209)</td>
-<td>0.232</td>
+<td>0.234</td>
 <td>0.231</td>
 <td>0.214</td>
 </tr>
 <tr class="odd">
 <td>
 <strong>New lesion within 6 months</strong>: AUC</td>
-<td>0.55</td>
+<td>0.57</td>
 <td>0.57</td>
 <td>0.56</td>
 </tr>
 <tr class="even">
 <td>… Brier score</td>
-<td>0.207</td>
+<td>0.204</td>
 <td>0.204</td>
 <td>0.206</td>
 </tr>
 <tr class="odd">
 <td>… calibration slope</td>
-<td>0.33</td>
-<td>0.57</td>
+<td>0.51</td>
+<td>0.58</td>
 <td>0.46</td>
 </tr>
 <tr class="even">
 <td>… mean predicted risk (observed 0.287)</td>
-<td>0.268</td>
+<td>0.266</td>
 <td>0.262</td>
 <td>0.286</td>
 </tr>
@@ -380,45 +396,50 @@ table shows three things:</p>
 <li>
 <strong>Death.</strong> The tumor size adds to the survival
 sub-model: the AUC rises by about 0.03 (95% patient-bootstrap interval
-of the difference 0.02 to 0.06). BJM matches the landmark logistic
-regression (interval of the difference -0.03 to 0.03).</li>
+of the difference 0.003 to 0.086). BJM matches the landmark logistic
+regression (interval of the difference -0.006 to 0.024).</li>
 <li>
 <strong>New lesions.</strong> None of the methods predicts them much
 better than chance. The size of the existing target lesions says little
-about when a new lesion appears. BJM’s risks of a new lesion vary too
-much between patients (calibration slope 0.33): it lets the tumor size
-move a risk that the tumor size hardly predicts.</li>
+about when a new lesion appears.</li>
 <li>
 <strong>Overfitting.</strong> With 150 patients, every method has a
 calibration slope below 1, so its risks are too extreme. BJM also
-overestimates the risk of death a little (0.232 against 0.209).</li>
+overestimates the risk of death a little (0.234 against 0.209).</li>
 </ul>
 </div>
 <div class="section level2">
-<h2 id="two-further-checks">Two further checks<a class="anchor" aria-label="anchor" href="#two-further-checks"></a>
+<h2 id="further-checks">Further checks<a class="anchor" aria-label="anchor" href="#further-checks"></a>
 </h2>
 <p>The same cross-validation, with the scripts in
-<code>simulations/colorectal-cv</code>, also checked two other
-things:</p>
+<code>simulations/colorectal-cv</code>, also checked:</p>
 <ul>
 <li>
 <strong>A frailty helps the next-event prediction.</strong> With
 <code>frailty(id)</code> in the survival sub-model, and each patient’s
 earlier episodes passed to <code><a href="../reference/updateFrailty.html">updateFrailty()</a></code>, the AUC for the
 next event of either kind rose from 0.63 to 0.65. For a new lesion it
-rose from 0.55 to 0.58 (95% patient-bootstrap intervals of both
+rose from 0.57 to 0.60 (95% patient-bootstrap intervals of both
 differences above 0). Adding <code>frailty_score</code> to the tumor
 size model added nothing, and the event type showed no difference
 between patients beyond <code>episode</code>.</li>
 <li>
-<strong>For the number of new lesions in a year, a Poisson
-regression did better.</strong> It was a regression of the count on the
-last tumor size, <code>who.PS</code> and <code>episode</code>. Its AUC
-for 2 or more new lesions was 0.66, against 0.55 for
-<code>predict(type = "recurrent_count")</code>, with or without a
-frailty. BJM builds the count episode by episode from its prediction of
-how and when each episode ends, and here it predicts new lesions
-poorly.</li>
+<strong>The number of new lesions in a year.</strong>
+<code>predict(type = "recurrent_count")</code> was compared with a
+Poisson regression of the count on the last tumor size,
+<code>who.PS</code> and <code>episode</code>. BJM’s expected counts were
+better calibrated (slope 0.69, or 0.76 with the frailty, against 0.60),
+and ranked the patients with 1 or more new lesions about as well (AUC
+0.60-0.61 against 0.60). The Poisson regression ranked those with 2 or
+more better (0.66 against 0.61-0.62), and BJM’s counts were too low on
+average (0.51 against 0.57 observed).</li>
+<li>
+<strong>Without <code>event_type</code></strong> in the tumor size
+model, BJM did much worse at both: the calibration slope of the expected
+count was 0.44 and the AUC for 2 or more new lesions 0.55, and for a new
+lesion as the next event the AUC was 0.55, with a slope of 0.33. The
+tumor size then moved the risk of when the next event comes, but not of
+which one it is.</li>
 </ul>
 </div>
 <div class="section level2">
