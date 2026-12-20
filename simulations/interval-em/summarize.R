@@ -1,7 +1,7 @@
 # Bias, empirical SD, mean SE and 95% coverage, from results/raw/ (written
 # by run.R) if present, else from the combined results/replicates_*.csv.
-truth <- c(int = 1, year = 0.3, Tev = -0.2, type = 0.5, x = 0.4, g_int = -1, g_T = 0.3, g_x = 0.5)
-for (design in c("main", "cr")) {
+truth <- c(int = 1, year = 0.3, Tev = -0.2, type = 0.5, x = 0.4, g_int = -1, g_T = 0.3, g_x = 0.5, back = 1.5)
+for (design in c("main", "cr", "sat")) {
   f <- list.files("results/raw", sprintf("^%s_", design), full.names = TRUE)
   r <- if (length(f) > 0) {
     do.call(rbind, lapply(f, read.csv))
