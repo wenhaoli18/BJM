@@ -38,12 +38,22 @@
 #' lies between \eqn{L} and \eqn{R}.
 #'
 #' By default only subjects whose event was observed (finite \eqn{R}) enter
-#' the longitudinal fit, mirroring the complete-case fit used for
-#' right-censored data, which is valid when censoring is independent of
-#' \eqn{(T, Y)} given the covariates. \code{include_right_censored = TRUE}
-#' also imputes \eqn{T \in (L, \infty)} for right-censored subjects and
-#' uses them; their draws then rely on the survival model's extrapolated
-#' tail.
+#' the longitudinal fit: a complete-case fit, valid when censoring is
+#' independent of \eqn{(T, Y)} given the covariates. (For right-censored
+#' data \code{fitBJM()} instead uses the censored subjects too, by an exact
+#' EM; there is no such EM for interval-censored data yet.)
+#' \code{include_right_censored = TRUE} also imputes \eqn{T \in (L,
+#' \infty)} for right-censored subjects and uses them; their draws then rely
+#' on the survival model's extrapolated tail. Its standard errors are not
+#' reliable: in simulations (300 subjects, 38\% right-censored) the pooled
+#' standard error of the event-time coefficient was about half its
+#' empirical standard deviation (95\% intervals covered 62\% of the time),
+#' because each censored subject's \eqn{T} is drawn from its own biomarker
+#' history using the current fit, and refitting on those draws then
+#' reproduces that fit with apparent precision; its estimates were not more
+#' precise than the default's either. Use it for point estimates and
+#' prediction only. Drawing the fixed effects from their sampling
+#' distribution before each imputation did not fix this.
 #'
 #' The saved draws come from one chain, so successive draws are correlated;
 #' saving only every \code{n_thin}-th iteration makes them closer to
@@ -558,4 +568,3 @@ print.fitIntervalBJM <- function(x, digits = 4, ...) {
   cat("\npredict(x, newdata, prediction_time, horizon) makes dynamic predictions; x$trace shows whether the chain has settled.\n")
   invisible(x)
 }
-

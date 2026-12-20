@@ -112,9 +112,9 @@ stratified Cox model.
 
 ## Fitting the longitudinal sub-model: `fitBJM()`
 
-With right-censored data, the longitudinal sub-model is fit to the subjects
-whose event was observed, using their event times. With interval censoring
-no event time is known. Given an interval-censored outcome, `fitBJM()`
+With right-censored data, `fitBJM()` fits the longitudinal sub-model to
+every subject, using the observed event times and, by EM, the censored
+subjects' histories. With interval censoring no event time is known. Given an interval-censored outcome, `fitBJM()`
 fills it in by stochastic EM and multiple imputation:
 
 1. fit the survival sub-model to the intervals;
@@ -131,6 +131,13 @@ Step 3 uses the backward model's own structure: $f(Y \mid T)$ on a grid of
 event times is exactly what dynamic prediction already computes.
 `event_time` names the column that holds $T$ in the longitudinal formula;
 `?fitIntervalBJM` describes the method in detail.
+
+Only the subjects whose event was detected enter this fit, which is valid
+when follow-up ends independently of the event and the biomarker.
+`include_right_censored = TRUE` also imputes the event times of the
+right-censored subjects, but in simulations its standard errors were about
+half as large as they should be, and its estimates were no more precise, so
+the default leaves them out.
 
 ```{r fit}
 fit <- fitBJM(

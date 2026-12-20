@@ -34,8 +34,8 @@ variable, each patient's linear predictor, the baseline cumulative hazard
 (per stratum), and the last time it is tabulated at -- goes through these
 helpers, so the same prediction code serves both a right-censored fit (a
 \code{\link[survival]{coxph}} model, \code{survival_fit_all$coxph_fit})
-and an interval-censored fit (a piecewise-constant-hazard proportional
-hazards model, \code{survival_fit_all$ic_fit}; see \code{icphFit()}).
+and an interval-censored fit (a proportional hazards model with a
+parametric baseline, \code{survival_fit_all$ic_fit}; see \code{icphFit()}).
 For a right-censored fit each accessor returns exactly what the code used
 to compute from \code{coxph_fit} inline.
 }
