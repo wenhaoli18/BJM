@@ -23,7 +23,7 @@ cores with \code{parallel::mclapply()} (serially on Windows). Each
 patient is computed with its own fixed random-number seed, derived from
 its id (\code{patient_seed()}), and the caller's random-number state is
 restored afterwards, so the Monte Carlo box probabilities still used with
-two or more ordinal random effects give the same result serially, in
+three or more ordinal random effects give the same result serially, in
 parallel, and on every run, without \code{set.seed()}.
 }
 \keyword{internal}

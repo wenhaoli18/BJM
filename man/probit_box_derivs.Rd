@@ -4,12 +4,14 @@
 \alias{probit_box_derivs}
 \title{Log probability of an ordinal category and its derivatives}
 \usage{
-probit_box_derivs(eta, lo, hi)
+probit_box_derivs(eta, lo, hi, derivs = TRUE)
 }
 \arguments{
 \item{eta}{Linear predictors; \code{lo}, \code{hi} the category bounds.}
 
 \item{lo, hi}{Lower and upper thresholds (\code{-Inf}/\code{Inf} at the ends).}
+
+\item{derivs}{\code{FALSE} for \code{logP} alone.}
 }
 \value{
 A list with \code{logP}, \code{g} (first derivative) and \code{h}

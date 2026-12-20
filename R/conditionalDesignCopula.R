@@ -156,21 +156,22 @@ mixed_density_prob_copula <- function(Sigma_all, mu_full, y_all_vec, alpha_lower
 #' column), e.g. a patient's density at every integration grid point.
 #'
 #' The ordinal box probability is computed by adaptive Gauss-Hermite
-#' quadrature (\code{box_prob_quadrature()}) when the patient's ordinal rows
-#' involve a single ordinal random effect (e.g. one ordinal biomarker with a
-#' random intercept). Given the continuous values, the ordinal latent scores
-#' then have covariance \eqn{l l^T + I}, \eqn{l l^T} from the random effect
-#' and \eqn{I} from the latent residuals, so they are independent given the
-#' random effect, and the probability is a one-dimensional integral of a
-#' product of univariate normal probabilities. It used to be computed by
+#' quadrature when the patient's ordinal rows involve one or two ordinal
+#' random effects (e.g. one ordinal biomarker with a random intercept, or
+#' with a random intercept and slope). Given the continuous values, the
+#' ordinal latent scores then have covariance \eqn{L L^T + I}, \eqn{L L^T}
+#' from the random effects and \eqn{I} from the latent residuals, so they
+#' are independent given the random effects, and the probability is a one-
+#' or two-dimensional integral of a product of univariate normal
+#' probabilities (\code{box_prob_quadrature()},
+#' \code{box_prob_quadrature2()}). It used to be computed by
 #' \code{mvtnorm::pmvnorm()}'s Monte Carlo algorithm, which dominated the run
-#' time of every prediction with an ordinal biomarker, differed between runs
-#' (relative error around \eqn{10^{-4}}), and needed \code{set.seed()} to be
-#' reproducible. With two or more ordinal random effects \code{pmvnorm()} is
-#' still used: a product quadrature grid then needs so many nodes to match
-#' its accuracy (a random intercept with a large variance makes the
-#' integrand lopsided) that it is no faster. It is also used when the
-#' covariance does not have this structure, and when \code{box = "pmvnorm"}.
+#' time of every fit and prediction with an ordinal biomarker, differed
+#' between runs (relative error around \eqn{10^{-4}}, up to about
+#' \eqn{10^{-3}}), and needed \code{set.seed()} to be reproducible.
+#' \code{pmvnorm()} is still used with three or more ordinal random effects,
+#' when the covariance does not have this structure, and when
+#' \code{box = "pmvnorm"}.
 #'
 #' @inheritParams mixed_density_prob_copula
 #' @param box \code{"quadrature"} (default) or \code{"pmvnorm"}.
@@ -221,7 +222,9 @@ mixed_density_copula_prep <- function(Sigma_all, cc_idx, oo_idx, box = c("quadra
     if (length(cc_idx) > 0) cond_mean_o <- cond_mean_o + gain_o %*% resid_c
     lower <- as_cols(alpha_lower_vec)[oo_idx, , drop = FALSE]
     upper <- as_cols(alpha_upper_vec)[oo_idx, , drop = FALSE]
-    log_prob_o <- if (!is.null(factor_o)) {
+    log_prob_o <- if (is.matrix(factor_o)) {
+      box_prob_quadrature2(cond_mean_o, lower, upper, factor_o)
+    } else if (!is.null(factor_o)) {
       box_prob_quadrature(cond_mean_o, lower, upper, factor_o)
     } else {
       vapply(seq_len(n_eval), function(k) {
@@ -237,20 +240,25 @@ mixed_density_copula_prep <- function(Sigma_all, cc_idx, oo_idx, box = c("quadra
   dens
 }
 
-#' Rank-one factor of the ordinal latent scores' covariance
+#' Low-rank factor of the ordinal latent scores' covariance
 #'
-#' @description Writes \code{cov} as \eqn{l l^T + I} when \code{cov - I} has
-#' rank at most one: a single ordinal random effect, as seen through the
-#' patient's ordinal rows. Returns \code{NULL} (use \code{pmvnorm()})
-#' otherwise, including when \code{cov - I} is not positive semi-definite
-#' (the latent residual variance is then not 1).
-#' @return The vector \eqn{l} (all zero for rank zero), or \code{NULL}.
+#' @description Writes \code{cov} as \eqn{L L^T + I} when \code{cov - I} has
+#' rank at most \code{max_rank}: one or two ordinal random effects, as seen
+#' through the patient's ordinal rows. Returns \code{NULL} (use
+#' \code{pmvnorm()}) otherwise, including when \code{cov - I} is not
+#' positive semi-definite (the latent residual variance is then not 1).
+#' @param cov Covariance of the ordinal latent scores.
+#' @param max_rank Largest rank to factor.
+#' @return For rank at most one the vector \eqn{l} (all zero for rank
+#'   zero); for rank two the two-column matrix \eqn{L}; or \code{NULL}.
 #' @keywords internal
-latent_factor <- function(cov) {
+latent_factor <- function(cov, max_rank = 2) {
   e <- eigen(cov - diag(nrow(cov)), symmetric = TRUE)
   scale <- max(1, abs(e$values))
-  if (any(e$values < -1e-8 * scale) || sum(e$values > 1e-10 * scale) > 1) return(NULL)
-  e$vectors[, 1] * sqrt(max(e$values[1], 0))
+  rank <- sum(e$values > 1e-10 * scale)
+  if (any(e$values < -1e-8 * scale) || rank > max_rank) return(NULL)
+  if (rank <= 1) return(e$vectors[, 1] * sqrt(max(e$values[1], 0)))
+  sweep(e$vectors[, 1:2, drop = FALSE], 2, sqrt(e$values[1:2]), "*")
 }
 
 #' Ordinal box probabilities by adaptive Gauss-Hermite quadrature
@@ -297,6 +305,69 @@ box_prob_quadrature <- function(m, lower, upper, l, n_nodes = 20) {
   log_terms <- matrix(log_terms, ncol = n_nodes)
   top <- apply(log_terms, 1, max)
   top + log(rowSums(exp(log_terms - top))) + log(sd_u)
+}
+
+#' Ordinal box probabilities with two random effects
+#'
+#' @description The two-dimensional version of
+#' \code{box_prob_quadrature()}: for each column \eqn{k}, \eqn{\log P(lower <
+#' m + L u + e \le upper)} with \eqn{u \sim N(0, I_2)} and \eqn{e \sim N(0,
+#' I)}. Newton's method finds the mode of the log-concave integrand and its
+#' curvature for all columns at once, which place an \code{n_nodes} x
+#' \code{n_nodes} product Gauss-Hermite grid. With 12 nodes the error of the
+#' log probability was below \eqn{10^{-4}} in every check (random intercept
+#' and slope with intercept variances up to 4, 2 to 10 rows), against up to
+#' \eqn{1.4 \times 10^{-3}} for \code{mvtnorm::pmvnorm()} with its default
+#' settings.
+#' @inheritParams box_prob_quadrature
+#' @param L The two-column matrix from \code{latent_factor()}.
+#' @return A vector of log probabilities.
+#' @keywords internal
+box_prob_quadrature2 <- function(m, lower, upper, L, n_nodes = 12) {
+  n_o <- nrow(m)
+  eta <- function(u1, u2) m + L[, 1] %o% u1 + L[, 2] %o% u2
+  ### -(Hessian) of the log integrand in u, per column; the second
+  ### derivatives are clamped as in box_prob_quadrature()
+  curvature <- function(d) {
+    h <- pmin(matrix(d$h, n_o), 0)
+    list(a = 1 - colSums(L[, 1]^2 * h), b = -colSums(L[, 1] * L[, 2] * h),
+         c = 1 - colSums(L[, 2]^2 * h))
+  }
+  u1 <- u2 <- rep(0, ncol(m))
+  for (iter in seq_len(50)) {
+    d <- probit_box_derivs(eta(u1, u2), lower, upper)
+    g <- matrix(d$g, n_o)
+    g1 <- colSums(L[, 1] * g) - u1
+    g2 <- colSums(L[, 2] * g) - u2
+    H <- curvature(d)
+    det <- H$a * H$c - H$b^2
+    s1 <- pmax(pmin((H$c * g1 - H$b * g2) / det, 2), -2)
+    s2 <- pmax(pmin((H$a * g2 - H$b * g1) / det, 2), -2)
+    u1 <- u1 + s1
+    u2 <- u2 + s2
+    if (max(abs(s1), abs(s2)) < 1e-10) break
+  }
+  H <- curvature(probit_box_derivs(eta(u1, u2), lower, upper))
+  det <- H$a * H$c - H$b^2
+  ### upper-triangular R with R'R = H^-1 = [c, -b; -b, a] / det
+  r11 <- sqrt(H$c / det)
+  r12 <- -H$b / det / r11
+  r22 <- sqrt(H$a / det - r12^2)
+  gh <- gauss_hermite_normal(n_nodes)
+  log_terms <- matrix(0, ncol(m), n_nodes^2)
+  k <- 0
+  for (i in seq_len(n_nodes)) {
+    for (j in seq_len(n_nodes)) {
+      k <- k + 1
+      ### u = mode + R'x, x ~ N(0, I_2)
+      v1 <- u1 + r11 * gh$x[i]
+      v2 <- u2 + r12 * gh$x[i] + r22 * gh$x[j]
+      log_terms[, k] <- colSums(matrix(probit_box_derivs(eta(v1, v2), lower, upper, derivs = FALSE)$logP, n_o)) -
+        0.5 * (v1^2 + v2^2) + log(gh$w[i] * gh$w[j]) + 0.5 * (gh$x[i]^2 + gh$x[j]^2)
+    }
+  }
+  top <- apply(log_terms, 1, max)
+  top + log(rowSums(exp(log_terms - top))) + log(r11 * r22)
 }
 
 #' A biomarker's mean at every grid point, continuous or ordinal
@@ -368,7 +439,7 @@ copula_mean_grid <- function(i, data_i, long_fit_all, l_i, survival_variable, su
 #' \code{copula_mean_grid()}. All densities are evaluated at once.
 #'
 #' Predicting a continuous biomarker with the Monte Carlo box probability
-#' (two or more ordinal random effects, see
+#' (three or more ordinal random effects, see
 #' \code{mixed_density_copula_prep()}) needs it at every grid point for
 #' every candidate value, which made this the slowest prediction in BJM.
 #' The candidate value only shifts the ordinal latent scores' conditional
@@ -492,7 +563,7 @@ copula_logdens_grid <- function(data_num_i_list, rep_num_i_list, long_fit_all, l
 #' patient is computed with its own fixed random-number seed, derived from
 #' its id (\code{patient_seed()}), and the caller's random-number state is
 #' restored afterwards, so the Monte Carlo box probabilities still used with
-#' two or more ordinal random effects give the same result serially, in
+#' three or more ordinal random effects give the same result serially, in
 #' parallel, and on every run, without \code{set.seed()}.
 #'
 #' @param ids Patient ids.
