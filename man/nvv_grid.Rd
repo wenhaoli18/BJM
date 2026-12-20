@@ -17,9 +17,9 @@ nvv_grid(
 }
 \description{
 Edges spanning \code{(s, end]}, \code{end} the last decision
-time plus the horizon, in \code{n_grid} equal intervals, with every
-candidate time, decision time and decision time plus horizon added as an
-edge (so each window is a union of whole intervals), and \code{n_grid}
+time plus the horizon, in \code{n_grid} equal intervals, with the
+prediction time and every candidate time, decision time and each of
+these plus the horizon added as an edge (so each window is a union of whole intervals), and \code{n_grid}
 intervals more out to \code{upper}, holding equal prior survival mass (as
 \code{predictRisk()}'s tail grid, see \code{equal_mass_edges()}).
 }

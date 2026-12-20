@@ -7,8 +7,7 @@
 nvv_patient(
   pdat,
   template,
-  long_fit_all,
-  survival_fit_all,
+  model,
   s,
   times,
   sets,
@@ -16,12 +15,9 @@ nvv_patient(
   decision_times,
   criterion,
   threshold,
+  cause,
   n_grid,
   draws,
-  survival_variable,
-  time_variable,
-  survival_variable_all,
-  survival_trans_function,
   keep_draws = FALSE
 )
 }
@@ -31,17 +27,34 @@ biomarker (possibly with no rows).}
 
 \item{template}{The patient's rows the new measurements are copied from.}
 
+\item{model}{Output of \code{nvv_model()}.}
+
+\item{cause}{The event type whose risk the decisions use (1 or 2).}
+
 \item{draws}{Common random numbers: \code{U} (uniforms) and \code{Z}
-(\code{n_draws x K} normals).}
+(\code{n_draws x M} normals).}
 
 \item{keep_draws}{Also return each candidate's simulated measurements
 and updated risks (for testing).}
 }
 \value{
 A list: \code{table} (time, markers, n_markers, value,
-p_alive), \code{risk} (the current risk), and \code{draws} if asked.
+detection, p_alive, set), \code{risk} (the current risk),
+\code{monte_carlo} (whether a box probability used \code{pmvnorm()}),
+and \code{draws} if asked.
 }
 \description{
-\code{nextVisitValue()} for one patient
+The preposterior analysis of the Details of
+\code{\link{nextVisitValue}} on the cells of \code{nvv_cells()}. Given a
+cell, the stacked observations (the history and a new row per biomarker
+at the candidate time) are latent Gaussian, \eqn{N(\mu_0 + x c, C)}, with
+\eqn{C} the same in every cell and \eqn{x} the frailty-score
+coefficients; a continuous biomarker is observed, an ordinal one only
+known to lie between the thresholds of its category. Without ordinal
+biomarkers the update by a new measurement is a Gaussian density in
+closed form; with them it is the ratio of the copula densities
+(\code{mixed_density_copula_prep()}) of the history with and without the
+new measurement, and the measurement is drawn by first drawing the
+history's latent ordinal scores (\code{rtmvnorm_box()}).
 }
 \keyword{internal}
