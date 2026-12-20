@@ -205,9 +205,21 @@ valid when follow-up ends independently of the event and the biomarker.
 `include_right_censored = TRUE` also uses the right-censored subjects,
 integrating their event time over $`(L, \infty)`$. What they say about
 the event-time effect then rests on the survival model’s tail beyond
-follow-up, which the fit treats as known: in simulations their standard
-errors were about half as large as they should be, and the estimates
-were no more precise, so the default leaves them out.
+follow-up, which the fit treats as known. How much that matters depends
+on the biomarker model:
+
+- In this article’s model the biomarker is linear in $`T`$, so it keeps
+  changing with $`T`$ however far beyond follow-up the event lies. In
+  simulations of it the standard errors with the right-censored subjects
+  were about half as large as they should be, the estimates were no more
+  precise, and the default event-time cap biased them.
+- When the dependence fades away from the event, as in
+  `y ~ year + I(exp(-(Tev - year) / 3)) + x`, an event far beyond
+  follow-up changes little. In simulations of such a model the standard
+  errors with the right-censored subjects were accurate and the
+  estimates more precise than without them.
+
+The default leaves them out, which was valid in both.
 
 `method = "sem"` keeps the earlier approach, a stochastic EM followed by
 multiple imputation
@@ -434,8 +446,9 @@ performance. Use held-out data when you can.
   each represented by its midpoint; within a cell the biomarker’s
   dependence on $`T`$ is taken as constant.
 - **Standard errors.** They treat the survival sub-model as known. That
-  matters little for the detected subjects, but it is why their errors
-  are too small when the right-censored subjects are included.
+  matters little for the detected subjects, but it is why they can be
+  too small when the right-censored subjects are included and the
+  biomarker depends on $`T`$ far beyond follow-up.
 - **Experimental.** The interface may change. The simulations behind the
   numbers in this article are kept in a separate folder, next to the
   package source.

@@ -57,15 +57,16 @@ the longitudinal fit: a complete-case fit, valid when censoring is
 independent of \\(T, Y)\\ given the covariates.
 `include_right_censored = TRUE` also imputes \\T \in (L, \infty)\\ for
 right-censored subjects and uses them; their draws then rely on the
-survival model's extrapolated tail. Its standard errors are not
-reliable: in simulations (300 subjects, 38\\ standard error of the
-event-time coefficient was about half its empirical standard deviation
-(95\\ and its estimates were not more precise than the default's. The
-exact EM of
-[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
-showed the same: what a right-censored subject says about the event-time
-effect rests on the survival model's tail beyond follow-up, which both
-treat as known. Use it for point estimates and prediction only.
+survival model's extrapolated tail, which is treated as known. When the
+biomarker depends on \\T\\ far beyond follow-up its standard errors are
+not reliable: in simulations (300 subjects, 38\\ biomarker linear in
+\\T\\) the pooled standard error of the event-time coefficient was about
+half its empirical standard deviation (95\\ intervals covered 62\\
+precise than the default's. With the exact EM of
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) and a
+backward-time term that fades away from the event, such as
+`exp(-(Tev - year) / 3)`, the standard errors were accurate and the
+estimates more precise.
 
 The saved draws come from one chain, so successive draws are correlated;
 saving only every `n_thin`-th iteration makes them closer to

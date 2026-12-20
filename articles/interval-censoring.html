@@ -308,10 +308,24 @@ valid when follow-up ends independently of the event and the biomarker.
 subjects, integrating their event time over
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">(</mo><mi>L</mi><mo>,</mo><mi>∞</mi><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(L, \infty)</annotation></semantics></math>.
 What they say about the event-time effect then rests on the survival
-model’s tail beyond follow-up, which the fit treats as known: in
-simulations their standard errors were about half as large as they
-should be, and the estimates were no more precise, so the default leaves
-them out.</p>
+model’s tail beyond follow-up, which the fit treats as known. How much
+that matters depends on the biomarker model:</p>
+<ul>
+<li>In this article’s model the biomarker is linear in
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>,
+so it keeps changing with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>
+however far beyond follow-up the event lies. In simulations of it the
+standard errors with the right-censored subjects were about half as
+large as they should be, the estimates were no more precise, and the
+default event-time cap biased them.</li>
+<li>When the dependence fades away from the event, as in
+<code>y ~ year + I(exp(-(Tev - year) / 3)) + x</code>, an event far
+beyond follow-up changes little. In simulations of such a model the
+standard errors with the right-censored subjects were accurate and the
+estimates more precise than without them.</li>
+</ul>
+<p>The default leaves them out, which was valid in both.</p>
 <p><code>method = "sem"</code> keeps the earlier approach, a stochastic
 EM followed by multiple imputation (<code><a href="../reference/fitIntervalBJM.html">?fitIntervalBJM</a></code>): it
 draws each subject’s
@@ -530,8 +544,10 @@ is taken as constant.</li>
 <li>
 <strong>Standard errors.</strong> They treat the survival sub-model
 as known. That matters little for the detected subjects, but it is why
-their errors are too small when the right-censored subjects are
-included.</li>
+they can be too small when the right-censored subjects are included and
+the biomarker depends on
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>
+far beyond follow-up.</li>
 <li>
 <strong>Experimental.</strong> The interface may change. The
 simulations behind the numbers in this article are kept in a separate
