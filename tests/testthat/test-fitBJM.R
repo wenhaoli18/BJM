@@ -119,9 +119,10 @@ test_that("fitBJM passes interval-censored event times to fitIntervalBJM with me
   d$surv$L[d$surv$status == 0] <- d$surv$Tobs[d$surv$status == 0]
   d$long <- d$long[d$long$year <= d$surv$L[match(d$long$id, d$surv$id)], ]
   form <- Surv(L, R, type = "interval2") ~ x
-  direct <- suppressMessages(suppressWarnings(fitIntervalBJM(
+  # fitIntervalBJM() is deprecated and gives the same fit as fitBJM(method = "sem")
+  expect_warning(direct <- suppressMessages(fitIntervalBJM(
     d$surv, d$long, form, "Tev", y ~ year + I(exp(-Tev / 3)) + x, ~ 1 | id, "year",
-    n_burnin = 1, n_imputations = 2, n_thin = 1, n_grid = 10, seed = 4)))
+    n_burnin = 1, n_imputations = 2, n_thin = 1, n_grid = 10, seed = 4)), "deprecated")
   routed <- suppressMessages(suppressWarnings(fitBJM(
     d$surv, d$long, form, y ~ year + I(exp(-Tev / 3)) + x, ~ 1 | id, "year", event_time = "Tev",
     n_burnin = 1, n_imputations = 2, n_thin = 1, n_grid = 10, seed = 4)))

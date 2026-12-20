@@ -1,10 +1,12 @@
 #' Fit the backward joint model to interval-censored event times
 #'
-#' @description \strong{Experimental.} \code{\link{fitBJM}} calls this
-#' function when \code{form_marginal_surv} is interval-censored and
-#' \code{method = "sem"} (or one of \code{n_burnin}, \code{n_imputations},
-#' \code{n_thin} is given without \code{method}); call \code{fitBJM()},
-#' with the same arguments. By default (\code{method = "em"})
+#' @description \strong{Deprecated:} call \code{\link{fitBJM}} with
+#' \code{method = "sem"} and the event-time column in \code{event_time};
+#' \code{fitIntervalBJM()} still works, with a deprecation warning, and
+#' gives the same fit. \code{fitBJM()} uses this stochastic EM when
+#' \code{form_marginal_surv} is interval-censored and \code{method = "sem"}
+#' (or one of \code{n_burnin}, \code{n_imputations}, \code{n_thin} is
+#' given without \code{method}), and for ordinal biomarkers. By default (\code{method = "em"})
 #' \code{fitBJM()} fits interval-censored data by an exact EM instead,
 #' which in simulations gave the same estimates and standard errors about
 #' 20 times faster, with no Monte Carlo error. This page describes the
@@ -151,24 +153,18 @@
 #' }
 #' long <- do.call(rbind, long)
 #'
-#' fit <- fitIntervalBJM(surv, long, Surv(L, R, type = "interval2") ~ x,
-#'                       event_time = "Tev", long_sub_fixed = y ~ year + Tev + x,
-#'                       long_sub_random = ~ year | id, time_variable = "year",
-#'                       n_burnin = 2, n_imputations = 2, n_thin = 1, n_grid = 15,
-#'                       seed = 1)
+#' # the stochastic EM: fitBJM(method = "sem")
+#' fit <- fitBJM(surv, long, Surv(L, R, type = "interval2") ~ x,
+#'               long_sub_fixed = y ~ year + Tev + x, long_sub_random = ~ year | id,
+#'               time_variable = "year", event_time = "Tev", method = "sem",
+#'               n_burnin = 2, n_imputations = 2, n_thin = 1, n_grid = 15, seed = 1)
+#' class(fit)
 #' fit$pooled
 #'
 #' # dynamic prediction from patient 1's visits up to year 2
 #' history <- long[long$id == 1 & long$year <= 2, ]
 #' predict(fit, newdata = history, prediction_time = 2, horizon = 2,
 #'         bandcount1 = 10, bandcount2 = 20)
-#'
-#' # the same fit through the package's main entry point, method = "sem"
-#' fit2 <- fitBJM(surv, long, Surv(L, R, type = "interval2") ~ x,
-#'                long_sub_fixed = y ~ year + Tev + x, long_sub_random = ~ year | id,
-#'                time_variable = "year", event_time = "Tev", method = "sem",
-#'                n_burnin = 2, n_imputations = 2, n_thin = 1, n_grid = 15, seed = 1)
-#' all.equal(fit$long_fit_all$lfit[[1]]$coefficients, fit2$long_fit_all$lfit[[1]]$coefficients)
 #'
 #' # fitBJM()'s default, the exact EM
 #' fit3 <- fitBJM(surv, long, Surv(L, R, type = "interval2") ~ x,
@@ -185,6 +181,33 @@ fitIntervalBJM <- function(data_survival, data_fit_all, form_marginal_surv, even
                            n_burnin = 10, n_imputations = 5, n_thin = 5, n_grid = 40,
                            baseline = c("spline", "piecewise"), df = NULL,
                            include_right_censored = FALSE, seed = NULL) {
+  .Deprecated(msg = paste0("fitIntervalBJM() is deprecated; use fitBJM(..., event_time = , ",
+                           "method = \"sem\"), which gives the same fit."),
+              package = "BJM")
+  fit_interval_sem(data_survival, data_fit_all, form_marginal_surv, event_time,
+                   long_sub_fixed, long_sub_random, time_variable,
+                   survival_variable_all = survival_variable_all,
+                   survival_trans_function = survival_trans_function,
+                   form_conditional_cr = form_conditional_cr, n_burnin = n_burnin,
+                   n_imputations = n_imputations, n_thin = n_thin, n_grid = n_grid,
+                   baseline = baseline, df = df, include_right_censored = include_right_censored,
+                   seed = seed)
+}
+
+#' The stochastic EM of interval-censored fitBJM(method = "sem")
+#'
+#' @description The fit described in \code{\link{fitIntervalBJM}}, which
+#' \code{\link{fitBJM}} calls; takes the same arguments.
+#' @inheritParams fitIntervalBJM
+#' @return As \code{\link{fitIntervalBJM}}.
+#' @keywords internal
+fit_interval_sem <- function(data_survival, data_fit_all, form_marginal_surv, event_time,
+                             long_sub_fixed, long_sub_random, time_variable,
+                             survival_variable_all = NULL, survival_trans_function = NULL,
+                             form_conditional_cr = NULL,
+                             n_burnin = 10, n_imputations = 5, n_thin = 5, n_grid = 40,
+                             baseline = c("spline", "piecewise"), df = NULL,
+                             include_right_censored = FALSE, seed = NULL) {
   assert_positive_integer(n_thin, "n_thin")
   if (!is.null(seed)) local_r_seed(seed)
   if (inherits(long_sub_fixed, "formula")) long_sub_fixed <- list(long_sub_fixed)

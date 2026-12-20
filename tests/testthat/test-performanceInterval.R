@@ -92,7 +92,7 @@ test_that("performancePlot and calibrationPlot evaluate an interval-censored fit
                               stats::rnorm(length(obs), 0, 0.3))
   }
   long <- do.call(rbind, long)
-  fit <- suppressWarnings(fitIntervalBJM(surv, long, Surv(L, R, type = "interval2") ~ x, "Tev",
+  fit <- suppressWarnings(fitBJM(surv, long, Surv(L, R, type = "interval2") ~ x, event_time = "Tev", method = "sem",
                                          y ~ year + Tev + x, ~ year | id, "year",
                                          n_burnin = 2, n_imputations = 1, n_thin = 1, seed = 1))
   ev <- merge(long, surv[, c("id", "L", "R")], by = "id")

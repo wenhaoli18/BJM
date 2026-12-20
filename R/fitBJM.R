@@ -348,7 +348,7 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
   if (inherits(y, "Surv") && attr(y, "type") == "interval") {
     ### interval censoring: method = "em" (the default) fits the longitudinal
     ### sub-model by the exact EM over each subject's interval
-    ### (fit_interval_em()); method = "sem" by fitIntervalBJM()'s stochastic
+    ### (fit_interval_em()); method = "sem" by fit_interval_sem()'s stochastic
     ### EM and multiple imputation, which is also used, with a message, for
     ### ordinal biomarkers. Without `method`, giving one of the stochastic
     ### EM's own settings (n_burnin, n_imputations, n_thin) selects it.
@@ -394,17 +394,17 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
                              n_grid, baseline, df, refit_event_type, max_iter, tol,
                              include_right_censored))
     }
-    sem_default <- function(arg, value, given) if (given) value else formals(fitIntervalBJM)[[arg]]
-    return(fitIntervalBJM(data_survival, data_fit_all, form_marginal_surv, event_time,
-                          long_sub_fixed, long_sub_random, time_variable,
-                          survival_variable_all = survival_variable_all,
-                          survival_trans_function = survival_trans_function,
-                          form_conditional_cr = form_conditional_cr,
-                          n_burnin = sem_default("n_burnin", n_burnin, sem_given[["n_burnin"]]),
-                          n_imputations = sem_default("n_imputations", n_imputations, sem_given[["n_imputations"]]),
-                          n_thin = sem_default("n_thin", n_thin, sem_given[["n_thin"]]),
-                          n_grid = n_grid, baseline = baseline, df = df,
-                          include_right_censored = include_right_censored, seed = seed))
+    sem_default <- function(arg, value, given) if (given) value else formals(fit_interval_sem)[[arg]]
+    return(fit_interval_sem(data_survival, data_fit_all, form_marginal_surv, event_time,
+                            long_sub_fixed, long_sub_random, time_variable,
+                            survival_variable_all = survival_variable_all,
+                            survival_trans_function = survival_trans_function,
+                            form_conditional_cr = form_conditional_cr,
+                            n_burnin = sem_default("n_burnin", n_burnin, sem_given[["n_burnin"]]),
+                            n_imputations = sem_default("n_imputations", n_imputations, sem_given[["n_imputations"]]),
+                            n_thin = sem_default("n_thin", n_thin, sem_given[["n_thin"]]),
+                            n_grid = n_grid, baseline = baseline, df = df,
+                            include_right_censored = include_right_censored, seed = seed))
   }
   if (!inherits(y, "Surv") || attr(y, "type") != "right") {
     stop(paste0("`form_marginal_surv` must be Surv(time, status) ~ ... (right-censored) or ",

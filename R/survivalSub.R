@@ -393,7 +393,7 @@ fit_event_type_interval <- function(data, form_marginal_surv, form_conditional_c
       (!event_time %in% names(data_glm) || anyNA(data_glm[[event_time]]))) {
     stop(sprintf(paste0(
       "`form_conditional_cr` uses the event time `%s`, which interval censoring leaves unknown. ",
-      "Fill it for every subject with an observed event, or let fitIntervalBJM() impute it."),
+      "Fill it for every subject with an observed event, or let fitBJM() impute it."),
       event_time), call. = FALSE)
   }
   type <- data_glm[[all.vars(form_conditional_cr[[2]])[1]]]

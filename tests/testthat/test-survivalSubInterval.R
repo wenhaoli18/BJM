@@ -144,7 +144,7 @@ test_that("fitIntervalBJM imputes event times inside each interval and fits f(Y 
   long <- do.call(rbind, long)
 
   # 80 subjects is too few for the Sigma_fit EM to meet its tolerance
-  fit <- suppressWarnings(fitIntervalBJM(surv, long, Surv(L, R, type = "interval2") ~ x, "Tev",
+  fit <- suppressWarnings(fitBJM(surv, long, Surv(L, R, type = "interval2") ~ x, event_time = "Tev", method = "sem",
                         y ~ year + Tev + x, ~ year | id, "year",
                         survival_variable_all = list("Tev_1"),
                         survival_trans_function = list(function(t) abs(t - 1)),
@@ -193,7 +193,7 @@ test_that("fitIntervalBJM imputes event times inside each interval and fits f(Y 
   expect_true(all(draws > bounds$L & draws <= bounds$R))
 
   # the seed makes the chain reproducible
-  fit2 <- suppressWarnings(fitIntervalBJM(surv, long, Surv(L, R, type = "interval2") ~ x, "Tev",
+  fit2 <- suppressWarnings(fitBJM(surv, long, Surv(L, R, type = "interval2") ~ x, event_time = "Tev", method = "sem",
                          y ~ year + Tev + x, ~ year | id, "year",
                          survival_variable_all = list("Tev_1"),
                          survival_trans_function = list(function(t) abs(t - 1)),
@@ -201,7 +201,7 @@ test_that("fitIntervalBJM imputes event times inside each interval and fits f(Y 
   expect_equal(fit2$imputed_T, fit$imputed_T)
 
   # n_thin: every n_thin-th iteration after the burn-in is saved
-  fit3 <- suppressWarnings(fitIntervalBJM(surv, long, Surv(L, R, type = "interval2") ~ x, "Tev",
+  fit3 <- suppressWarnings(fitBJM(surv, long, Surv(L, R, type = "interval2") ~ x, event_time = "Tev", method = "sem",
                          y ~ year + Tev + x, ~ year | id, "year",
                          survival_variable_all = list("Tev_1"),
                          survival_trans_function = list(function(t) abs(t - 1)),
@@ -210,7 +210,7 @@ test_that("fitIntervalBJM imputes event times inside each interval and fits f(Y 
   for (k in 1:2) {
     expect_equal(unlist(lapply(fit3$long_fit_all_list[[k]]$lfit, nlme::fixef)), fit3$trace[1 + 2 * k, ])
   }
-  expect_error(fitIntervalBJM(surv, long, Surv(L, R, type = "interval2") ~ x, "Tev",
+  expect_error(fitBJM(surv, long, Surv(L, R, type = "interval2") ~ x, event_time = "Tev", method = "sem",
                               y ~ year + Tev + x, ~ year | id, "year", n_thin = 0),
                "n_thin")
 })
@@ -283,7 +283,7 @@ test_that("interval-censored predictions condition on being event-free at the la
                               stats::rnorm(length(obs), 0, 0.3))
   }
   long <- do.call(rbind, long)
-  fit <- suppressWarnings(fitIntervalBJM(surv, long, Surv(L, R, type = "interval2") ~ x, "Tev",
+  fit <- suppressWarnings(fitBJM(surv, long, Surv(L, R, type = "interval2") ~ x, event_time = "Tev", method = "sem",
                                          y ~ year + Tev + x, ~ year | id, "year",
                                          n_burnin = 2, n_imputations = 1, n_thin = 1, seed = 1))
   ids <- unique(long$id[long$year > 0 & long$year < 4])[1:4]
@@ -431,7 +431,7 @@ simulate_interval_cr <- function(n, seed, gap = c(1, 3)) {
 test_that("fitIntervalBJM handles competing risks with the event type known at detection", {
   skip_on_cran()
   d <- simulate_interval_cr(250, seed = 21)
-  fit <- suppressWarnings(fitIntervalBJM(d$surv, d$long, Surv(L, R, type = "interval2") ~ x, "Tev",
+  fit <- suppressWarnings(fitBJM(d$surv, d$long, Surv(L, R, type = "interval2") ~ x, event_time = "Tev", method = "sem",
                                          y ~ year + Tev + type + x, ~ year | id, "year",
                                          form_conditional_cr = type ~ Tev + x,
                                          n_burnin = 3, n_imputations = 2, n_thin = 1, seed = 1))
@@ -476,7 +476,7 @@ test_that("fitIntervalBJM handles competing risks with the event type known at d
   expect_equal(unname(colSums(bio$Y_density) * diff(bio$Y_all)[1]), rep(1, length(ids)),
                tolerance = 0.02)
 
-  expect_error(fitIntervalBJM(d$surv, d$long, Surv(L, R, type = "interval2") ~ x, "Tev",
+  expect_error(fitBJM(d$surv, d$long, Surv(L, R, type = "interval2") ~ x, event_time = "Tev", method = "sem",
                               y ~ year + Tev + type + x, ~ year | id, "year",
                               form_conditional_cr = type ~ Tev + x, include_right_censored = TRUE),
                "not supported with competing risks")
@@ -533,7 +533,7 @@ test_that("fitIntervalBJM leaves out measurements at and after the detecting vis
   pre <- merge(long, surv[, c("id", "R")], by = "id")
   pre <- pre[is.na(pre$R) | pre$year < pre$R, names(long)]
   fit_ic <- function(d) {
-    suppressWarnings(fitIntervalBJM(surv, d, Surv(L, R, type = "interval2") ~ x, "Tev",
+    suppressWarnings(fitBJM(surv, d, Surv(L, R, type = "interval2") ~ x, event_time = "Tev", method = "sem",
                                     y ~ year + Tev + x, ~ year | id, "year",
                                     n_burnin = 1, n_imputations = 1, n_thin = 1, n_grid = 10, seed = 1))
   }

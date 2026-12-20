@@ -1,5 +1,12 @@
 # BJM 0.3.2
 
+## Deprecated
+
+* `fitIntervalBJM()` is deprecated: call `fitBJM()` with `event_time` and
+  `method = "sem"`, which gives the same fit (the same class,
+  `"fitIntervalBJM"`, and estimates). It still works, with a deprecation
+  warning. `?fitIntervalBJM` still describes the stochastic EM and its fit.
+
 ## New features
 
 * `fitBJM()` fits interval-censored event times (`Surv(L, R, type =
