@@ -26,9 +26,22 @@
   history. The "without" utility is that of the mixture of the same
   updated posteriors, so the values are never negative and the Monte Carlo
   noise largely cancels; the same random numbers are used for every
-  candidate. Takes `longitudinalSub()`/`survivalSub()` fits or a
-  `fitBJM()` fit; continuous biomarkers, no competing risks and
-  right-censored data for now.
+  candidate. Takes `longitudinalSub()`/`survivalSub()` fits, `fitBJM()`
+  and `fitIntervalBJM()` fits, and supports
+  - competing risks: the posterior is over the event time and type, and
+    `cause` picks the event type whose risk the decisions use;
+  - ordinal biomarkers (the Gaussian copula): a measured category is drawn
+    through its latent score, and the update uses the copula density with
+    and without it (with two or more ordinal random effects, Monte Carlo
+    box probabilities at 15 event times, interpolated);
+  - interval censoring: the posterior starts at the last visit, and since a
+    visit also shows whether the event has happened, the value of that
+    detection is part of `value` (with `"evsi"`) and reported in the column
+    `detection`;
+  - a frailty shared with the longitudinal sub-model: the posterior is over
+    the event time, type and frailty on `predictRisk()`'s frailty nodes.
+  In every case each updated risk equals `predictRisk()`'s with the
+  simulated measurement added to the history (checked in the tests).
 
 * `fitBJM()` fits interval-censored event times (`Surv(L, R, type =
   "interval2")`) by an exact EM by default (`method = "em"`). A subject

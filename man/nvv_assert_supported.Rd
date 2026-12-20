@@ -2,11 +2,13 @@
 % Please edit documentation in R/nextVisitValue.R
 \name{nvv_assert_supported}
 \alias{nvv_assert_supported}
-\title{Refuse fits \code{nextVisitValue()} does not handle yet}
+\title{Refuse fits \code{nextVisitValue()} does not handle}
 \usage{
 nvv_assert_supported(long_fit_all, survival_fit_all)
 }
 \description{
-Refuse fits \code{nextVisitValue()} does not handle yet
+The combinations \code{predictRisk()} does not predict
+either: a frailty shared with the longitudinal sub-model together with an
+ordinal biomarker, or with an interval-censored survival sub-model.
 }
 \keyword{internal}

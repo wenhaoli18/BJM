@@ -18,6 +18,7 @@ nextVisitValue(
   decision_times = NULL,
   criterion = c("evsi", "var", "entropy"),
   threshold = 0.2,
+  cause = 1,
   cost = 1,
   visit_cost = 0,
   lambda = 0,
@@ -41,7 +42,8 @@ every longitudinal outcome. It is presumed that each data frame is
 structured in a long format.}
 
 \item{long_fit_all}{Output of \code{\link{longitudinalSub}}, or a
-\code{\link{fitBJM}} fit (then leave out \code{survival_fit_all}, and
+\code{\link{fitBJM}} or \code{\link{fitIntervalBJM}} fit (then leave out
+\code{survival_fit_all}, and
 \code{time_variable}, \code{survival_variable_all} and
 \code{survival_trans_function} may be left out).}
 
@@ -84,6 +86,10 @@ the Criteria section.}
 
 \item{threshold}{Risk threshold of the decision (\code{"evsi"} only).}
 
+\item{cause}{With competing risks, the event type whose risk the
+decisions use: 1 (\code{risk_prob_1} of \code{predictRisk()}) or 2
+(\code{risk_prob_2}).}
+
 \item{cost}{Cost of measuring each biomarker: one number for all, or one
 per biomarker (in order, or named by biomarker).}
 
@@ -115,7 +121,11 @@ patient and candidate (time, set), sorted by patient and decreasing
 \item{markers}{the biomarkers measured, joined by \code{"+"}.}
 \item{n_markers}{how many.}
 \item{value}{expected gain over the decision times (see above).}
-\item{p_alive}{\eqn{P(T > u \mid Y, T > s)}.}
+\item{detection}{only for an interval-censored survival sub-model: the
+part of \code{value} from detecting an event (see Interval
+censoring).}
+\item{p_alive}{\eqn{P(T > u \mid Y, T > s)} (given \eqn{T > V}, the
+last visit, when interval-censored).}
 \item{cost}{\code{visit_cost + sum(cost[S])}.}
 \item{net}{\code{value - lambda * cost}.}
 }
@@ -135,19 +145,22 @@ albumin alone is enough".
 The method is a preposterior analysis of the backward joint model. Given
 the history \eqn{Y} up to \code{prediction_time} \eqn{s}, the event time
 has the posterior \eqn{p(t \mid Y, T > s) \propto f(t) f(Y \mid T = t)},
-evaluated on a grid of event times (\code{n_grid}). Because the
-longitudinal sub-model is Gaussian given \eqn{T}, a future measurement
-\eqn{\tilde y} of the biomarkers \eqn{S} at time \eqn{u} is, given
-\eqn{T = t > u} and \eqn{Y}, Gaussian, with a mean that depends on
-\eqn{t} and a covariance that does not. So
+evaluated on a grid of event times (\code{n_grid}), as in
+\code{predictRisk()} (with competing risks, of the event time and type;
+with a frailty shared with the longitudinal sub-model, of these and the
+frailty). Given the event time, the longitudinal sub-model is (latent)
+Gaussian, with a mean that depends on the event time and a covariance that
+does not, so a future measurement \eqn{\tilde y} of the biomarkers
+\eqn{S} at time \eqn{u} can be drawn, and its effect on the posterior
+computed, exactly. So
 \enumerate{
 \item \code{n_draws} future measurements are simulated from their
 predictive distribution given \eqn{Y} and survival past \eqn{u}
 (as \code{\link{simulateTrajectory}} would);
 \item each one updates the posterior of \eqn{T} exactly, by the
-Gaussian density of \eqn{\tilde y} at every grid point, which is the
-risk \code{predictRisk()} would give with \eqn{\tilde y} added to the
-history;
+density of \eqn{\tilde y} given the history at every grid point, so
+that the updated risk is the one \code{predictRisk()} gives with
+\eqn{\tilde y} added to the history;
 \item at every decision time \eqn{\tau \ge u} (\code{decision_times}),
 the expected utility of the decision with the updated risk is compared
 with that without the measurement, weighting each draw by its
@@ -201,12 +214,63 @@ are carried forward. The fitted parameters are taken as known (as in
 \code{predictRisk()}); in simulations, propagating their uncertainty did
 not improve the schedules.
 
-Supported are continuous biomarkers, a survival sub-model without
-competing risks, right-censored data, and fits from
-\code{\link{longitudinalSub}}/\code{\link{survivalSub}} or
-\code{\link{fitBJM}}. Ordinal (copula) biomarkers, competing risks,
-interval censoring and a frailty shared with the longitudinal sub-model
-are not supported yet.
+Fits from \code{\link{longitudinalSub}}/\code{\link{survivalSub}},
+\code{\link{fitBJM}} and \code{\link{fitIntervalBJM}} are supported.
+}
+
+\section{Competing risks}{
+
+The decisions use the risk of the event type \code{cause} (1 for
+\code{risk_prob_1} of \code{predictRisk()}, the first event type, 2 for
+\code{risk_prob_2}, the competing one). The posterior is over the event
+time and type, so a measurement is worth what it says about either.
+}
+
+\section{Ordinal biomarkers}{
+
+With ordinal biomarkers (the Gaussian copula of
+\code{\link{longitudinalSub}}), a measurement of an ordinal biomarker is a
+category: its latent score is drawn and cut by the thresholds (as in
+\code{\link{simulateTrajectory}}), and the history's ordinal values enter
+as box probabilities. The update uses the copula density of the history
+with and without the new measurement, as \code{predictRisk()} evaluates
+it. With a single ordinal random effect the box probabilities are exact
+(Gauss-Hermite quadrature) and fast; with two or more (e.g. an ordinal
+biomarker with a random slope) they are Monte Carlo
+(\code{mvtnorm::pmvnorm()}), computed at 15 event times per simulated
+measurement and interpolated in between, which takes seconds per
+candidate, with a warning.
+}
+
+\section{Interval censoring}{
+
+With an interval-censored survival sub-model an event is only detected at
+a visit, so the patient is known to be event-free only to their last
+visit \eqn{V \le s}, and the posterior covers \eqn{T > V} (as in
+\code{predictRisk()}, whose risk is then \eqn{P(\tau < T \le \tau + h
+\mid T > V)}). A visit at \eqn{u} measures the biomarkers and also shows
+whether the event has happened by \eqn{u}; after it, the decisions are
+for the patients found event-free (weight \eqn{P(T > u)}), with the risk
+\eqn{P(\tau < T \le \tau + h \mid T > u)}. With \code{"evsi"},
+\code{value} therefore includes the value of that detection, reported on
+its own in the column \code{detection}: \eqn{P(T > u) U(p_u) - U(p_0)}
+per decision time, with \eqn{p_0} and \eqn{p_u} the risks without the
+visit and after an event-free one (an intervention for a patient whose
+event has already happened counts as one for a non-case). It does not
+depend on the biomarkers measured; \code{value - detection} is the value
+of the measurement. With \code{"var"} and \code{"entropy"} only the
+measurement is valued.
+}
+
+\section{Shared frailty}{
+
+With a longitudinal sub-model that shares the survival sub-model's gamma
+frailty (\code{longitudinalSub(frailty = )}), the posterior is over the
+event time, type and log frailty on \code{predictRisk()}'s frailty nodes,
+and a measurement also informs the frailty. Pass the survival sub-model
+updated with the patient's earlier episodes (\code{\link{updateFrailty}}).
+This is not supported together with an ordinal biomarker or an
+interval-censored survival sub-model (nor is it by \code{predictRisk()}).
 }
 
 \examples{
