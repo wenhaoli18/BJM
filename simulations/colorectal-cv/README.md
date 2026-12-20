@@ -12,10 +12,11 @@ copied into BJM; `run.R` loads them from `frailtypack`.
   (a new lesion starts the next episode at once), survival sub-model
   `Surv(gap, event_any) ~ who.PS + episode`, event type
   `event_type ~ gap + who.PS + episode`, tumor size
-  `~ time_in_episode + gap + gap:time_in_episode + episode + event_type +
-  event_type:time_in_episode` with a random intercept and slope per
-  episode. (Without the `event_type` terms, which an earlier version left
-  out, new lesions and their number were predicted much worse.) At 0, 3 and 6 months into each episode,
+  `~ time_in_episode + gap + gap:time_in_episode + episode + event_type`
+  with a random intercept and slope per episode. (Without `event_type`,
+  which an earlier version left out, new lesions and their number were
+  predicted much worse; adding `event_type:time_in_episode` as well changed
+  nothing.) At 0, 3 and 6 months into each episode,
   every test episode still open and with its outcome known 6 months later
   (an episode censored within the window is left out) gets the predicted
   risk of a new lesion, of death and of either within 6 months. Methods:

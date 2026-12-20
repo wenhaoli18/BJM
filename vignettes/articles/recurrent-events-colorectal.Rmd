@@ -92,7 +92,7 @@ With 147 patients, the model is kept small:
   depends on the episode number, on the gap and on how the episode ends
   (`event_type`, 1 for death).
 
-The `event_type` terms matter here. Without them, the tumor size can tell
+The `event_type` term matters here. Without them, the tumor size can tell
 the model only *when* an episode will end, not *how*: whether in a new
 lesion or in death. In these data the tumor size before a death is clearly
 larger than before a new lesion, and leaving that out made the predictions
@@ -107,7 +107,7 @@ fit <- fitBJM(built$episode_data, built$long_data,
               form_marginal_surv = Surv(gap, event_any) ~ who.PS + episode + cluster(id),
               form_conditional_cr = event_type ~ gap + who.PS + episode,
               long_sub_fixed = tumor.size ~ time_in_episode + gap + gap:time_in_episode + episode +
-                event_type + event_type:time_in_episode,
+                event_type,
               long_sub_random = ~ time_in_episode | episode_id,
               time_variable = "time_in_episode")
 fit
@@ -121,9 +121,9 @@ What the estimates say:
   smaller in later episodes (-0.66 per episode).
 * **The gap.** An episode that will be short starts with a larger tumor
   size (`gap` -0.48 per year of gap). The tumor size falls during an
-  episode, less steeply in a long one (`time_in_episode:gap` +0.20).
+  episode, less steeply in a long one (`time_in_episode:gap` +0.19).
 * **The event type.** In an episode that will end in death, the tumor size
-  is 0.78 larger (on the transformed scale) than in one that will end in a
+  is 0.76 larger (on the transformed scale) than in one that will end in a
   new lesion. With the gap, this is the information about the coming event
   that BJM uses.
 
@@ -197,10 +197,10 @@ repository.
 | **Death within 6 months**: AUC | 0.72 | 0.69 | 0.71 |
 | ... Brier score | 0.153 | 0.156 | 0.151 |
 | ... calibration slope | 0.75 | 0.75 | 0.81 |
-| ... mean predicted risk (observed 0.209) | 0.233 | 0.231 | 0.214 |
+| ... mean predicted risk (observed 0.209) | 0.234 | 0.231 | 0.214 |
 | **New lesion within 6 months**: AUC | 0.57 | 0.57 | 0.56 |
 | ... Brier score | 0.204 | 0.204 | 0.206 |
-| ... calibration slope | 0.50 | 0.58 | 0.46 |
+| ... calibration slope | 0.51 | 0.58 | 0.46 |
 | ... mean predicted risk (observed 0.287) | 0.266 | 0.262 | 0.286 |
 | **Either event within 6 months**: AUC | 0.63 | 0.62 | 0.63 |
 | ... calibration slope | 0.63 | 0.69 | 0.71 |
@@ -211,15 +211,15 @@ uncertainty is larger, as the bootstrap intervals below show. The table
 shows three things:
 
 * **Death.** The tumor size adds to the survival sub-model: the AUC rises
-  by about 0.03 (95% patient-bootstrap interval of the difference 0.002 to
+  by about 0.03 (95% patient-bootstrap interval of the difference 0.003 to
   0.086). BJM matches the landmark logistic regression (interval of the
-  difference -0.008 to 0.022).
+  difference -0.006 to 0.024).
 * **New lesions.** None of the methods predicts them much better than
   chance. The size of the existing target lesions says little about when
   a new lesion appears.
 * **Overfitting.** With 150 patients, every method has a calibration slope
   below 1, so its risks are too extreme. BJM also overestimates the risk
-  of death a little (0.233 against 0.209).
+  of death a little (0.234 against 0.209).
 
 ## Further checks
 
@@ -229,19 +229,19 @@ also checked:
 * **A frailty helps the next-event prediction.** With `frailty(id)` in the
   survival sub-model, and each patient's earlier episodes passed to
   `updateFrailty()`, the AUC for the next event of either kind rose from
-  0.63 to 0.65. For a new lesion it rose from 0.57 to 0.59 (95%
+  0.63 to 0.65. For a new lesion it rose from 0.57 to 0.60 (95%
   patient-bootstrap intervals of both differences above 0). Adding
   `frailty_score` to the tumor size model added nothing, and the event type
   showed no difference between patients beyond `episode`.
 * **The number of new lesions in a year.** `predict(type =
   "recurrent_count")` was compared with a Poisson regression of the count
   on the last tumor size, `who.PS` and `episode`. BJM's expected counts were
-  better calibrated (slope 0.68, or 0.76 with the frailty, against 0.60),
+  better calibrated (slope 0.69, or 0.76 with the frailty, against 0.60),
   and ranked the patients with 1 or more new lesions about as well (AUC
-  0.59-0.60 against 0.60). The Poisson regression ranked those with 2 or
+  0.60-0.61 against 0.60). The Poisson regression ranked those with 2 or
   more better (0.66 against 0.61-0.62), and BJM's counts were too low on
   average (0.51 against 0.57 observed).
-* **Without the `event_type` terms** in the tumor size model, BJM did much
+* **Without `event_type`** in the tumor size model, BJM did much
   worse at both: the calibration slope of the expected count was 0.44 and
   the AUC for 2 or more new lesions 0.55, and for a new lesion as the next
   event the AUC was 0.55, with a slope of 0.33. The tumor size then moved

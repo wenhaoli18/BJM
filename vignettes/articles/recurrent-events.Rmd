@@ -335,13 +335,13 @@ ggplot(dist, aes(n, p)) +
   episode belong in `labs`.
 * **A biomarker that differs by how the episode ends.** If the biomarker
   may behave differently before a readmission than before a death, put
-  `event_type` (and its interaction with `time_in_episode`) in
-  `long_sub_fixed`. Without it, the biomarker can tell the model only when
+  `event_type` in `long_sub_fixed` (and its interaction with
+  `time_in_episode` if the trajectories differ in slope too). Without it, the biomarker can tell the model only when
   the episode will end, not how, and the risks of each kind of event, and
   the count prediction built from them, suffer. In the [colorectal cancer
   data](recurrent-events-colorectal.html) the tumor size was clearly larger
   before a death, and adding `event_type` raised the calibration slope of
-  the expected number of new lesions from 0.44 to 0.68. (In the
+  the expected number of new lesions from 0.44 to 0.69. (In the
   example here the simulated biomarker does not depend on the kind of
   event, so the model leaves it out.)
 * **Covariates that change by episode in the count prediction.** The episode
