@@ -573,3 +573,60 @@ test_that("a piecewise baseline may have fewer pieces in one stratum than in ano
   expect_error(survivalSub(d1, Surv(L, R, type = "interval2") ~ x1, NULL, event_time = "T"),
                "smaller df")
 })
+
+test_that("fitBJM's exact EM fits interval-censored event times", {
+  skip_on_cran()
+  d <- simulate_interval_cr(300, seed = 7)
+  form <- Surv(L, R, type = "interval2") ~ x
+  # an exactly observed event time (L = R) has a single state
+  exact <- which(!is.na(d$surv$R))[1:5]
+  d$surv$R[exact] <- d$surv$L[exact] <- d$surv$trueT[exact]
+  d$long <- d$long[d$long$year <= ifelse(is.na(d$surv$R), Inf, d$surv$L)[match(d$long$id, d$surv$id)], ]
+  fit <- suppressMessages(fitBJM(d$surv, d$long, form, y ~ year + Tev + type + x, ~ year | id, "year",
+                                 form_conditional_cr = type ~ Tev + x, event_time = "Tev"))
+  expect_s3_class(fit, "fitBJM", exact = TRUE)
+  expect_true(fit$settings$interval)
+  expect_identical(fit$settings$method, "em")
+  expect_true(fit$settings$converged)
+  expect_equal(fit$settings$n_events, sum(!is.na(d$surv$R)))
+  expect_equal(fit$settings$n_censored, sum(is.na(d$surv$R)))
+  expect_false(fit$settings$include_right_censored)
+  # the EM is deterministic and reproduces the generating values
+  b <- nlme::fixef(fit$long_fit_all$lfit[[1]])
+  expect_equal(unname(b), c(1, 0.3, -0.2, 0.5, 0.4), tolerance = 0.25)
+  expect_equal(unname(stats::coef(fit$survival_fit_all$glm_fit)), c(-1, 0.3, 0.5), tolerance = 0.5)
+  expect_true(all(is.finite(sqrt(diag(stats::vcov(fit$long_fit_all$lfit[[1]]))))))
+  # the posterior of each detected subject lies within (L, R]
+  post <- fit$posterior
+  b_id <- d$surv[match(post$id, d$surv$id), ]
+  inside <- is.na(b_id$R) | (post$t > b_id$L & post$t <= b_id$R)
+  expect_true(all(inside))
+  expect_false(any(post$id %in% d$surv$id[exact]))
+  sums <- tapply(post$weight, post$id, sum)
+  expect_equal(as.numeric(sums), rep(1, length(sums)), tolerance = 1e-8)
+  expect_output(print(fit), "interval-censored")
+  # predict() uses it as any interval-censored fit, with the undetected mass
+  at <- with(d$surv, id[(is.na(R) & L >= 4) | (!is.na(R) & R > 4)])[1:4]
+  h <- d$long[d$long$id %in% at & d$long$year <= 4, ]
+  h$Tev <- NA
+  h$type <- NA
+  p <- predict(fit, h, prediction_time = 4, horizon = 2)
+  expect_true(all(p$risk_prob_1 + p$risk_prob_2 + p$prob_undetected_1 + p$prob_undetected_2 <= 1 + 1e-8))
+  expect_true(all(p$prob_undetected_1 >= 0))
+
+  # the right-censored subjects enter when asked, summed over the event type
+  all_in <- suppressMessages(fitBJM(d$surv, d$long, form, y ~ year + Tev + type + x, ~ year | id, "year",
+                                    form_conditional_cr = type ~ Tev + x, event_time = "Tev",
+                                    include_right_censored = TRUE))
+  expect_true(all_in$settings$include_right_censored)
+  expect_gt(all_in$settings$n_states, fit$settings$n_states)
+  expect_true(any(is.na(d$surv$R[match(all_in$posterior$id, d$surv$id)])))
+
+  # method = "sem" keeps the stochastic EM; without method, its settings select it
+  sem <- suppressMessages(suppressWarnings(fitBJM(d$surv, d$long, form, y ~ year + Tev + x, ~ 1 | id, "year",
+                                                  event_time = "Tev", n_burnin = 1, n_imputations = 1,
+                                                  n_thin = 1, n_grid = 10, seed = 1)))
+  expect_s3_class(sem, "fitIntervalBJM")
+  em <- suppressMessages(fitBJM(d$surv, d$long, form, y ~ year + Tev + x, ~ 1 | id, "year", event_time = "Tev"))
+  expect_equal(nlme::fixef(em$long_fit_all$lfit[[1]]), nlme::fixef(sem$long_fit_all$lfit[[1]]), tolerance = 0.1)
+})

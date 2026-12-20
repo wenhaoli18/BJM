@@ -95,9 +95,14 @@ the chain has settled); \code{settings} (the iteration settings); and
 }
 \description{
 \strong{Experimental.} \code{\link{fitBJM}} calls this
-function when \code{form_marginal_surv} is interval-censored; call
-\code{fitBJM()}, with the same arguments. This page describes the method
-and its fit.
+function when \code{form_marginal_surv} is interval-censored and
+\code{method = "sem"} (or one of \code{n_burnin}, \code{n_imputations},
+\code{n_thin} is given without \code{method}); call \code{fitBJM()},
+with the same arguments. By default (\code{method = "em"})
+\code{fitBJM()} fits interval-censored data by an exact EM instead,
+which in simulations gave the same estimates and standard errors about
+20 times faster, with no Monte Carlo error. This page describes the
+stochastic EM and its fit.
 
 With interval censoring nobody's
 event time \eqn{T} is known exactly -- only \eqn{L < T \le R} -- so the
@@ -133,21 +138,18 @@ lies between \eqn{L} and \eqn{R}.
 
 By default only subjects whose event was observed (finite \eqn{R}) enter
 the longitudinal fit: a complete-case fit, valid when censoring is
-independent of \eqn{(T, Y)} given the covariates. (For right-censored
-data \code{fitBJM()} instead uses the censored subjects too, by an exact
-EM; there is no such EM for interval-censored data yet.)
+independent of \eqn{(T, Y)} given the covariates.
 \code{include_right_censored = TRUE} also imputes \eqn{T \in (L,
 \infty)} for right-censored subjects and uses them; their draws then rely
 on the survival model's extrapolated tail. Its standard errors are not
 reliable: in simulations (300 subjects, 38\\% right-censored) the pooled
 standard error of the event-time coefficient was about half its
 empirical standard deviation (95\\% intervals covered 62\\% of the time),
-because each censored subject's \eqn{T} is drawn from its own biomarker
-history using the current fit, and refitting on those draws then
-reproduces that fit with apparent precision; its estimates were not more
-precise than the default's either. Use it for point estimates and
-prediction only. Drawing the fixed effects from their sampling
-distribution before each imputation did not fix this.
+and its estimates were not more precise than the default's. The exact EM
+of \code{fitBJM()} showed the same: what a right-censored subject says
+about the event-time effect rests on the survival model's tail beyond
+follow-up, which both treat as known. Use it for point estimates and
+prediction only.
 
 The saved draws come from one chain, so successive draws are correlated;
 saving only every \code{n_thin}-th iteration makes them closer to
@@ -203,12 +205,18 @@ history <- long[long$id == 1 & long$year <= 2, ]
 predict(fit, newdata = history, prediction_time = 2, horizon = 2,
         bandcount1 = 10, bandcount2 = 20)
 
-# the same fit through the package's main entry point
+# the same fit through the package's main entry point, method = "sem"
 fit2 <- fitBJM(surv, long, Surv(L, R, type = "interval2") ~ x,
                long_sub_fixed = y ~ year + Tev + x, long_sub_random = ~ year | id,
-               time_variable = "year", event_time = "Tev",
+               time_variable = "year", event_time = "Tev", method = "sem",
                n_burnin = 2, n_imputations = 2, n_thin = 1, n_grid = 15, seed = 1)
 all.equal(fit$long_fit_all$lfit[[1]]$coefficients, fit2$long_fit_all$lfit[[1]]$coefficients)
+
+# fitBJM()'s default, the exact EM
+fit3 <- fitBJM(surv, long, Surv(L, R, type = "interval2") ~ x,
+               long_sub_fixed = y ~ year + Tev + x, long_sub_random = ~ year | id,
+               time_variable = "year", event_time = "Tev")
+nlme::fixef(fit3$long_fit_all$lfit[[1]])
 }
 }
 \keyword{internal}

@@ -57,16 +57,27 @@
 #'
 #' \strong{Interval-censored event times.} With
 #' \code{form_marginal_surv = Surv(L, R, type = "interval2") ~ ...} the
-#' event time is only known to lie between two visits, and \code{fitBJM()}
-#' calls \code{\link{fitIntervalBJM}}, which imputes it by stochastic EM;
-#' by default only the subjects whose event was detected enter the
-#' longitudinal fit (see \code{include_right_censored}). It then needs
-#' \code{event_time}, the name of the event-time column of
-#' \code{long_sub_fixed}; \code{method = "em"}, \code{event_time_cap},
-#' \code{biomarker_type}, \code{survival_fit_all}, \code{refit_event_type},
-#' \code{max_iter} and \code{tol} do not apply, and \code{n_burnin},
-#' \code{n_imputations} and \code{n_thin} take \code{fitIntervalBJM()}'s
-#' defaults unless given.
+#' event time is only known to lie between two visits; \code{fitBJM()} then
+#' needs \code{event_time}, the name of the event-time column of
+#' \code{long_sub_fixed}. The survival sub-model is fit to the intervals
+#' (\code{\link{survivalSub}}), and for a subject whose event was detected
+#' only the measurements up to the last visit without it (\eqn{L}) enter
+#' the longitudinal sub-model. \code{method = "em"} (the default) fits the
+#' longitudinal sub-model (and with competing risks the event-type model,
+#' the event type taken as known once detected) by the same exact EM, with
+#' the subject's term \eqn{\int_L^R f(Y \mid t) dF(t) / (S(L) - S(R))}
+#' computed over \code{n_grid} equal cells of \eqn{(L, R]}; a subject with
+#' \eqn{L = R} enters with that event time. \code{method = "sem"} uses the
+#' stochastic EM and multiple imputation of \code{\link{fitIntervalBJM}}
+#' instead, also selected when \code{n_burnin}, \code{n_imputations} or
+#' \code{n_thin} is given without \code{method} (they take
+#' \code{fitIntervalBJM()}'s defaults unless given), and used, with a
+#' message, for ordinal biomarkers. By default only the subjects whose event
+#' was detected enter the longitudinal fit (see
+#' \code{include_right_censored}). \code{biomarker_type} and
+#' \code{survival_fit_all} do not apply; nor, with \code{method = "sem"},
+#' do \code{event_time_cap}, \code{refit_event_type}, \code{max_iter} and
+#' \code{tol}.
 #'
 #' \strong{Recurrent events with a frailty.} On the episodes of
 #' \code{\link{buildRecurrentEpisodes}}, \code{form_marginal_surv} can have a
@@ -226,12 +237,21 @@
 #'   event-time column used in \code{long_sub_fixed}, as in
 #'   \code{\link{fitIntervalBJM}}. With right censoring it is the time of
 #'   \code{form_marginal_surv}, and need not be given.
-#' @param include_right_censored Interval-censored event times only; see
-#'   \code{\link{fitIntervalBJM}}.
+#' @param include_right_censored Interval-censored event times only: also
+#'   use the right-censored subjects in the longitudinal fit, with their
+#'   event time integrated (\code{"em"}) or imputed (\code{"sem"}) over
+#'   \eqn{(L, \infty)}. \code{FALSE} by default: in simulations both methods
+#'   then understated the standard errors (about half the empirical standard
+#'   deviation without an event-time cap), because what a right-censored
+#'   subject says about the event-time effect rests on the survival model's
+#'   tail beyond follow-up, which is treated as known; with the default cap
+#'   the estimates describe the capped model. See \code{\link{fitIntervalBJM}}.
 #'
 #' @return An object of class \code{"fitBJM"} (for interval-censored event
-#'   times, of class \code{c("fitIntervalBJM", "fitBJM")}; see
-#'   \code{\link{fitIntervalBJM}}). \code{predict()} uses it for dynamic
+#'   times with \code{method = "sem"}, of class \code{c("fitIntervalBJM",
+#'   "fitBJM")}; see \code{\link{fitIntervalBJM}}; with \code{method =
+#'   "em"}, its \code{settings$interval} is \code{TRUE} and \code{posterior}
+#'   also holds the detected subjects' cells in \eqn{(L, R]}). \code{predict()} uses it for dynamic
 #'   prediction and \code{print()} shows a short summary. With
 #'   \code{method = "em"} it is a list with \code{survival_fit_all} (with
 #'   competing risks, the event-type model refit in the EM),
@@ -315,21 +335,53 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
 
   y <- eval(form_marginal_surv[[2]], data_survival, environment(form_marginal_surv))
   if (inherits(y, "Surv") && attr(y, "type") == "interval") {
-    ### interval censoring: fitIntervalBJM() does the work, with its own
-    ### defaults for the stochastic EM unless they were given here
-    not_used <- c(`method = "em"` = method_given && method == "em", event_time_cap = !is.null(event_time_cap),
-                  biomarker_type = !is.null(biomarker_type), survival_fit_all = !is.null(survival_fit_all),
-                  refit_event_type = !missing(refit_event_type), max_iter = !missing(max_iter),
-                  tol = !missing(tol))
-    if (any(not_used)) {
-      stop(sprintf(paste0("%s %s not apply to interval-censored event times, which fitIntervalBJM() ",
-                          "imputes by stochastic EM."),
-                   paste0("`", names(not_used)[not_used], "`", collapse = ", "),
-                   if (sum(not_used) == 1) "does" else "do"), call. = FALSE)
-    }
+    ### interval censoring: method = "em" (the default) fits the longitudinal
+    ### sub-model by the exact EM over each subject's interval
+    ### (fit_interval_em()); method = "sem" by fitIntervalBJM()'s stochastic
+    ### EM and multiple imputation, which is also used, with a message, for
+    ### ordinal biomarkers. Without `method`, giving one of the stochastic
+    ### EM's own settings (n_burnin, n_imputations, n_thin) selects it.
+    sem_given <- c(n_burnin = !missing(n_burnin), n_imputations = !missing(n_imputations),
+                   n_thin = !missing(n_thin))
+    if (!method_given && any(sem_given)) method <- "sem"
     if (is.null(event_time)) {
       stop(paste0("With interval-censored event times, `event_time` must name the event-time column ",
                   "used in long_sub_fixed (the event time is not observed)."), call. = FALSE)
+    }
+    if (method == "em") {
+      if (any(sem_given)) {
+        stop(sprintf("%s apply to method = \"sem\" only.",
+                     paste0("`", names(sem_given)[sem_given], "`", collapse = ", ")), call. = FALSE)
+      }
+      M_ic <- if (inherits(long_sub_fixed, "formula")) 1 else length(long_sub_fixed)
+      data_ic <- if (is.data.frame(data_fit_all)) rep(list(data_fit_all), M_ic) else data_fit_all
+      types_ic <- resolve_biomarker_type(biomarker_type, data_ic,
+                                         if (inherits(long_sub_fixed, "formula")) list(long_sub_fixed) else long_sub_fixed,
+                                         M_ic)
+      if (any(types_ic != "continuous")) {
+        message("method = \"em\" needs continuous biomarkers; using method = \"sem\" for the ordinal one(s).")
+        method <- "sem"
+      }
+    }
+    not_used <- c(survival_fit_all = !is.null(survival_fit_all), biomarker_type = !is.null(biomarker_type))
+    if (method == "sem") {
+      not_used <- c(not_used, event_time_cap = !is.null(event_time_cap),
+                    refit_event_type = !missing(refit_event_type), max_iter = !missing(max_iter),
+                    tol = !missing(tol))
+    }
+    if (any(not_used)) {
+      stop(sprintf("%s %s not apply to interval-censored event times%s.",
+                   paste0("`", names(not_used)[not_used], "`", collapse = ", "),
+                   if (sum(not_used) == 1) "does" else "do",
+                   if (method == "sem") " with method = \"sem\"" else ""), call. = FALSE)
+    }
+    if (!is.null(seed)) local_r_seed(seed)
+    if (method == "em") {
+      return(fit_interval_em(data_survival, data_fit_all, form_marginal_surv, event_time,
+                             long_sub_fixed, long_sub_random, time_variable, form_conditional_cr,
+                             survival_variable_all, survival_trans_function, event_time_cap,
+                             n_grid, baseline, df, refit_event_type, max_iter, tol,
+                             include_right_censored))
     }
     sem_default <- function(arg, value, given) if (given) value else formals(fitIntervalBJM)[[arg]]
     return(fitIntervalBJM(data_survival, data_fit_all, form_marginal_surv, event_time,
@@ -337,9 +389,9 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
                           survival_variable_all = survival_variable_all,
                           survival_trans_function = survival_trans_function,
                           form_conditional_cr = form_conditional_cr,
-                          n_burnin = sem_default("n_burnin", n_burnin, !missing(n_burnin)),
-                          n_imputations = sem_default("n_imputations", n_imputations, !missing(n_imputations)),
-                          n_thin = sem_default("n_thin", n_thin, !missing(n_thin)),
+                          n_burnin = sem_default("n_burnin", n_burnin, sem_given[["n_burnin"]]),
+                          n_imputations = sem_default("n_imputations", n_imputations, sem_given[["n_imputations"]]),
+                          n_thin = sem_default("n_thin", n_thin, sem_given[["n_thin"]]),
                           n_grid = n_grid, baseline = baseline, df = df,
                           include_right_censored = include_right_censored, seed = seed))
   }
@@ -1081,8 +1133,15 @@ print.fitBJM <- function(x, digits = 4, ...) {
   st <- x$settings
   if (identical(st$method, "em")) {
     cat("\nBackward joint model (fitBJM, exact EM)\n\n")
-    cat(sprintf("  %d subjects with an event, %d censored; event time held constant beyond %g\n",
-                st$n_events, st$n_censored, signif(st$event_time_cap, 4)))
+    if (isTRUE(st$interval)) {
+      cat(sprintf("  %d subjects with an event detected between visits (interval-censored), %d right-censored%s\n",
+                  st$n_events, st$n_censored,
+                  if (isTRUE(st$include_right_censored)) "" else " (left out: include_right_censored = FALSE)"))
+      cat(sprintf("  event time held constant beyond %g\n", signif(st$event_time_cap, 4)))
+    } else {
+      cat(sprintf("  %d subjects with an event, %d censored; event time held constant beyond %g\n",
+                  st$n_events, st$n_censored, signif(st$event_time_cap, 4)))
+    }
     cat(sprintf("  EM %s after %d iterations; observed-data log-likelihood %.2f (%d parameters)\n",
                 if (isTRUE(st$converged)) "converged" else "did NOT converge", st$iterations,
                 x$loglik, as.integer(x$n_parameters)))

@@ -140,7 +140,8 @@ package website has the details.
 
 Two other kinds of data use the same function. An interval-censored
 outcome, `Surv(L, R, type = "interval2")`, where the event is only known
-to lie between two visits, is fit by imputing the event time; ordinal
+to lie between two visits, is fit by the same EM, integrating the event
+time over its interval; ordinal
 biomarkers (`biomarker_type`) are fit by stochastic EM
 (`method = "sem"`). The articles on the package website cover both.
 

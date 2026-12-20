@@ -1,9 +1,14 @@
 #' Fit the backward joint model to interval-censored event times
 #'
 #' @description \strong{Experimental.} \code{\link{fitBJM}} calls this
-#' function when \code{form_marginal_surv} is interval-censored; call
-#' \code{fitBJM()}, with the same arguments. This page describes the method
-#' and its fit.
+#' function when \code{form_marginal_surv} is interval-censored and
+#' \code{method = "sem"} (or one of \code{n_burnin}, \code{n_imputations},
+#' \code{n_thin} is given without \code{method}); call \code{fitBJM()},
+#' with the same arguments. By default (\code{method = "em"})
+#' \code{fitBJM()} fits interval-censored data by an exact EM instead,
+#' which in simulations gave the same estimates and standard errors about
+#' 20 times faster, with no Monte Carlo error. This page describes the
+#' stochastic EM and its fit.
 #'
 #' With interval censoring nobody's
 #' event time \eqn{T} is known exactly -- only \eqn{L < T \le R} -- so the
@@ -39,21 +44,18 @@
 #'
 #' By default only subjects whose event was observed (finite \eqn{R}) enter
 #' the longitudinal fit: a complete-case fit, valid when censoring is
-#' independent of \eqn{(T, Y)} given the covariates. (For right-censored
-#' data \code{fitBJM()} instead uses the censored subjects too, by an exact
-#' EM; there is no such EM for interval-censored data yet.)
+#' independent of \eqn{(T, Y)} given the covariates.
 #' \code{include_right_censored = TRUE} also imputes \eqn{T \in (L,
 #' \infty)} for right-censored subjects and uses them; their draws then rely
 #' on the survival model's extrapolated tail. Its standard errors are not
 #' reliable: in simulations (300 subjects, 38\% right-censored) the pooled
 #' standard error of the event-time coefficient was about half its
 #' empirical standard deviation (95\% intervals covered 62\% of the time),
-#' because each censored subject's \eqn{T} is drawn from its own biomarker
-#' history using the current fit, and refitting on those draws then
-#' reproduces that fit with apparent precision; its estimates were not more
-#' precise than the default's either. Use it for point estimates and
-#' prediction only. Drawing the fixed effects from their sampling
-#' distribution before each imputation did not fix this.
+#' and its estimates were not more precise than the default's. The exact EM
+#' of \code{fitBJM()} showed the same: what a right-censored subject says
+#' about the event-time effect rests on the survival model's tail beyond
+#' follow-up, which both treat as known. Use it for point estimates and
+#' prediction only.
 #'
 #' The saved draws come from one chain, so successive draws are correlated;
 #' saving only every \code{n_thin}-th iteration makes them closer to
@@ -160,12 +162,18 @@
 #' predict(fit, newdata = history, prediction_time = 2, horizon = 2,
 #'         bandcount1 = 10, bandcount2 = 20)
 #'
-#' # the same fit through the package's main entry point
+#' # the same fit through the package's main entry point, method = "sem"
 #' fit2 <- fitBJM(surv, long, Surv(L, R, type = "interval2") ~ x,
 #'                long_sub_fixed = y ~ year + Tev + x, long_sub_random = ~ year | id,
-#'                time_variable = "year", event_time = "Tev",
+#'                time_variable = "year", event_time = "Tev", method = "sem",
 #'                n_burnin = 2, n_imputations = 2, n_thin = 1, n_grid = 15, seed = 1)
 #' all.equal(fit$long_fit_all$lfit[[1]]$coefficients, fit2$long_fit_all$lfit[[1]]$coefficients)
+#'
+#' # fitBJM()'s default, the exact EM
+#' fit3 <- fitBJM(surv, long, Surv(L, R, type = "interval2") ~ x,
+#'                long_sub_fixed = y ~ year + Tev + x, long_sub_random = ~ year | id,
+#'                time_variable = "year", event_time = "Tev")
+#' nlme::fixef(fit3$long_fit_all$lfit[[1]])
 #' }
 #' @keywords internal
 #' @export
@@ -214,24 +222,7 @@ fitIntervalBJM <- function(data_survival, data_fit_all, form_marginal_surv, even
   use <- is.finite(bounds$R) | include_right_censored
   bounds <- bounds[use, , drop = FALSE]
   data_fit_all <- lapply(data_fit_all, function(d) d[as.character(d[[id]]) %in% bounds$id, , drop = FALSE])
-  # f(Y | T) describes the biomarkers before the event, so for a subject whose
-  # event was detected only the visits up to the last negative one (L) enter;
-  # the detecting visit at R and any later one are after the event. Kept,
-  # they biased the time trend and the event-time effect.
-  last_negative <- stats::setNames(ifelse(is.finite(bounds$R), bounds$L, Inf), bounds$id)
-  n_dropped <- 0
-  data_fit_all <- lapply(data_fit_all, function(d) {
-    after <- d[[time_variable]] > last_negative[as.character(d[[id]])]
-    after[is.na(after)] <- FALSE
-    n_dropped <<- n_dropped + sum(after)
-    d[!after, , drop = FALSE]
-  })
-  if (n_dropped > 0) {
-    message(sprintf(paste0(
-      "Left out %d longitudinal row(s) measured after the last visit without the event (L): ",
-      "at or after the detecting visit they follow the event, which the longitudinal sub-model ",
-      "does not describe."), n_dropped))
-  }
+  data_fit_all <- drop_after_detection(data_fit_all, bounds, id, time_variable)
 
   T_cur <- stats::setNames(ifelse(is.finite(bounds$R), (bounds$L + bounds$R) / 2, NA_real_), bounds$id)
   if (anyNA(T_cur)) {
@@ -567,4 +558,36 @@ print.fitIntervalBJM <- function(x, digits = 4, ...) {
   }
   cat("\npredict(x, newdata, prediction_time, horizon) makes dynamic predictions; x$trace shows whether the chain has settled.\n")
   invisible(x)
+}
+
+#' Leave out measurements at and after the detecting visit
+#'
+#' @description \eqn{f(Y \mid T)} describes the biomarkers before the event,
+#' so for a subject whose event was detected only the visits up to the last
+#' negative one (\eqn{L}) enter; the detecting visit at \eqn{R} and any later
+#' one are after the event. Kept, they biased the time trend and the
+#' event-time effect. Used by both interval-censored fits.
+#' @param data_fit_all Longitudinal data, one data frame per biomarker.
+#' @param bounds Data frame with \code{id}, \code{L}, \code{R}.
+#' @param id,time_variable Subject id and measurement-time columns.
+#' @return \code{data_fit_all} without those rows (with a message saying how
+#'   many were left out).
+#' @keywords internal
+#' @noRd
+drop_after_detection <- function(data_fit_all, bounds, id, time_variable) {
+  last_negative <- stats::setNames(ifelse(is.finite(bounds$R), bounds$L, Inf), bounds$id)
+  n_dropped <- 0
+  data_fit_all <- lapply(data_fit_all, function(d) {
+    after <- d[[time_variable]] > last_negative[as.character(d[[id]])]
+    after[is.na(after)] <- FALSE
+    n_dropped <<- n_dropped + sum(after)
+    d[!after, , drop = FALSE]
+  })
+  if (n_dropped > 0) {
+    message(sprintf(paste0(
+      "Left out %d longitudinal row(s) measured after the last visit without the event (L): ",
+      "at or after the detecting visit they follow the event, which the longitudinal sub-model ",
+      "does not describe."), n_dropped))
+  }
+  data_fit_all
 }

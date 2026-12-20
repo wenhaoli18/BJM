@@ -118,13 +118,22 @@ event-time column used in \code{long_sub_fixed}, as in
 \code{\link{fitIntervalBJM}}. With right censoring it is the time of
 \code{form_marginal_surv}, and need not be given.}
 
-\item{include_right_censored}{Interval-censored event times only; see
-\code{\link{fitIntervalBJM}}.}
+\item{include_right_censored}{Interval-censored event times only: also
+use the right-censored subjects in the longitudinal fit, with their
+event time integrated (\code{"em"}) or imputed (\code{"sem"}) over
+\eqn{(L, \infty)}. \code{FALSE} by default: in simulations both methods
+then understated the standard errors (about half the empirical standard
+deviation without an event-time cap), because what a right-censored
+subject says about the event-time effect rests on the survival model's
+tail beyond follow-up, which is treated as known; with the default cap
+the estimates describe the capped model. See \code{\link{fitIntervalBJM}}.}
 }
 \value{
 An object of class \code{"fitBJM"} (for interval-censored event
-times, of class \code{c("fitIntervalBJM", "fitBJM")}; see
-\code{\link{fitIntervalBJM}}). \code{predict()} uses it for dynamic
+times with \code{method = "sem"}, of class \code{c("fitIntervalBJM",
+  "fitBJM")}; see \code{\link{fitIntervalBJM}}; with \code{method =
+  "em"}, its \code{settings$interval} is \code{TRUE} and \code{posterior}
+also holds the detected subjects' cells in \eqn{(L, R]}). \code{predict()} uses it for dynamic
 prediction and \code{print()} shows a short summary. With
 \code{method = "em"} it is a list with \code{survival_fit_all} (with
 competing risks, the event-type model refit in the EM),
@@ -213,16 +222,27 @@ errors.
 
 \strong{Interval-censored event times.} With
 \code{form_marginal_surv = Surv(L, R, type = "interval2") ~ ...} the
-event time is only known to lie between two visits, and \code{fitBJM()}
-calls \code{\link{fitIntervalBJM}}, which imputes it by stochastic EM;
-by default only the subjects whose event was detected enter the
-longitudinal fit (see \code{include_right_censored}). It then needs
-\code{event_time}, the name of the event-time column of
-\code{long_sub_fixed}; \code{method = "em"}, \code{event_time_cap},
-\code{biomarker_type}, \code{survival_fit_all}, \code{refit_event_type},
-\code{max_iter} and \code{tol} do not apply, and \code{n_burnin},
-\code{n_imputations} and \code{n_thin} take \code{fitIntervalBJM()}'s
-defaults unless given.
+event time is only known to lie between two visits; \code{fitBJM()} then
+needs \code{event_time}, the name of the event-time column of
+\code{long_sub_fixed}. The survival sub-model is fit to the intervals
+(\code{\link{survivalSub}}), and for a subject whose event was detected
+only the measurements up to the last visit without it (\eqn{L}) enter
+the longitudinal sub-model. \code{method = "em"} (the default) fits the
+longitudinal sub-model (and with competing risks the event-type model,
+the event type taken as known once detected) by the same exact EM, with
+the subject's term \eqn{\int_L^R f(Y \mid t) dF(t) / (S(L) - S(R))}
+computed over \code{n_grid} equal cells of \eqn{(L, R]}; a subject with
+\eqn{L = R} enters with that event time. \code{method = "sem"} uses the
+stochastic EM and multiple imputation of \code{\link{fitIntervalBJM}}
+instead, also selected when \code{n_burnin}, \code{n_imputations} or
+\code{n_thin} is given without \code{method} (they take
+\code{fitIntervalBJM()}'s defaults unless given), and used, with a
+message, for ordinal biomarkers. By default only the subjects whose event
+was detected enter the longitudinal fit (see
+\code{include_right_censored}). \code{biomarker_type} and
+\code{survival_fit_all} do not apply; nor, with \code{method = "sem"},
+do \code{event_time_cap}, \code{refit_event_type}, \code{max_iter} and
+\code{tol}.
 
 \strong{Recurrent events with a frailty.} On the episodes of
 \code{\link{buildRecurrentEpisodes}}, \code{form_marginal_surv} can have a
