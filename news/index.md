@@ -4,6 +4,29 @@
 
 ### New features
 
+- [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  fits interval-censored event times (`Surv(L, R, type = "interval2")`)
+  by an exact EM by default (`method = "em"`). A subject whose event was
+  detected in (L, R\] contributes their biomarker history integrated
+  over the interval, weighted by the survival sub-model, over `n_grid`
+  equal cells; with competing risks the event-type model is fit in the
+  same EM. There is no Monte Carlo error, and the standard errors come
+  from the observed information. In simulations (300 subjects, 100
+  replicates) the estimates were unbiased, with 95% coverage for the
+  event-time coefficient, and 91-98% for every coefficient with
+  competing risks (150 replicates). The EM gave the same estimates and
+  standard errors as the stochastic EM, about 20 times faster.
+
+  - The stochastic EM and multiple imputation of
+    [`fitIntervalBJM()`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)
+    remain available as `method = "sem"`. They are also selected when
+    `n_burnin`, `n_imputations` or `n_thin` is given without `method`,
+    and are used for ordinal biomarkers.
+  - Right-censored subjects stay out by default. With
+    `include_right_censored = TRUE` the standard errors are understated
+    by either method, because the fit treats the survival model’s tail
+    beyond follow-up as known.
+
 - New
   [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md),
   the package’s main function, fits both sub-models, the longitudinal

@@ -56,7 +56,8 @@ censored_em(
   max_iter,
   tol,
   start_fit,
-  time_variable = NULL
+  time_variable = NULL,
+  upper = NULL
 )
 ```
 

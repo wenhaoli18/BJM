@@ -266,10 +266,11 @@ and a natural spline in <code>years</code> were calibrated; the “Many
 censored subjects” article on the package website has the details.</p>
 <p>Two other kinds of data use the same function. An interval-censored
 outcome, <code>Surv(L, R, type = "interval2")</code>, where the event is
-only known to lie between two visits, is fit by imputing the event time;
-ordinal biomarkers (<code>biomarker_type</code>) are fit by stochastic
-EM (<code>method = "sem"</code>). The articles on the package website
-cover both.</p>
+only known to lie between two visits, is fit by the same EM, integrating
+the event time over its interval; ordinal biomarkers
+(<code>biomarker_type</code>) are fit by stochastic EM
+(<code>method = "sem"</code>). The articles on the package website cover
+both.</p>
 </div>
 <div class="section level2">
 <h2 id="missing-biomarker-values">Missing biomarker values<a class="anchor" aria-label="anchor" href="#missing-biomarker-values"></a>

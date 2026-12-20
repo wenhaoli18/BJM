@@ -2,9 +2,15 @@
 
 **Experimental.**
 [`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) calls
-this function when `form_marginal_surv` is interval-censored; call
+this function when `form_marginal_surv` is interval-censored and
+`method = "sem"` (or one of `n_burnin`, `n_imputations`, `n_thin` is
+given without `method`); call
 [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md), with
-the same arguments. This page describes the method and its fit.
+the same arguments. By default (`method = "em"`)
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) fits
+interval-censored data by an exact EM instead, which in simulations gave
+the same estimates and standard errors about 20 times faster, with no
+Monte Carlo error. This page describes the stochastic EM and its fit.
 
 With interval censoring nobody's event time \\T\\ is known exactly –
 only \\L \< T \le R\\ – so the longitudinal sub-model \\f(Y \mid T)\\,
@@ -48,21 +54,18 @@ measurement lies between \\L\\ and \\R\\.
 
 By default only subjects whose event was observed (finite \\R\\) enter
 the longitudinal fit: a complete-case fit, valid when censoring is
-independent of \\(T, Y)\\ given the covariates. (For right-censored data
+independent of \\(T, Y)\\ given the covariates.
+`include_right_censored = TRUE` also imputes \\T \in (L, \infty)\\ for
+right-censored subjects and uses them; their draws then rely on the
+survival model's extrapolated tail. Its standard errors are not
+reliable: in simulations (300 subjects, 38\\ standard error of the
+event-time coefficient was about half its empirical standard deviation
+(95\\ and its estimates were not more precise than the default's. The
+exact EM of
 [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
-instead uses the censored subjects too, by an exact EM; there is no such
-EM for interval-censored data yet.) `include_right_censored = TRUE` also
-imputes \\T \in (L, \infty)\\ for right-censored subjects and uses them;
-their draws then rely on the survival model's extrapolated tail. Its
-standard errors are not reliable: in simulations (300 subjects, 38\\
-standard error of the event-time coefficient was about half its
-empirical standard deviation (95\\ because each censored subject's \\T\\
-is drawn from its own biomarker history using the current fit, and
-refitting on those draws then reproduces that fit with apparent
-precision; its estimates were not more precise than the default's
-either. Use it for point estimates and prediction only. Drawing the
-fixed effects from their sampling distribution before each imputation
-did not fix this.
+showed the same: what a right-censored subject says about the event-time
+effect rests on the survival model's tail beyond follow-up, which both
+treat as known. Use it for point estimates and prediction only.
 
 The saved draws come from one chain, so successive draws are correlated;
 saving only every `n_thin`-th iteration makes them closer to
@@ -287,12 +290,20 @@ predict(fit, newdata = history, prediction_time = 2, horizon = 2,
 #> =================================================================
 #> 
 
-# the same fit through the package's main entry point
+# the same fit through the package's main entry point, method = "sem"
 fit2 <- fitBJM(surv, long, Surv(L, R, type = "interval2") ~ x,
                long_sub_fixed = y ~ year + Tev + x, long_sub_random = ~ year | id,
-               time_variable = "year", event_time = "Tev",
+               time_variable = "year", event_time = "Tev", method = "sem",
                n_burnin = 2, n_imputations = 2, n_thin = 1, n_grid = 15, seed = 1)
 all.equal(fit$long_fit_all$lfit[[1]]$coefficients, fit2$long_fit_all$lfit[[1]]$coefficients)
 #> [1] TRUE
+
+# fitBJM()'s default, the exact EM
+fit3 <- fitBJM(surv, long, Surv(L, R, type = "interval2") ~ x,
+               long_sub_fixed = y ~ year + Tev + x, long_sub_random = ~ year | id,
+               time_variable = "year", event_time = "Tev")
+nlme::fixef(fit3$long_fit_all$lfit[[1]])
+#> (Intercept)        year         Tev           x 
+#>   0.9117575   0.2920759  -0.1718944   0.3595280 
 # }
 ```

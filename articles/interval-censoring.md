@@ -153,33 +153,23 @@ With right-censored data,
 [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) fits
 the longitudinal sub-model to every subject, using the observed event
 times and, by EM, the censored subjects’ histories. With interval
-censoring no event time is known. Given an interval-censored outcome,
-[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) fills
-it in by stochastic EM and multiple imputation:
+censoring no event time is known, but the same EM applies. A subject
+whose event was detected in $`(L, R]`$ contributes
 
-1.  fit the survival sub-model to the intervals;
-2.  start every event time at its interval midpoint and fit
-    [`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md);
-3.  draw each subject’s $`T`$ from
-    $`f(T \mid L < T \le R, Y) \propto f(Y \mid T)\, f(T)`$ on their
-    interval, and refit, for `n_burnin` iterations;
-4.  keep iterating, saving every `n_thin`-th draw (5 by default, so the
-    saved draws are less correlated) and its fit, until `n_imputations`
-    are saved.
+``` math
+\int_L^R f(Y \mid t)\, dF(t) \Big/ \{S(L) - S(R)\},
+```
 
-Step 3 uses the backward model’s own structure: $`f(Y \mid T)`$ on a
-grid of event times is exactly what dynamic prediction already computes.
-`event_time` names the column that holds $`T`$ in the longitudinal
-formula;
-[`?fitIntervalBJM`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)
-describes the method in detail.
-
-Only the subjects whose event was detected enter this fit, which is
-valid when follow-up ends independently of the event and the biomarker.
-`include_right_censored = TRUE` also imputes the event times of the
-right-censored subjects, but in simulations its standard errors were
-about half as large as they should be, and its estimates were no more
-precise, so the default leaves them out.
+the likelihood of their biomarker history averaged over where in the
+interval the event could have happened, weighted by the survival
+sub-model.
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+computes this integral over `n_grid` (40) equal cells of each interval
+and maximizes the resulting likelihood exactly. With Gaussian biomarkers
+the random effects integrate out in closed form, so there is no
+simulation: the same data always give the same fit, and the standard
+errors come from the observed information. `event_time` names the column
+that holds $`T`$ in the longitudinal formula.
 
 ``` r
 
@@ -189,33 +179,46 @@ fit <- fitBJM(
   event_time = "Tev",
   long_sub_fixed = y ~ year + Tev + x,
   long_sub_random = ~ year | id,
-  time_variable = "year",
-  n_burnin = 5, n_imputations = 3, seed = 1)
-fit$pooled$pooled[[1]][, c("estimate", "std_error", "fmi")]
-#>               estimate  std_error         fmi
-#> (Intercept)  0.9935203 0.07897851 0.084685775
-#> year         0.2945415 0.01180577 0.007636849
-#> Tev         -0.2044184 0.01508121 0.092819843
-#> x            0.3950136 0.04226324 0.038571666
+  time_variable = "year")
+fit
+#> 
+#> Backward joint model (fitBJM, exact EM)
+#> 
+#>   186 subjects with an event detected between visits (interval-censored), 114 right-censored (left out: include_right_censored = FALSE)
+#>   event time held constant beyond 14.74
+#>   EM converged after 24 iterations; observed-data log-likelihood -340.11 (8 parameters)
+#> 
+#> Longitudinal sub-model, fixed effects (maximum likelihood):
+#> 
+#>   [1] y
+#>             estimate std_error
+#> (Intercept)   0.9858   0.07825
+#> year          0.2945   0.01179
+#> Tev          -0.2028   0.01500
+#> x             0.3902   0.04277
+#> 
+#> predict(x, newdata, prediction_time, horizon) makes dynamic predictions.
 ```
 
-`fit$pooled` combines the imputations with Rubin’s rules
-([`poolLongitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/poolLongitudinalSub.md));
-`fmi` is the fraction of missing information, here the information lost
-by not knowing $`T`$. `fit$trace` holds every iteration’s estimates, to
-check that the chain has settled:
+Only the subjects whose event was detected enter this fit, which is
+valid when follow-up ends independently of the event and the biomarker.
+`include_right_censored = TRUE` also uses the right-censored subjects,
+integrating their event time over $`(L, \infty)`$. What they say about
+the event-time effect then rests on the survival model’s tail beyond
+follow-up, which the fit treats as known: in simulations their standard
+errors were about half as large as they should be, and the estimates
+were no more precise, so the default leaves them out.
 
-``` r
-
-plot(fit$trace[, "Tev"], type = "b", xlab = "Iteration",
-     ylab = "Coefficient of Tev", main = "Stochastic EM trace")
-abline(v = 5.5, lty = 2)
-```
-
-![Coefficient of the event time in the longitudinal sub-model at each
-stochastic EM iteration; the values fluctuate in a narrow band around
--0.20, with a dashed line marking the end of the
-burn-in.](interval-censoring_files/figure-html/trace-1.png)
+`method = "sem"` keeps the earlier approach, a stochastic EM followed by
+multiple imputation
+([`?fitIntervalBJM`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)):
+it draws each subject’s $`T`$ from
+$`f(T \mid L < T \le R, Y) \propto f(Y \mid T)\, f(T)`$, refits, and
+pools the saved fits with Rubin’s rules. In simulations of this design
+it gave the same estimates and standard errors as the EM, but about 20
+times more slowly and with Monte Carlo error. It is also what
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) uses
+for ordinal biomarkers.
 
 For comparison, the midpoint fit and the fit with the true event times,
 which a real study would not have:
@@ -231,30 +234,30 @@ with_T <- function(T_values) {
 round(rbind(truth = c(1, 0.3, -0.2, 0.4),
             `true event times` = with_T(events$true_T),
             midpoint = with_T((events$L + events$R) / 2),
-            imputed = fit$pooled$pooled[[1]]$estimate), 3)
+            EM = nlme::fixef(fit$long_fit_all$lfit[[1]])), 3)
 #>                  (Intercept)  year    Tev     x
 #> truth                  1.000 0.300 -0.200 0.400
 #> true event times       0.980 0.295 -0.201 0.375
 #> midpoint               0.948 0.295 -0.195 0.397
-#> imputed                0.994 0.295 -0.204 0.395
+#> EM                     0.986 0.295 -0.203 0.390
 ```
 
 One data set says little. In simulations of this design (300 subjects,
-many replicates), the midpoint fit’s coefficient of `Tev` was attenuated
-by about 4%, and imputing $`T`$ removed this. With visits only every 2–6
-years the midpoint bias grew to about 9%, and imputing $`T`$ left about
-1–2%.
+100 replicates), the midpoint fit’s coefficient of `Tev` was attenuated
+by about 4%. The EM removed this (bias under 0.5%), and its 95%
+confidence intervals covered the true value 95% of the time. With
+competing risks (below) every coefficient, including those of the
+event-type model, was unbiased, with coverage between 91% and 98%.
 
 ## Dynamic prediction between visits
 
 `predict(fit, ...)` passes `fit$survival_fit_all` and
 `fit$long_fit_all`, with the fit’s settings, to the usual prediction
-functions; `fit$long_fit_all` combines the imputations (the pooled fixed
-effects and the averaged variances), so a prediction does not hinge on
-any single imputation. One thing changes: an event is only detected at a
-visit, so at a prediction time $`s`$ between visits, a patient is known
-to be event-free only up to their last visit $`V`$, not up to $`s`$. The
-predicted risk
+functions; for a `method = "sem"` fit, `fit$long_fit_all` combines the
+imputations (the pooled fixed effects and the averaged variances). One
+thing changes: an event is only detected at a visit, so at a prediction
+time $`s`$ between visits, a patient is known to be event-free only up
+to their last visit $`V`$, not up to $`s`$. The predicted risk
 ([`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md))
 therefore holds
 
@@ -285,12 +288,12 @@ risk
 #> -----------------------------------------------------------------
 #> 
 #>  Subject Risk Prob Already, undetected
-#>        1    0.2761              0.6894
-#>        3    0.0013              0.0001
-#>        4    0.1512              0.8291
-#>        7    0.3930              0.3872
-#>        8    0.3954              0.4152
-#>       10    0.0237              0.0033
+#>        1    0.2767              0.6884
+#>        3    0.0008              0.0000
+#>        4    0.1500              0.8305
+#>        7    0.3921              0.3880
+#>        8    0.3945              0.4166
+#>       10    0.0187              0.0026
 #> 
 #>   Interval-censored: risks condition on being event-free at each subject's
 #>  last visit; 'Already, undetected' is the probability the event happened
@@ -319,9 +322,10 @@ happened.
 
 With competing risks, the event type is taken as known once the event is
 detected. Pass the event-type model to
-[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md). It
-draws each $`T`$ from $`f(Y \mid T, D)\, P(D \mid T)\, f(T)`$ and refits
-the event-type model, which uses $`T`$, on every draw.
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md). Each
+subject’s interval is then weighted by
+$`f(Y \mid T, D)\, P(D \mid T)\, f(T)`$, and the event-type model, which
+uses $`T`$, is fit in the same EM.
 [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
 then reports both risks and both undetected probabilities:
 
@@ -426,10 +430,12 @@ performance. Use held-out data when you can.
   so the share of events before the first visit (reported by
   [`print()`](https://rdrr.io/r/base/print.html)) indicates how much the
   results lean on it.
-- **Stochastic EM.** Each iteration uses one draw of the event times. In
-  an extreme design (visits every 2–6 years), this left a bias of about
-  2% of the effect. The pooled standard errors treat the model
-  parameters as fixed, so they can be slightly too small.
+- **Grid.** The integral over each interval uses `n_grid` equal cells,
+  each represented by its midpoint; within a cell the biomarker’s
+  dependence on $`T`$ is taken as constant.
+- **Standard errors.** They treat the survival sub-model as known. That
+  matters little for the detected subjects, but it is why their errors
+  are too small when the right-censored subjects are included.
 - **Experimental.** The interface may change. The simulations behind the
   numbers in this article are kept in a separate folder, next to the
   package source.

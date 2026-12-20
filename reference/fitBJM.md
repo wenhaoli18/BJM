@@ -62,17 +62,27 @@ and gives Rubin's-rules standard errors.
 
 **Interval-censored event times.** With
 `form_marginal_surv = Surv(L, R, type = "interval2") ~ ...` the event
-time is only known to lie between two visits, and `fitBJM()` calls
-[`fitIntervalBJM`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md),
-which imputes it by stochastic EM; by default only the subjects whose
-event was detected enter the longitudinal fit (see
-`include_right_censored`). It then needs `event_time`, the name of the
-event-time column of `long_sub_fixed`; `method = "em"`,
-`event_time_cap`, `biomarker_type`, `survival_fit_all`,
-`refit_event_type`, `max_iter` and `tol` do not apply, and `n_burnin`,
-`n_imputations` and `n_thin` take
+time is only known to lie between two visits; `fitBJM()` then needs
+`event_time`, the name of the event-time column of `long_sub_fixed`. The
+survival sub-model is fit to the intervals
+([`survivalSub`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)),
+and for a subject whose event was detected only the measurements up to
+the last visit without it (\\L\\) enter the longitudinal sub-model.
+`method = "em"` (the default) fits the longitudinal sub-model (and with
+competing risks the event-type model, the event type taken as known once
+detected) by the same exact EM, with the subject's term \\\int_L^R f(Y
+\mid t) dF(t) / (S(L) - S(R))\\ computed over `n_grid` equal cells of
+\\(L, R\]\\; a subject with \\L = R\\ enters with that event time.
+`method = "sem"` uses the stochastic EM and multiple imputation of
+[`fitIntervalBJM`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)
+instead, also selected when `n_burnin`, `n_imputations` or `n_thin` is
+given without `method` (they take
 [`fitIntervalBJM()`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)'s
-defaults unless given.
+defaults unless given), and used, with a message, for ordinal
+biomarkers. By default only the subjects whose event was detected enter
+the longitudinal fit (see `include_right_censored`). `biomarker_type`
+and `survival_fit_all` do not apply; nor, with `method = "sem"`, do
+`event_time_cap`, `refit_event_type`, `max_iter` and `tol`.
 
 **Recurrent events with a frailty.** On the episodes of
 [`buildRecurrentEpisodes`](https://wenhaoli18.github.io/BJM/reference/buildRecurrentEpisodes.md),
@@ -333,14 +343,24 @@ fitBJM(
 
 - include_right_censored:
 
-  Interval-censored event times only; see
+  Interval-censored event times only: also use the right-censored
+  subjects in the longitudinal fit, with their event time integrated
+  (`"em"`) or imputed (`"sem"`) over \\(L, \infty)\\. `FALSE` by
+  default: in simulations both methods then understated the standard
+  errors (about half the empirical standard deviation without an
+  event-time cap), because what a right-censored subject says about the
+  event-time effect rests on the survival model's tail beyond follow-up,
+  which is treated as known; with the default cap the estimates describe
+  the capped model. See
   [`fitIntervalBJM`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md).
 
 ## Value
 
-An object of class `"fitBJM"` (for interval-censored event times, of
-class `c("fitIntervalBJM", "fitBJM")`; see
-[`fitIntervalBJM`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)).
+An object of class `"fitBJM"` (for interval-censored event times with
+`method = "sem"`, of class `c("fitIntervalBJM", "fitBJM")`; see
+[`fitIntervalBJM`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md);
+with `method = "em"`, its `settings$interval` is `TRUE` and `posterior`
+also holds the detected subjects' cells in \\(L, R\]\\).
 [`predict()`](https://rdrr.io/r/stats/predict.html) uses it for dynamic
 prediction and [`print()`](https://rdrr.io/r/base/print.html) shows a
 short summary. With `method = "em"` it is a list with `survival_fit_all`
