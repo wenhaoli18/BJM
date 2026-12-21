@@ -621,6 +621,14 @@
   biomarker with a random intercept only) failed when computing the
   correlations of the random-effects covariance.
 
+* `poolLongitudinalSub()` no longer stops when an ordinal biomarker's
+  `ordinal::clmm()` fit in one of the completions has a Hessian that is not
+  positive definite (`vcov()` error "Hessian is not positive definite",
+  e.g. from a sparse category in one completed dataset). It warns, still
+  pools that biomarker's point estimates (so `long_fit_all` is usable for
+  prediction as before), and reports `NA` for the pooled standard errors,
+  df, p-values, `riv` and `fmi` of the affected coefficients.
+
 * `imputeLongitudinal(method = "miwae"/"diffusion", history = TRUE)` no
   longer breaks down when some subjects were never measured for a
   biomarker. Their history features for it (a count of 0 and the overall

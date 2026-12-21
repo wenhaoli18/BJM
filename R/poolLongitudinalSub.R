@@ -180,6 +180,15 @@ poolLongitudinalSub <- function(long_fit_all_list) {
 rubin_pool_scalar <- function(estimates, std_errors, dfcom) {
   m <- length(estimates)
   qbar <- mean(estimates)
+  ### a completion without a usable standard error (see marker_estimates())
+  ### leaves the within-imputation variance unknown: pool the point
+  ### estimate only, rather than letting NA propagate into a misleading
+  ### fmi of 1 (the is.finite(riv) branch below)
+  if (anyNA(std_errors)) {
+    return(data.frame(estimate = qbar, std_error = NA_real_, df = NA_real_,
+                      statistic = NA_real_, p_value = NA_real_,
+                      riv = NA_real_, fmi = NA_real_))
+  }
   ubar <- mean(std_errors^2)
   b <- stats::var(estimates)
   t_var <- ubar + (1 + 1 / m) * b
@@ -323,7 +332,22 @@ print.poolLongitudinalSub.BJM <- function(x, digits = 4, ...) {
 marker_estimates <- function(fit) {
   if (inherits(fit, "clmm")) {
     estimate <- c(fit$alpha, fit$beta)
-    std_error <- sqrt(diag(stats::vcov(fit)))[names(estimate)]
+    ### vcov() stops when clmm()'s Hessian is not positive definite (a
+    ### sparse category, a near-boundary random-effect variance); that used
+    ### to abort the whole pooling call. The point estimates are still
+    ### valid -- and are all the pooled prediction fit needs -- so keep
+    ### them and report this fit's standard errors as unavailable.
+    V <- tryCatch(stats::vcov(fit), error = function(e) e)
+    if (inherits(V, "error")) {
+      warning(sprintf(paste0(
+        "Could not compute standard errors for an ordinal biomarker fit (%s). ",
+        "Its point estimates are still pooled, but the pooled standard errors, ",
+        "df, p-values, riv and fmi of its coefficients are NA."),
+        trimws(gsub("\\s+", " ", conditionMessage(V)))), call. = FALSE)
+      std_error <- stats::setNames(rep(NA_real_, length(estimate)), names(estimate))
+    } else {
+      std_error <- sqrt(diag(V))[names(estimate)]
+    }
     dfcom <- stats::setNames(rep(Inf, length(estimate)), names(estimate))
   } else {
     estimate <- nlme::fixef(fit)
@@ -335,6 +359,18 @@ marker_estimates <- function(fit) {
     names(dfcom) <- names(estimate)
   }
   list(estimate = estimate, std_error = std_error, dfcom = dfcom)
+}
+
+#' Fixed-effect coefficient names of one fit
+#'
+#' @description Helper for \code{assert_poolable_longitudinal_fits()}: the
+#' names \code{marker_estimates()} would return, without computing standard
+#' errors (\code{vcov()} can fail -- and warn -- for an ordinal fit).
+#' @param fit One biomarker's fitted marginal model.
+#' @return A character vector.
+#' @keywords internal
+marker_coef_names <- function(fit) {
+  if (inherits(fit, "clmm")) names(c(fit$alpha, fit$beta)) else names(nlme::fixef(fit))
 }
 
 #' A prediction-ready fit from Rubin's-rules point estimates
