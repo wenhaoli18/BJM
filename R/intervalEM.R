@@ -81,10 +81,7 @@ fit_interval_em <- function(data_survival, data_fit_all, form_marginal_surv, eve
                     event_time, event_type, refit_event_type, survival_variable_all,
                     survival_trans_function, tau, n_grid, max_iter, tol, start_fit,
                     time_variable = time_variable, upper = bounds$R)
-  if (!em$converged) {
-    warning(sprintf("The EM did not converge in %d iterations (max_iter); the last fit is returned.", max_iter),
-            call. = FALSE)
-  }
+  if (!em$converged) em_not_converged_warning(max_iter, em$long_fit_all$Sigma_fit)
   out <- list(survival_fit_all = em$survival_fit_all, long_fit_all = em$long_fit_all,
               long_fit_all_list = list(em$long_fit_all), survival_fit_all_list = list(em$survival_fit_all),
               pooled = NULL, imputed_T = NULL, imputed_D = NULL, posterior = em$posterior,

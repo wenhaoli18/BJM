@@ -62,6 +62,24 @@ nlme_random_to_lme4_bars <- function(random_formula) {
 #' \code{nlme::lme()} does for continuous biomarkers), then re-estimate the
 #' joint random-effects covariance across all biomarkers afterwards (see
 #' \code{longitudinalSubVarCopula()}).
+#'
+#' \code{clmm()} maximizes its Laplace approximation with \code{nlminb()},
+#' whose default limit of 150 iterations stopped a fit with a random slope
+#' far from the maximum, without a warning (on \code{pbc3}, edema with
+#' \code{~ year | id}: log-likelihood -1051 against -991, random-intercept
+#' standard deviation 1.05 against 2.31). The limits are therefore raised,
+#' and a fit that still does not converge gives a warning. With more than
+#' one random effect the fit starts from the fit with a random intercept
+#' only (its thresholds, coefficients and standard deviation; each other
+#' random effect's standard deviation is 1 / its standard deviation in the
+#' data, and the correlations 0), from which \code{nlminb()} needed 195
+#' iterations on \code{pbc3} where the default start needed 810.
+#' Inside \code{fitBJM()}'s stochastic EM each iteration starts from the
+#' previous iteration's fit (see \code{local_clmm_warm_starts()}). A start
+#' from which the fit does not converge is dropped for the next, down to
+#' \code{clmm()}'s own. The inner updates of the random effects warn
+#' whenever the line search tries a step at which they fail, which is
+#' harmless; they are kept quiet.
 #' @return A fitted \code{ordinal::clmm} object.
 #' @keywords internal
 fit_marginal_ordinal <- function(fixed_formula, random_formula, data) {
@@ -88,11 +106,88 @@ fit_marginal_ordinal <- function(fixed_formula, random_formula, data) {
   }
 
   bar_term <- nlme_random_to_lme4_bars(random_formula)
-  full_formula <- stats::as.formula(
-    paste(paste(deparse(fixed_formula), collapse = " "), "+", bar_term)
-  )
+  fixed_text <- paste(deparse(fixed_formula), collapse = " ")
+  full_formula <- stats::as.formula(paste(fixed_text, "+", bar_term))
 
-  ordinal::clmm(full_formula, data = data, link = "probit", Hess = TRUE)
+  converged <- function(fit) !inherits(fit, "error") && identical(as.integer(fit$optRes$convergence), 0L)
+  random_rhs <- nlme::splitFormula(random_formula, "|")[[1]]
+  Z <- stats::model.matrix(random_rhs, stats::model.frame(random_rhs, data))
+  q <- ncol(Z)
+  ### clmm()'s start for a random intercept alone is a vector, otherwise a
+  ### list of the fixed-effects and random-effects parameters
+  scalar_intercept <- q == 1 && colnames(Z)[1] == "(Intercept)"
+  key <- paste(deparse(full_formula), collapse = " ")
+
+  ### in fitBJM()'s stochastic EM: from the previous iteration's fit
+  fit <- NULL
+  warm <- bjm_state$clmm_starts[[key]]
+  if (!is.null(warm)) {
+    fit <- clmm_fit(full_formula, data, warm)
+    if (!converged(fit)) fit <- NULL
+  }
+  ### from the fit with a random intercept only
+  if (is.null(fit) && q > 1 && colnames(Z)[1] == "(Intercept)") {
+    group <- as.character(nlme::splitFormula(random_formula, "|")[[2]])[2]
+    first <- clmm_fit(stats::as.formula(sprintf("%s + (1 | %s)", fixed_text, group)), data, Hess = FALSE)
+    if (converged(first)) {
+      spread <- apply(Z[, -1, drop = FALSE], 2, stats::sd)
+      start <- list(unname(first$coefficients),
+                    c(max(as.numeric(first$ST[[1]])[1], 0.05), 1 / pmax(spread, 1e-8), rep(0, q * (q - 1) / 2)))
+      fit <- clmm_fit(full_formula, data, start)
+      if (!converged(fit)) fit <- NULL
+    }
+  }
+  if (is.null(fit)) {
+    fit <- clmm_fit(full_formula, data)
+    if (inherits(fit, "error")) stop(fit)
+  }
+  if (!converged(fit)) {
+    warning(sprintf(paste0(
+      "The ordinal model of `%s` (ordinal::clmm()) did not converge (%s); its estimates may be unreliable. ",
+      "A simpler long_sub_random (e.g. ~ 1 | id) may fit as well."), resp_name, fit$optRes$message), call. = FALSE)
+  }
+  if (!is.null(bjm_state$clmm_starts)) {
+    n_fe <- length(fit$coefficients)
+    par <- unname(fit$optRes$par)
+    bjm_state$clmm_starts[[key]] <- if (scalar_intercept) par else list(par[seq_len(n_fe)], par[-seq_len(n_fe)])
+  }
+  fit
+}
+
+#' One ordinal::clmm() fit for fit_marginal_ordinal()
+#'
+#' @description With a probit link, \code{nlminb()} allowed 2,000 iterations
+#' (its default, 150, stopped fits far from the maximum) and the inner
+#' updates of the random effects quiet (see \code{fit_marginal_ordinal()}).
+#' @param formula The model formula, with its random-effects term.
+#' @param data The data.
+#' @param start Starting values in \code{clmm()}'s format, or \code{NULL}.
+#' @param Hess Whether to compute the Hessian.
+#' @return The fit, or the error it gave.
+#' @keywords internal
+clmm_fit <- function(formula, data, start = NULL, Hess = TRUE) {
+  control <- ordinal::clmm.control(innerCtrl = "noWarn", iter.max = 2000, eval.max = 4000)
+  tryCatch(if (is.null(start)) {
+    ordinal::clmm(formula, data = data, link = "probit", Hess = Hess, control = control)
+  } else {
+    ordinal::clmm(formula, data = data, link = "probit", Hess = Hess, control = control, start = start)
+  }, error = function(e) e)
+}
+
+#' Start each ordinal fit from the previous one
+#'
+#' @description For \code{fitBJM()}'s stochastic EM, whose iterations refit
+#' the same model to data that differ only in the censored subjects'
+#' imputed event times: until the calling function returns,
+#' \code{fit_marginal_ordinal()} starts each \code{ordinal::clmm()} fit from
+#' the last fit of the same model.
+#' @param frame The calling function's frame.
+#' @keywords internal
+local_clmm_warm_starts <- function(frame = parent.frame()) {
+  old <- bjm_state$clmm_starts
+  bjm_state$clmm_starts <- list()
+  restore <- function() bjm_state$clmm_starts <- old
+  do.call(on.exit, list(as.call(list(restore)), add = TRUE), envir = frame)
 }
 
 #' Joint random-effects covariance with ordinal biomarkers (Gaussian copula)

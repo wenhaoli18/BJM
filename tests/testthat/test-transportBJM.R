@@ -103,6 +103,18 @@ test_that("unlabeled transport skips a missing value and leaves out a patient wi
   expect_error(run(hist), "has no column `albumin`")
 })
 
+test_that("unlabeled transport needs no event-time transformations the longitudinal sub-model does not use", {
+  data(pbc3, envir = environment())
+  first <- pbc3[!duplicated(pbc3$id), ]
+  src <- survivalSub(first, Surv(years, status3) ~ age + sex, NULL)
+  lfit <- longitudinalSub(pbc3[pbc3$status3 == 1, ], serBilir ~ age + year * I(exp(-years / 5)), ~ 1 | id)
+  hist <- pbc3[pbc3$id %in% unique(pbc3$id)[1:40], ]
+  tr <- transportBJM(src, "unlabeled", data_predict_all = hist, long_fit_all = lfit, time_variable = "year",
+                     n_grid = 40)
+  expect_true(is.finite(tr$transport$alpha))
+  expect_equal(tr$transport$n_target, 40)
+})
+
 test_that("transportBJM() rejects unsupported input", {
   data(pbc3, envir = environment())
   first <- pbc3[!duplicated(pbc3$id), ]

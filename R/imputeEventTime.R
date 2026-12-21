@@ -265,6 +265,8 @@ fit_interval_sem <- function(data_survival, data_fit_all, form_marginal_surv, ev
                           if (quiet && grepl("Sigma_fit", conditionMessage(w))) invokeRestart("muffleWarning")
                         })
   }
+  # each iteration's ordinal fits start from the previous iteration's
+  local_clmm_warm_starts()
   # the starting fit can fail like any later one (nlme::lme() trouble with
   # a random-effect variance near zero): retry from event times drawn
   # uniformly within each interval
