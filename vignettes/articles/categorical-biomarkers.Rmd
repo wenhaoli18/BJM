@@ -306,6 +306,6 @@ plot(sims)
   by quadrature; beyond that, the stochastic approximation EM is less
   precise (random-effects variances off by about 5% in simulations).
 * **Random slopes** make an ordinal biomarker's fits much slower: on
-  `pbc3`, `fitBJM()`'s stochastic EM with `edema` alone takes about 10
-  minutes with `~ year | id`, against 20 seconds with `~ 1 | id`. A fit
-  that does not converge gives a warning.
+  `pbc3`, `fitBJM()`'s stochastic EM with `edema` alone takes four and a
+  half minutes with `~ year | id`, against 20 seconds with `~ 1 | id`. A
+  fit that does not converge gives a warning.

@@ -530,15 +530,16 @@
   coefficient of `I(exp(-years / 5))` 2.58 instead of 7.21. In
   `fitBJM()`'s stochastic EM, where every fit stopped short, that
   coefficient came out as 3.48 instead of 6.85 and the random intercept's
-  variance as 2.45 instead of 5.32. The optimizer now runs up to 2,000
-  iterations, from the fit with a random intercept alone (in the
-  stochastic EM, from the previous iteration's fit), and a fit that still
-  stops short warns. The `longitudinalSub()` fit above takes 23 seconds
-  instead of 18, and the stochastic EM 610 seconds instead of 140. Fits with
-  a random intercept alone are unchanged (the stochastic EM's to within
-  1e-4, as its fits now start from the previous iteration's). The inner
-  updates' warnings "Non finite negative log-likelihood", which the line
-  search set off and which did not change the fit, are no longer shown.
+  variance as 2.45 instead of 5.32. A fit that stops short is now redone
+  from the fit with a random intercept alone, then continued for up to
+  2,000 iterations, and one that still stops short warns; in the
+  stochastic EM each fit first starts from the previous iteration's. Fits
+  that converged within `clmm()`'s 150 iterations are unchanged (in the
+  stochastic EM to within 1e-4). The `longitudinalSub()` fit above takes
+  40 seconds instead of 18, and the stochastic EM 270 seconds instead of
+  140. The inner updates' warnings "Non finite negative log-likelihood",
+  which the line search set off and which did not change the fit, are no
+  longer shown.
 
 * An interval-censored survival sub-model (`survivalSub()`, `fitBJM()`)
   failed with "'from' must be a finite number" when a subject's event was

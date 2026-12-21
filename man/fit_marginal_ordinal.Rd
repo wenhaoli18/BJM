@@ -33,18 +33,26 @@ joint random-effects covariance across all biomarkers afterwards (see
 whose default limit of 150 iterations stopped a fit with a random slope
 far from the maximum, without a warning (on \code{pbc3}, edema with
 \code{~ year | id}: log-likelihood -1051 against -991, random-intercept
-standard deviation 1.05 against 2.31). The limits are therefore raised,
-and a fit that still does not converge gives a warning. With more than
-one random effect the fit starts from the fit with a random intercept
+standard deviation 1.05 against 2.31). The fit therefore goes on until
+\code{nlminb()} converges, from the first start that gets there:
+\enumerate{
+\item inside \code{fitBJM()}'s stochastic EM, the previous iteration's
+fit (see \code{local_clmm_warm_starts()}), for 300 iterations (on
+\code{pbc3} most such fits needed 23-239, but a few over 1,000);
+\item \code{clmm()}'s own start, with \code{nlminb()}'s 150 iterations,
+so a fit that converges there is \code{clmm()}'s default fit;
+\item with more than one random effect, the fit with a random intercept
 only (its thresholds, coefficients and standard deviation; each other
 random effect's standard deviation is 1 / its standard deviation in the
-data, and the correlations 0), from which \code{nlminb()} needed 195
-iterations on \code{pbc3} where the default start needed 810.
-Inside \code{fitBJM()}'s stochastic EM each iteration starts from the
-previous iteration's fit (see \code{local_clmm_warm_starts()}). A start
-from which the fit does not converge is dropped for the next, down to
-\code{clmm()}'s own. The inner updates of the random effects warn
-whenever the line search tries a step at which they fail, which is
-harmless; they are kept quiet.
+data, and the correlations 0), for 300 iterations: on \code{pbc3} it
+needed 195 where \code{clmm()}'s own start needed 810, but for
+albumin in thirds (\code{~ year | id}, the subjects with an event) 919
+where \code{clmm()}'s own start needed 130;
+\item on from the attempt with the highest log-likelihood, for up to
+2,000 iterations.
+}
+A fit that still does not converge gives a warning. The inner updates of
+the random effects warn whenever the line search tries a step at which
+they fail, which is harmless; they are kept quiet.
 }
 \keyword{internal}

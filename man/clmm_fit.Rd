@@ -4,7 +4,7 @@
 \alias{clmm_fit}
 \title{One ordinal::clmm() fit for fit_marginal_ordinal()}
 \usage{
-clmm_fit(formula, data, start = NULL, Hess = TRUE)
+clmm_fit(formula, data, start = NULL, Hess = TRUE, iter_max = 150)
 }
 \arguments{
 \item{formula}{The model formula, with its random-effects term.}
@@ -14,13 +14,16 @@ clmm_fit(formula, data, start = NULL, Hess = TRUE)
 \item{start}{Starting values in \code{clmm()}'s format, or \code{NULL}.}
 
 \item{Hess}{Whether to compute the Hessian.}
+
+\item{iter_max}{\code{nlminb()}'s iteration limit (its default is 150);
+it may evaluate the function twice as often.}
 }
 \value{
 The fit, or the error it gave.
 }
 \description{
-With a probit link, \code{nlminb()} allowed 2,000 iterations
-(its default, 150, stopped fits far from the maximum) and the inner
-updates of the random effects quiet (see \code{fit_marginal_ordinal()}).
+With a probit link, the inner updates of the random effects
+quiet, and \code{nlminb()} allowed \code{iter_max} iterations (see
+\code{fit_marginal_ordinal()}).
 }
 \keyword{internal}
