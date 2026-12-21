@@ -152,3 +152,24 @@ test_that("predictions with an ordinal random intercept and slope no longer depe
   }
   expect_identical(pr(1), pr(2))
 })
+
+test_that("with two ordinal random effects, interpolated box probabilities match computing every value", {
+  skip_if_not_installed("ordinal")
+  skip_on_cran()
+  # the ordinal biomarker has a random intercept and slope: two-dimensional
+  # quadrature, interpolated over the candidate values of serBilir
+  fx <- setup_copula_predict_fixture()
+  survival_fit_all <- survivalSub(fx$pbc3[!duplicated(fx$pbc3$id), ], Surv(years, status3) ~ age + sex, NULL)
+  raw <- fx$pbc3[fx$pbc3$id %in% c(2, 5) & fx$pbc3$year <= 3, ]
+  data_predict_all <- list(fx$to_cat(raw), fx$to_cat(raw))
+  pred <- function() {
+    predictLongitudinal(1, data_predict_all, fx$long_fit_all, survival_fit_all, prediction_time = 3,
+                        horizon = 1, time_variable = "year", list(), list(), bandcount2 = 10,
+                        bandcount3 = 60)
+  }
+  interpolated <- pred()
+  every_value <- copula_logdens_grid
+  local_mocked_bindings(copula_logdens_grid = function(...) every_value(..., n_exact = Inf))
+  full <- pred()
+  expect_equal(interpolated$Y_predict, full$Y_predict, tolerance = 1e-5)
+})
