@@ -260,3 +260,85 @@ test_that("the copula EM does not depend on a biomarker's units", {
   units <- c(1000, 1000, 1, 1)
   expect_equal(scaled$Sigma_fit / outer(units, units), fit$Sigma_fit, tolerance = 1e-3)
 })
+
+test_that("an ordinal fit with a random slope runs to convergence", {
+  skip_on_cran()
+  skip_if_ordinal()
+  data(pbc3, envir = environment())
+  pbc3$edema <- factor(pbc3$edema, labels = c("none", "controlled", "persistent"), ordered = TRUE)
+  # nlminb()'s default 150 iterations stopped this fit, without a warning,
+  # at a log-likelihood of -1051, the random intercept's standard deviation
+  # 1.05 instead of 2.31; it now goes on from the random-intercept fit
+  expect_no_warning(fit <- longitudinalSub(pbc3, edema ~ age + year + I(exp(-years / 5)), ~ year | id))
+  lf <- fit$lfit[[1]]
+  expect_identical(as.integer(lf$optRes$convergence), 0L)
+  expect_equal(lf$logLik, -991.199, tolerance = 1e-5)
+  expect_equal(lf$ST[[1]][1, 1], 2.311, tolerance = 1e-3, ignore_attr = TRUE)
+})
+
+test_that("an ordinal fit that does not converge warns", {
+  skip_if_ordinal()
+  fx <- setup_copula_fixture()
+  real <- clmm_fit
+  testthat::local_mocked_bindings(clmm_fit = function(...) {
+    fit <- real(...)
+    fit$optRes$convergence <- 1L
+    fit$optRes$message <- "iteration limit reached without convergence (10)"
+    fit
+  }, .package = "BJM")
+  expect_warning(longitudinalSub(fx$data_fit_all, albumin_cat ~ year + age + sex, ~ 1 | id),
+                 "albumin_cat.*did not converge \\(iteration limit")
+})
+
+test_that("a fit that stops short from clmm()'s start goes on from the random-intercept fit, then the best", {
+  skip_if_ordinal()
+  fx <- setup_copula_fixture()
+  calls <- list()
+  testthat::local_mocked_bindings(clmm_fit = function(formula, data, start = NULL, Hess = TRUE, iter_max = 150) {
+    random_intercept <- grepl("(1 | id)", paste(deparse(formula), collapse = ""), fixed = TRUE)
+    calls[[length(calls) + 1]] <<- list(start = start, iter_max = iter_max, random_intercept = random_intercept)
+    k <- length(calls)
+    # only the random-intercept fit and the last attempt converge
+    list(coefficients = c(1, 2, 0.1, 0.2, 0.3), ST = list(matrix(0.8)), logLik = -100 - k,
+         optRes = list(convergence = as.integer(!(random_intercept || iter_max == 2000)), message = "limit",
+                       par = c(1, 2, 0.1, 0.2, 0.3, k, 0.5, 0)))
+  }, .package = "BJM")
+  fit <- fit_marginal_ordinal(albumin_cat ~ year + age + sex, ~ year | id, fx$data_fit_all)
+  expect_equal(vapply(calls, function(x) x$iter_max, numeric(1)), c(150, 150, 300, 2000))
+  expect_null(calls[[1]]$start)
+  expect_true(calls[[2]]$random_intercept)
+  expect_equal(calls[[3]]$start, list(c(1, 2, 0.1, 0.2, 0.3), c(0.8, 1 / sd(fx$data_fit_all$year), 0)))
+  # on from the better of the two that stopped short (log-likelihood -101)
+  expect_equal(calls[[4]]$start, list(c(1, 2, 0.1, 0.2, 0.3), c(1, 0.5, 0)))
+  expect_identical(fit$optRes$convergence, 0L)
+})
+
+test_that("fitBJM()'s stochastic EM starts each ordinal fit from the previous one, and only there", {
+  skip_on_cran()
+  skip_if_ordinal()
+  data(pbc3, envir = environment())
+  pbc3$edema <- factor(pbc3$edema, labels = c("none", "controlled", "persistent"), ordered = TRUE)
+  real <- clmm_fit
+  calls <- list()
+  testthat::local_mocked_bindings(clmm_fit = function(formula, data, start = NULL, Hess = TRUE, iter_max = 150) {
+    fit <- real(formula, data, start, Hess, iter_max)
+    calls[[length(calls) + 1]] <<- list(start = start, par = unname(fit$optRes$par))
+    fit
+  }, .package = "BJM")
+  expect_no_warning(suppressMessages(fitBJM(
+    pbc3[!duplicated(pbc3$id), ], pbc3, Surv(years, status3) ~ age + sex, edema ~ age + year * I(exp(-years / 5)),
+    ~ 1 | id, "year", method = "sem", n_burnin = 1, n_imputations = 2, seed = 1)))
+  # the fit on the events starts afresh, and each of the 3 iterations from
+  # the fit before it
+  expect_null(calls[[1]]$start)
+  expect_equal(calls[[2]]$start, calls[[1]]$par)
+  expect_gte(sum(!vapply(calls, function(x) is.null(x$start), logical(1))), 3)
+  expect_null(bjm_state$clmm_starts)
+  # outside the stochastic EM, every fit starts afresh
+  calls <- list()
+  longitudinalSub(pbc3, edema ~ age + year * I(exp(-years / 5)), ~ 1 | id)
+  longitudinalSub(pbc3, edema ~ age + year * I(exp(-years / 5)), ~ 1 | id)
+  expect_length(calls, 2)
+  expect_null(calls[[1]]$start)
+  expect_null(calls[[2]]$start)
+})

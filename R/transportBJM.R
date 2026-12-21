@@ -233,10 +233,12 @@ refit_event_type <- function(source_fit, data_target) {
 transport_unlabeled <- function(source_fit, data_predict_all, long_fit_all, time_variable,
                                 survival_variable_all, survival_trans_function, landmark,
                                 n_grid, upper, alpha_range, data_source, cap_event_time) {
-  if (is.null(data_predict_all) || is.null(long_fit_all) || is.null(time_variable) ||
-      is.null(survival_variable_all) || is.null(survival_trans_function)) {
-    stop("method = \"unlabeled\" needs `data_predict_all`, `long_fit_all`, `time_variable`, ",
-         "`survival_variable_all` and `survival_trans_function`.", call. = FALSE)
+  ### survival_variable_all and survival_trans_function are NULL when the
+  ### longitudinal sub-model has no transformed event-time columns
+  if (is.null(data_predict_all) || is.null(long_fit_all) || is.null(time_variable)) {
+    stop("method = \"unlabeled\" needs `data_predict_all`, `long_fit_all` and `time_variable` ",
+         "(and `survival_variable_all` and `survival_trans_function` if the longitudinal sub-model uses them).",
+         call. = FALSE)
   }
   assert_class(long_fit_all, "longitudinalSub.BJM", "long_fit_all", "longitudinalSub")
   est <- function(d, lm) unlabeled_alpha(source_fit, d, long_fit_all, time_variable,

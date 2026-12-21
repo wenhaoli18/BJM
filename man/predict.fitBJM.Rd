@@ -107,7 +107,7 @@ its quantiles, e.g. the median time to the event and a prediction
 interval for it. Beyond the survival sub-model's last follow-up the
 distribution rests on its extrapolated baseline hazard, so upper
 quantiles that fall there are only as good as that tail (see
-\code{\link{survivalSubExternal}}).}
+\code{\link{survivalSubExternal}}). Right-censored fits only.}
 \item{\code{type = "recurrent_count"}}{(experimental) for recurrent
 events, with the model fit to episodes as
 \code{\link{buildRecurrentEpisodes}} lays them out (event type 0 a

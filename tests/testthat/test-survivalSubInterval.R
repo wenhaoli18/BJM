@@ -99,6 +99,11 @@ test_that("interval-censored fits reject invalid input", {
                "0 or 1")
   expect_error(survivalSub(d, Surv(L, R, type = "interval2") ~ x1, NULL), "event_time")
   expect_error(survivalSub(d, Surv(L, R, type = "interval2") ~ x1, NULL, event_time = "T", df = 0), "df")
+  # an event by time 0 (present at a first visit at time 0) was never at risk
+  d <- simulate_interval_data(200)
+  d$L[1:2] <- d$R[1:2] <- 0
+  expect_error(survivalSub(d, Surv(L, R, type = "interval2") ~ x1, NULL, event_time = "T"),
+               "2 subject\\(s\\) have the event at time 0")
 })
 
 test_that("print, summary and plot work for an interval-censored fit", {

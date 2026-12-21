@@ -818,3 +818,14 @@ test_that("the EM's precomputed state sums equal rowsum_states()", {
   expect_equal(state_sums(x[, 1], P), rowsum_states(x[, 1], state, 8))
   expect_equal(state_sums(numeric(0), state_sum_matrix(integer(0), 3)), matrix(0, 3, 1))
 })
+
+test_that("the EM's non-convergence warning points at a nearly singular covariance", {
+  expect_warning(em_not_converged_warning(10, diag(2)),
+                 "did not converge in 10 iterations \\(max_iter\\); the last fit is returned\\.$")
+  expect_warning(em_not_converged_warning(10, matrix(2)), "returned\\.$")
+  expect_warning(em_not_converged_warning(10, diag(c(1, 1e-6))), "nearly singular")
+  # a correlation of 0.998 between equal variances: condition number 999
+  D <- matrix(c(1, 0.998, 0.998, 1), 2)
+  expect_lt(kappa(D, exact = TRUE), 1e4)
+  expect_warning(em_not_converged_warning(10, D), "nearly singular")
+})

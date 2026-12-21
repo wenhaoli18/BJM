@@ -72,6 +72,12 @@ icphFit <- function(formula, data, event_time, baseline = c("spline", "piecewise
   bounds <- interval_bounds(y)
   L <- bounds$L
   R <- bounds$R
+  ### an event by time 0 (R = 0: present at a first visit at time 0, say)
+  ### leaves the subject never at risk; its log(0) broke the spline's knots
+  if (any(R <= 0)) {
+    stop(sprintf(paste0("%d subject(s) have the event at time 0 (R = 0), e.g. already present at a first visit ",
+                        "at time 0: they were never at risk. Leave them out."), sum(R <= 0)), call. = FALSE)
+  }
   stratum <- if (is.null(strata_var)) rep("all", length(L)) else as.character(mf[[strata_var]])
   strata_levels <- unique(stratum)
   if (!is.null(strata_var)) strata_levels <- sort(strata_levels)

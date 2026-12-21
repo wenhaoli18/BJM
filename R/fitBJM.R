@@ -600,6 +600,8 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
                                   survival_trans_function)
     long_fit_all
   }
+  # each iteration's ordinal fits start from the previous iteration's
+  if (method == "sem") local_clmm_warm_starts()
   long_fit_all <- start_long_fit()
 
   if (method == "em") {
@@ -630,14 +632,7 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
       link_uses <- link_uses & !done$unsupported
       em <- run_em(start_long_fit())
     }
-    if (!em$converged) {
-      cond_D <- kappa(em$long_fit_all$Sigma_fit, exact = TRUE)
-      warning(sprintf(paste0("The EM did not converge in %d iterations (max_iter); the last fit is returned.%s"),
-                      max_iter, if (cond_D > 1e4) paste0(
-                        " The random-effects covariance is nearly singular (a variance near zero, or a ",
-                        "correlation near +/-1), where EM is slow: a simpler long_sub_random may fit as well.") else ""),
-              call. = FALSE)
-    }
+    if (!em$converged) em_not_converged_warning(max_iter, em$long_fit_all$Sigma_fit)
     out <- c(list(survival_fit_all = em$survival_fit_all, long_fit_all = em$long_fit_all,
                   long_fit_all_list = list(em$long_fit_all), survival_fit_all_list = list(em$survival_fit_all),
                   pooled = NULL, imputed_T = NULL, imputed_D = NULL, posterior = em$posterior,
@@ -789,7 +784,7 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
 #'   interval for it. Beyond the survival sub-model's last follow-up the
 #'   distribution rests on its extrapolated baseline hazard, so upper
 #'   quantiles that fall there are only as good as that tail (see
-#'   \code{\link{survivalSubExternal}}).}
+#'   \code{\link{survivalSubExternal}}). Right-censored fits only.}
 #'   \item{\code{type = "recurrent_count"}}{(experimental) for recurrent
 #'   events, with the model fit to episodes as
 #'   \code{\link{buildRecurrentEpisodes}} lays them out (event type 0 a
@@ -1207,6 +1202,29 @@ print.fitBJM <- function(x, digits = 4, ...) {
   cat("\npredict(x, newdata, prediction_time, horizon) makes dynamic predictions",
       if (!is.null(x$trace)) "; x$trace shows whether the chain has settled", ".\n", sep = "")
   invisible(x)
+}
+
+#' Warn that the exact EM stopped at max_iter
+#'
+#' @description For \code{fitBJM(method = "em")}, right- or
+#' interval-censored. EM is slow where the random-effects covariance is
+#' nearly singular, which the warning then says: a condition number above
+#' 1e4, or a correlation beyond +/-0.99, which the condition number misses
+#' when the variances are alike (two equal variances correlated 0.998 give
+#' 999).
+#' @param max_iter The iteration limit.
+#' @param D The random-effects covariance of the last fit.
+#' @keywords internal
+em_not_converged_warning <- function(max_iter, D) {
+  D <- as.matrix(D)
+  corr <- suppressWarnings(stats::cov2cor(D))
+  corr[!is.finite(corr)] <- 0
+  near_singular <- kappa(D, exact = TRUE) > 1e4 || (nrow(D) > 1 && max(abs(corr[upper.tri(corr)])) > 0.99)
+  warning(sprintf("The EM did not converge in %d iterations (max_iter); the last fit is returned.%s",
+                  max_iter, if (near_singular) paste0(
+                    " The random-effects covariance is nearly singular (a variance near zero, or a ",
+                    "correlation near +/-1), where EM is slow: a simpler long_sub_random may fit as well.") else ""),
+          call. = FALSE)
 }
 
 #' Record an event-time cap on fitted sub-models
