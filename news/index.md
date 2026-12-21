@@ -665,6 +665,11 @@
     `ascites`) took 73 s to fit against 36 minutes, and 2.9 s against 79
     s to predict for 30 patients. Three or more ordinal random effects
     still use `pmvnorm()`.
+  - Predicting a continuous biomarker’s value in a model with two
+    ordinal random effects computes that probability at 15 candidate
+    values and interpolates the others, as with `pmvnorm()`: 11 s for 15
+    `pbc3` patients, against 31 s with `pmvnorm()` and 37 s computing
+    every value, and within 1e-6 of the latter.
   - The joint random-effects covariance of the Gaussian copula is
     estimated for all subjects at once instead of subject by subject,
     3-5 times faster, with the same result to within 1e-8.

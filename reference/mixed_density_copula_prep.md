@@ -59,6 +59,9 @@ mixed_density_copula_prep(
 
 A function `(mu_full, y_all_vec, alpha_lower_vec, alpha_upper_vec)`
 returning the log densities, with attribute `"monte_carlo"`: whether
-`pmvnorm()` is used. `mu_full` is a vector or a matrix with one column
-per evaluation; the other three may be vectors (the same for every
-column) or matrices of the same shape.
+`pmvnorm()` is used, and `"costly"`: whether the box probability is that
+or the two-dimensional quadrature (see
+[`copula_logdens_grid()`](https://wenhaoli18.github.io/BJM/reference/copula_logdens_grid.md)).
+`mu_full` is a vector or a matrix with one column per evaluation; the
+other three may be vectors (the same for every column) or matrices of
+the same shape.
