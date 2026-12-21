@@ -523,6 +523,17 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
 
   data_event <- lapply(data_fit_all, function(d) d[as.character(d[[id]]) %in% event_ids, , drop = FALSE])
   data_cens <- lapply(data_fit_all, function(d) d[as.character(d[[id]]) %in% bounds$id, , drop = FALSE])
+  # fill_event_time() adds the transformed event-time columns to the censored
+  # rows, which "sem" rbinds onto the events' rows: give the events' rows
+  # any that the data do not have
+  data_event <- lapply(data_event, function(d) {
+    for (k in seq_along(survival_variable_all)) {
+      if (!survival_variable_all[[k]] %in% names(d)) {
+        d[[survival_variable_all[[k]]]] <- vapply(d[[event_time]], survival_trans_function[[k]], numeric(1))
+      }
+    }
+    d
+  })
   # the event type is set inside the conditional densities; a placeholder
   # keeps the censored rows from being dropped as incomplete before the
   # first draw
