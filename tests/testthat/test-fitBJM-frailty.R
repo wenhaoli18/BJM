@@ -323,7 +323,7 @@ test_that("cluster(id) gives robust standard errors and leaves the estimates alo
   se_cl <- sqrt(diag(l_cl$varFix)); se_0 <- sqrt(diag(l_0$varFix))
   expect_false(isTRUE(all.equal(se_cl, se_0)))
   expect_gt(se_cl[["time_in_episode:gap"]], se_0[["time_in_episode:gap"]])
-  newd <- fd$long_data[fd$long_data$id %in% unique(fd$long_data$id)[1:5], ]
+  newd <- fd$long_data[fd$long_data$id %in% unique(fd$long_data$id)[1:5] & fd$long_data$time_in_episode <= 0.2, ]
   p_cl <- predict(fit_cl, newd, prediction_time = 0.2, horizon = 1)
   p_0 <- predict(fit_0, newd, prediction_time = 0.2, horizon = 1)
   expect_equal(p_cl, p_0)
