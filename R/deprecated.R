@@ -5,6 +5,10 @@
 #' \code{method = "em"} nothing is imputed. It still works, with a
 #' deprecation warning, and passes its arguments to \code{fitBJM()}.
 #'
+#' \code{\link{fitIntervalBJM}()} is now \code{fitBJM(..., event_time = ,
+#' method = "sem")}; its own page still describes the stochastic EM. It
+#' still works, with a deprecation warning.
+#'
 #' \code{spaghettiPlot()} is now \code{\link{cmtPlot}(type = "individual")},
 #' which can also draw only the patients behind the conditional mean
 #' trajectories. It still works, with a deprecation warning.
