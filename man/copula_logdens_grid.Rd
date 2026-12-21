@@ -52,15 +52,18 @@ point, and the means at all grid points come from
 Predicting a continuous biomarker with the Monte Carlo box probability
 (three or more ordinal random effects, see
 \code{mixed_density_copula_prep()}) needs it at every grid point for
-every candidate value, which made this the slowest prediction in BJM.
+every candidate value, which made this the slowest prediction in BJM;
+the two-dimensional quadrature (two ordinal random effects) is cheaper
+but still dominated it.
 The candidate value only shifts the ordinal latent scores' conditional
 mean, so the log box probability is a smooth function of it: it is
 computed at \code{n_exact} candidate values spread over the grid, and a
 cubic spline gives it at the others, while the continuous
 biomarkers' density is computed exactly at every value. In checks the
 difference from computing every value was no larger than the Monte
-Carlo error itself (around \eqn{10^{-4}}), at 4-8 times the speed. With
-one ordinal random effect, the quadrature is fast and every value is
-computed exactly.
+Carlo error itself (around \eqn{10^{-4}}), at 4-8 times the speed; with
+the two-dimensional quadrature, the predicted values were within
+\eqn{10^{-6}} of computing every value, at 3 times the speed. With one ordinal random effect,
+the quadrature is fast and every value is computed exactly.
 }
 \keyword{internal}

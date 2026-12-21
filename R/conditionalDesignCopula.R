@@ -177,7 +177,9 @@ mixed_density_prob_copula <- function(Sigma_all, mu_full, y_all_vec, alpha_lower
 #' @param box \code{"quadrature"} (default) or \code{"pmvnorm"}.
 #' @return A function \code{(mu_full, y_all_vec, alpha_lower_vec,
 #'   alpha_upper_vec)} returning the log densities, with attribute
-#'   \code{"monte_carlo"}: whether \code{pmvnorm()} is used. \code{mu_full} is a
+#'   \code{"monte_carlo"}: whether \code{pmvnorm()} is used, and
+#'   \code{"costly"}: whether the box probability is that or the
+#'   two-dimensional quadrature (see \code{copula_logdens_grid()}). \code{mu_full} is a
 #'   vector or a matrix with one column per evaluation; the other three may
 #'   be vectors (the same for every column) or matrices of the same shape.
 #' @keywords internal
@@ -237,6 +239,7 @@ mixed_density_copula_prep <- function(Sigma_all, cc_idx, oo_idx, box = c("quadra
   ### whether the ordinal box probability is the Monte Carlo one (see
   ### copula_logdens_grid())
   attr(dens, "monte_carlo") <- length(oo_idx) > 0 && is.null(factor_o)
+  attr(dens, "costly") <- length(oo_idx) > 0 && (is.null(factor_o) || is.matrix(factor_o))
   dens
 }
 
@@ -441,16 +444,19 @@ copula_mean_grid <- function(i, data_i, long_fit_all, l_i, survival_variable, su
 #' Predicting a continuous biomarker with the Monte Carlo box probability
 #' (three or more ordinal random effects, see
 #' \code{mixed_density_copula_prep()}) needs it at every grid point for
-#' every candidate value, which made this the slowest prediction in BJM.
+#' every candidate value, which made this the slowest prediction in BJM;
+#' the two-dimensional quadrature (two ordinal random effects) is cheaper
+#' but still dominated it.
 #' The candidate value only shifts the ordinal latent scores' conditional
 #' mean, so the log box probability is a smooth function of it: it is
 #' computed at \code{n_exact} candidate values spread over the grid, and a
 #' cubic spline gives it at the others, while the continuous
 #' biomarkers' density is computed exactly at every value. In checks the
 #' difference from computing every value was no larger than the Monte
-#' Carlo error itself (around \eqn{10^{-4}}), at 4-8 times the speed. With
-#' one ordinal random effect, the quadrature is fast and every value is
-#' computed exactly.
+#' Carlo error itself (around \eqn{10^{-4}}), at 4-8 times the speed; with
+#' the two-dimensional quadrature, the predicted values were within
+#' \eqn{10^{-6}} of computing every value, at 3 times the speed. With one ordinal random effect,
+#' the quadrature is fast and every value is computed exactly.
 #'
 #' @param data_num_i_list,rep_num_i_list The patient's rows per biomarker.
 #' @param sigma.longitudinal Residual SDs (1 for an ordinal biomarker).
@@ -523,7 +529,7 @@ copula_logdens_grid <- function(data_num_i_list, rep_num_i_list, long_fit_all, l
   lower_cols <- by_value("alpha_lower_vec")
   upper_cols <- by_value("alpha_upper_vec")
   interpolate <- !is.null(bio) && long_fit_all$biomarker_type[bio$index] == "continuous" &&
-    isTRUE(attr(dens, "monte_carlo")) && n_v > n_exact
+    isTRUE(attr(dens, "costly")) && n_v > n_exact
   if (!interpolate) {
     log_dens <- dens(mu, y_cols, lower_cols, upper_cols)
   } else {
