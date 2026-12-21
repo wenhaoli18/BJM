@@ -211,16 +211,23 @@ test_that("a synthetic patient can be drawn from a fit with an ordinal biomarker
   expect_true(all(is.na(sims$albumin_cat[!before_event])))
 })
 
-test_that("event times are spread within their interval rather than rounded to its midpoint", {
-  sims <- simulate_fx(prediction_time = 5, times = 6, n_sim = 4000, bandcount2 = 20,
+test_that("event times are drawn within their interval rather than rounded to its midpoint", {
+  n <- 4000
+  sims <- simulate_fx(prediction_time = 5, times = 6, n_sim = n, bandcount2 = 20,
                       max_event_time = Inf, seed = 1)
   ### a coarse grid used to bias this by the mass of the interval straddling 7
   risk <- predictRisk(fx$data_predict_all, fx$long_fit_all, fx$survival_fit_all,
                       prediction_time = 5, horizon = 2, time_variable = "year",
                       fx$survival_variable_all, fx$survival_trans_function,
                       bandcount1 = 40, bandcount2 = 20)
-  expect_equal(mean(sims$event_time <= 7), unname(risk$risk_prob_1 + risk$risk_prob_2), tolerance = 0.02)
-  expect_gt(length(unique(sims$event_time)), 1000)
+  p <- unname(risk$risk_prob_1 + risk$risk_prob_2)
+  expect_equal(mean(sims$event_time <= 7), p, tolerance = 4 * sqrt(p * (1 - p) / n) / p)
+  ### from the survival sub-model: within the follow-up, its event times (a
+  ### draw uniform over the interval could fall between them)
+  bh <- survival::basehaz(fx$survival_fit_all$coxph_fit, centered = FALSE)
+  within <- sims$event_time[sims$event_time <= max(bh$time)]
+  expect_gt(length(within), n / 2)
+  expect_true(all(within %in% bh$time[diff(c(0, bh$hazard)) > 0]))
 })
 
 test_that("plot() draws simulated trajectories and event incidence", {

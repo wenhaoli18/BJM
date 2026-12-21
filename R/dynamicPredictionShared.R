@@ -129,11 +129,17 @@ check_response_columns <- function(data_predict_all, response_names) {
 #' patient keeps one row of each biomarker's data, as above, and the
 #' warning says that their prediction uses their covariates alone.
 #'
+#' @param survival_fit_all Optional: the survival sub-model, so that with
+#'   \code{keep_unmeasured = TRUE} a patient whose survival covariates are
+#'   missing too is not said to be predicted from their covariates: they
+#'   get no prediction, and \code{warn_missing_survival_covariates()} says
+#'   so.
 #' @return \code{data_predict_all}, filtered per element.
 #' @keywords internal
 drop_missing_longitudinal <- function(data_predict_all, long_fit_all, survival_variable,
                                        survival_variable_all, no_measurement_ok = FALSE,
-                                       n_other = 0, keep_unmeasured = FALSE) {
+                                       n_other = 0, keep_unmeasured = FALSE,
+                                       survival_fit_all = NULL) {
   id <- as.character(nlme::splitFormula(long_fit_all$long_sub_random[[1]], "|")[[2]])[2]
   response_names <- longitudinal_response_names(long_fit_all)
   ids_of <- function(d) as.character(d[[id]])
@@ -147,7 +153,9 @@ drop_missing_longitudinal <- function(data_predict_all, long_fit_all, survival_v
     vars <- unique(c(all.vars(long_fit_all$long_sub_fixed[[i]]),
                      all.vars(long_fit_all$long_sub_random[[i]]), id))
     vars <- setdiff(vars, c(survival_variable, unlist(survival_variable_all)))
-    vars <- intersect(vars, names(d))
+    ### a missing column used to surface later as "object 'x' not found"
+    assert_vars_in_data(vars, d, sprintf("long_sub_fixed/long_sub_random of biomarker %d", i),
+                        sprintf("data_predict_all[[%d]]", i))
     list(complete = rowSums(is.na(d[vars])) == 0,
          covariates = rowSums(is.na(d[setdiff(vars, response_names[i])])) == 0)
   })
@@ -196,6 +204,10 @@ drop_missing_longitudinal <- function(data_predict_all, long_fit_all, survival_v
       paste(no_first, collapse = ", ")), call. = FALSE)
   }
   covariates_only <- if (keep_unmeasured) setdiff(unmeasured, no_first) else character(0)
+  if (length(covariates_only) > 0 && !is.null(survival_fit_all)) {
+    covariates_only <- setdiff(covariates_only,
+                               missing_survival_covariates(data_predict_all, long_fit_all, survival_fit_all)$ids)
+  }
   if (length(covariates_only) > 0) {
     warning(sprintf(paste0(
       "Patient(s) %s have no biomarker measurement up to prediction_time; their prediction ",
@@ -306,10 +318,18 @@ prepare_risk_data <- function(data_predict_all, long_fit_all, survival_fit_all, 
   no_measurement <- setdiff(input_ids, ids_of(data))
 
   if (length(no_measurement) > 0) {
-    warning(sprintf(paste0(
-      "Patient(s) %s have no biomarker measurement up to prediction_time; their risk is ",
-      "predicted from the survival sub-model alone, given their covariates."),
-      paste(no_measurement, collapse = ", ")), call. = FALSE)
+    ### (a patient whose survival covariates are missing too gets NA; see
+    ### warn_missing_survival_covariates() below)
+    no_covariates <- missing_survival_covariates(
+      lapply(input, function(d) d[as.character(d[[id]]) %in% no_measurement, , drop = FALSE]),
+      long_fit_all, survival_fit_all)$ids
+    from_survival <- setdiff(no_measurement, no_covariates)
+    if (length(from_survival) > 0) {
+      warning(sprintf(paste0(
+        "Patient(s) %s have no biomarker measurement up to prediction_time; their risk is ",
+        "predicted from the survival sub-model alone, given their covariates."),
+        paste(from_survival, collapse = ", ")), call. = FALSE)
+    }
     last_visit <- vapply(no_measurement, function(p) {
       t <- unlist(lapply(input, function(d) d[[time_variable]][as.character(d[[id]]) == p]))
       t <- t[!is.na(t) & t <= prediction_time + 1e-8]
@@ -332,10 +352,60 @@ prepare_risk_data <- function(data_predict_all, long_fit_all, survival_fit_all, 
       }
     }
   }
-  lapply(data, function(d) {
+  data <- lapply(data, function(d) {
     d[[row_key]] <- NULL
     d
   })
+  warn_missing_survival_covariates(data, long_fit_all, survival_fit_all)
+  data
+}
+
+#' Patients whose survival covariates are missing
+#'
+#' @description The covariates of the survival sub-model (and, with
+#' competing risks, of the event-type model) are read from each patient's
+#' first row of \code{data_predict_all[[1]]}. A missing value there leaves
+#' the patient without a prediction (\code{NA}), whatever their
+#' measurements. \code{warn_missing_survival_covariates()} says so: a
+#' patient whose only covariate rows also lacked a covariate of the
+#' longitudinal sub-model used to be reported as "predicted from the
+#' survival sub-model alone" and then got \code{NA} without explanation.
+#' @return \code{missing_survival_covariates()}: a list with \code{ids} (the
+#'   patients, as character) and \code{vars} (the covariates missing for
+#'   them).
+#' @keywords internal
+missing_survival_covariates <- function(data_predict_all, long_fit_all, survival_fit_all) {
+  id <- as.character(nlme::splitFormula(long_fit_all$long_sub_random[[1]], "|")[[2]])[2]
+  d <- data_predict_all[[1]]
+  d <- d[!duplicated(d[[id]]), , drop = FALSE]
+  none <- list(ids = character(0), vars = character(0))
+  if (nrow(d) == 0) return(none)
+  vars <- if (is_interval_censored(survival_fit_all)) all.vars(survival_fit_all$ic_fit$terms) else
+    all.vars(stats::delete.response(stats::terms(survival_fit_all$coxph_fit)))
+  bad <- is.na(survival_lp(survival_fit_all, d))
+  if (!is.null(survival_fit_all$glm_fit)) {
+    cr_vars <- setdiff(all.vars(stats::delete.response(stats::terms(survival_fit_all$glm_fit))),
+                       survival_time_variable(survival_fit_all))
+    cr_vars <- intersect(cr_vars, names(d))
+    bad <- bad | rowSums(is.na(d[cr_vars])) > 0
+    vars <- c(vars, cr_vars)
+  }
+  if (!any(bad)) return(none)
+  vars <- intersect(unique(vars), names(d))
+  list(ids = as.character(d[[id]][bad]),
+       vars = vars[colSums(is.na(d[bad, vars, drop = FALSE])) > 0])
+}
+
+#' @rdname missing_survival_covariates
+warn_missing_survival_covariates <- function(data_predict_all, long_fit_all, survival_fit_all) {
+  m <- missing_survival_covariates(data_predict_all, long_fit_all, survival_fit_all)
+  if (length(m$ids) > 0) {
+    warning(sprintf(paste0(
+      "Patient(s) %s have a missing value of a covariate of the survival sub-model (%s) in their first ",
+      "row of data_predict_all[[1]], so no prediction can be made for them (NA)."),
+      paste(m$ids, collapse = ", "), paste(m$vars, collapse = ", ")), call. = FALSE)
+  }
+  invisible(m$ids)
 }
 
 #' Separate the patients \code{prepare_risk_data()} found without measurements
@@ -489,12 +559,15 @@ subset_at_risk <- function(data_predict_all, survival_variable, prediction_time,
 #' @param warn_prob Warn when, without an event-time cap in the sub-models,
 #'   the bound leaves more than this conditional survival probability to the
 #'   open cell beyond it for some patient.
+#' @param setup Optional: \code{conditional_survival_setup()} for the
+#'   patients, if already computed.
 #' @return A single number.
 #' @keywords internal
 integration_upper_bound <- function(data_predict_all, long_fit_all, survival_fit_all,
                                     prediction_time, min_upper = prediction_time,
-                                    tail_prob = 1e-4, max_multiple = 20, warn_prob = 0.01) {
-  setup <- conditional_survival_setup(data_predict_all, long_fit_all, survival_fit_all)
+                                    tail_prob = 1e-4, max_multiple = 20, warn_prob = 0.01,
+                                    setup = NULL) {
+  if (is.null(setup)) setup <- conditional_survival_setup(data_predict_all, long_fit_all, survival_fit_all)
   needed <- unlist(lapply(setup$groups, function(g)
     tail_time(g$cum_basehaz, setup$lp[g$patients], prediction_time, tail_prob,
               frailty_params_subset(setup$frailty, g$patients))))
@@ -651,7 +724,8 @@ tail_time <- function(cum_basehaz, lp, s, tail_prob, frailty = NULL) {
 #' as \code{bandcount2} grows. The first interval starts exactly at
 #' \code{prediction_time}; the previous equally spaced grid started half an
 #' interval earlier, counting mass from before the prediction time. Each
-#' grid point is its interval's midpoint.
+#' grid point is its interval's mean event time under the survival
+#' sub-model (see \code{cell_centers()}).
 #'
 #' After those intervals comes one more, open cell, from \code{upper_bound}
 #' to infinity, holding the rest of the survival probability, \eqn{S(u \mid
@@ -660,19 +734,23 @@ tail_time <- function(cum_basehaz, lp, s, tail_prob, frailty = NULL) {
 #' It used to be left out, so every integral over the grid stopped at
 #' \eqn{u}.
 #'
+#' @param setup Optional: \code{conditional_survival_setup()} for the
+#'   patients, if already computed.
 #' @return A list with \code{predict.time.infinity} (the grid points, one per
 #' cell), \code{predict.time.infinity.1} (the cell edges, the last one
 #' \code{Inf}), and \code{S_T_all_infinity} (each cell's survival
 #' probability, one column per patient).
 #' @keywords internal
 prepare_infinity_grid <- function(data_predict_all, long_fit_all, survival_fit_all,
-                                   prediction_time, upper_bound, bandcount2) {
+                                   prediction_time, upper_bound, bandcount2, setup = NULL) {
   n_intervals <- bandcount2 + 1
+  if (is.null(setup)) setup <- conditional_survival_setup(data_predict_all, long_fit_all, survival_fit_all)
   edges <- equal_mass_edges(data_predict_all, long_fit_all, survival_fit_all,
-                            prediction_time, upper_bound, n_intervals)
+                            prediction_time, upper_bound, n_intervals, setup = setup)
   S_edges <- marginal_survival(data_predict_all, long_fit_all, survival_fit_all, l_i = edges)
   predict.time.infinity.1 = c(edges, Inf)
-  predict.time.infinity = cell_points(predict.time.infinity.1)
+  predict.time.infinity = cell_centers(data_predict_all, long_fit_all, survival_fit_all,
+                                       predict.time.infinity.1, setup = setup)
   S_T_all_infinity = rbind(-diff(S_edges), S_edges[length(edges), , drop = FALSE])
 
   list(predict.time.infinity = predict.time.infinity,
@@ -691,6 +769,72 @@ prepare_infinity_grid <- function(data_predict_all, long_fit_all, survival_fit_a
 #' @keywords internal
 cell_points <- function(edges, lower = edges[-length(edges)], upper = edges[-1]) {
   ifelse(is.finite(upper), (lower + upper) / 2, lower)
+}
+
+#' Event times the cells of an event-time grid are evaluated at
+#'
+#' @description The integrals over the event time weight the sub-models,
+#' evaluated at one event time per cell, by the survival sub-model's
+#' probability of the cell. That time is the cell's mean event time under
+#' the survival sub-model: the at-risk patients' distributions given
+#' survival to the grid's first edge, averaged over the patients (the EM
+#' places its cells the same way, see \code{censored_cells()}). Within the
+#' follow-up the Breslow baseline is a step function, so all of a cell's
+#' probability sits at the event times in it, and a cell holding one event
+#' time is evaluated exactly there. The midpoints used before
+#' (\code{cell_points()}) could lie far from them: the cell holding the last
+#' event time also spanned the stretch without events from it to the last
+#' follow-up time, and as its edges are set by probability (see
+#' \code{equal_mass_edges()}) it did not get narrower as the grid was
+#' refined, so the integrals did not converge. In \code{pbc3} a risk was off
+#' by up to 0.3\%, and by up to 3\% (0.014) with the events after year 7
+#' taken as censored. A cell without probability keeps its midpoint, and
+#' the open cell beyond the grid (an upper edge of \code{Inf}) its lower
+#' edge.
+#' @param data_predict_all,long_fit_all,survival_fit_all The patients and
+#'   sub-models, as for \code{conditional_survival_setup()}.
+#' @param edges Increasing cell edges, the last possibly \code{Inf}.
+#' @param setup Optional: \code{conditional_survival_setup()} for them,
+#'   if already computed.
+#' @param n_fine Points of the fine grid beyond the baseline table, where
+#'   the extrapolated baseline spreads the probability out.
+#' @return One event time per cell.
+#' @keywords internal
+cell_centers <- function(data_predict_all, long_fit_all, survival_fit_all, edges, setup = NULL,
+                         n_fine = 1000) {
+  points <- cell_points(edges)
+  last <- max(c(0, which(is.finite(edges[-1]))))
+  if (last == 0 || edges[last + 1] <= edges[1]) return(points)
+  from <- edges[1]
+  hi <- edges[last + 1]
+  if (is.null(setup)) setup <- conditional_survival_setup(data_predict_all, long_fit_all, survival_fit_all)
+  num <- den <- numeric(length(edges) - 1)
+  for (g in setup$groups) {
+    usable <- is.finite(setup$lp[g$patients])
+    if (!any(usable)) next
+    r <- exp(setup$lp[g$patients][usable])
+    frail <- frailty_params_subset(setup$frailty, g$patients[usable])
+    cbh <- g$cum_basehaz[order(g$cum_basehaz$time), c("hazard", "time")]
+    t_last <- cbh$time[nrow(cbh)]
+    jumps <- cbh$time[c(cbh$hazard[1] > 0, diff(cbh$hazard) > 0)]
+    ### every jump of the table is among the points t, so the probability of
+    ### (t[m - 1], t[m]] sits at t[m]; beyond the table the extrapolated
+    ### baseline spreads it out, and a fine grid's midpoints stand in for it
+    t <- sort(unique(c(edges[seq_len(last + 1)], jumps[jumps > from & jumps < hi],
+                       if (hi > t_last) seq(max(from, t_last), hi, length.out = n_fine + 1))))
+    H <- cumulative_baseline_at(cbh, t)
+    surv <- rowSums(frailty_survival(outer(pmax(H - H[1], 0), r), frail$shape, frail$rate + H[1] * r))
+    mass <- pmax(-diff(surv), 0)
+    right <- t[-1]
+    at <- ifelse(right <= t_last, right, (right + t[-length(t)]) / 2)
+    sums <- rowsum(cbind(at * mass, mass), findInterval(right, edges, left.open = TRUE))
+    k <- as.integer(rownames(sums))
+    num[k] <- num[k] + sums[, 1]
+    den[k] <- den[k] + sums[, 2]
+  }
+  has_mass <- den > 0
+  points[has_mass] <- num[has_mass] / den[has_mass]
+  points
 }
 
 #' Event times drawn beyond the end of the event-time grid
@@ -727,6 +871,51 @@ draw_beyond_grid <- function(setup, patient, n, upper_bound, z = NULL) {
   invert_cum_basehaz(g$cum_basehaz, (H_u + stats::rexp(n) / z) / r)
 }
 
+#' Event times drawn within cells of the event-time grid
+#'
+#' @description For draws that fell in finite cells \eqn{(a, b]} of the
+#' event-time grid: event times from the survival sub-model given
+#' \eqn{a < T \le b}. The baseline cumulative hazard is inverted
+#' (\code{invert_cum_basehaz()}) at a draw from its distribution between
+#' \eqn{H_0(a)} and \eqn{H_0(b)}. Within the follow-up the Breslow
+#' baseline is a step function, so the draws are the cell's event times,
+#' each with its probability; beyond it they are spread over the cell by the
+#' extrapolated baseline. They used to be uniform over the cell, which put
+#' some in a stretch without events (e.g. from the last event time to the
+#' last follow-up time), where the survival sub-model has none. With a
+#' frailty, the draws are given \code{z} (one per draw) or else averaged
+#' over the patient's frailty distribution (see \code{frailty_params()}).
+#' A cell without probability gives a uniform draw over it.
+#' @param setup Output of \code{conditional_survival_setup()}.
+#' @param patient The patient's index in \code{setup$lp}.
+#' @param lower,upper The cells' edges, one pair per draw (finite).
+#' @param z Optional frailty values, one per draw.
+#' @return One event time per draw.
+#' @keywords internal
+draw_within_cells <- function(setup, patient, lower, upper, z = NULL) {
+  u <- stats::runif(length(lower))
+  uniform <- lower + u * (upper - lower)
+  g <- Find(function(g) patient %in% g$patients, setup$groups)
+  r <- exp(setup$lp[patient])
+  if (length(lower) == 0 || is.null(g) || !is.finite(r)) return(uniform)
+  H_lo <- cumulative_baseline_at(g$cum_basehaz, lower)
+  H_hi <- cumulative_baseline_at(g$cum_basehaz, upper)
+  frail <- frailty_params_subset(setup$frailty, patient)
+  if (is.null(frail) || !is.null(z)) {
+    ### the cumulative hazard given T > a: exponential with rate r z
+    rz <- r * (if (is.null(z)) 1 else z)
+    q <- -expm1(-rz * (H_hi - H_lo))
+    h <- H_lo - log1p(-u * q) / rz
+  } else {
+    ### averaged over the gamma frailty: Lomax given T > a
+    B <- frail$rate + r * H_lo
+    q <- -expm1(-frail$shape * log1p(r * (H_hi - H_lo) / B))
+    h <- H_lo + B / r * expm1(-log1p(-u * q) / frail$shape)
+  }
+  t <- invert_cum_basehaz(g$cum_basehaz, h)
+  ifelse(is.finite(q) & q > 0 & is.finite(t), pmin(pmax(t, lower), upper), uniform)
+}
+
 #' Interval edges holding equal conditional survival mass
 #'
 #' @description Helper for \code{prepare_infinity_grid()}: \code{n_intervals
@@ -735,12 +924,14 @@ draw_beyond_grid <- function(setup, patient, n, upper_bound, z = NULL) {
 #' by the same amount across every interval. Falls back to equally spaced
 #' edges if no patient has a usable linear predictor.
 #'
+#' @param setup Optional: \code{conditional_survival_setup()} for the
+#'   patients, if already computed.
 #' @return A strictly increasing numeric vector of length \code{n_intervals + 1}.
 #' @keywords internal
 equal_mass_edges <- function(data_predict_all, long_fit_all, survival_fit_all,
-                             prediction_time, upper_bound, n_intervals) {
+                             prediction_time, upper_bound, n_intervals, setup = NULL) {
   uniform <- seq(prediction_time, upper_bound, length.out = n_intervals + 1)
-  setup <- conditional_survival_setup(data_predict_all, long_fit_all, survival_fit_all)
+  if (is.null(setup)) setup <- conditional_survival_setup(data_predict_all, long_fit_all, survival_fit_all)
   fine <- seq(prediction_time, upper_bound, length.out = max(2000, 20 * n_intervals))
   surv_sum <- 0
   n_used <- 0
@@ -942,6 +1133,7 @@ auto_tune_bandcount <- function(predict_fun, args, auto_names, tol = 0.01, max_r
       if (grepl("have no non-missing measurement", conditionMessage(w), fixed = TRUE) ||
           grepl("have no biomarker measurement up to", conditionMessage(w), fixed = TRUE) ||
           grepl("have no row in data_predict_all[[1]]", conditionMessage(w), fixed = TRUE) ||
+          grepl("a missing value of a covariate of the survival sub-model", conditionMessage(w), fixed = TRUE) ||
           grepl("was fit with the frailty of a survival sub-model", conditionMessage(w), fixed = TRUE)) {
         invokeRestart("muffleWarning")
       }
@@ -1065,10 +1257,11 @@ auto_tune_marker_bandcount3 <- function(shared, bio_i, long_fit_all, survival_fi
 #' @param n Grid intervals per patient.
 #' @return \code{NULL}, or a list with \code{last_visit} (\eqn{V}, one per
 #'   patient), \code{mids} and \code{S} (\code{n} x patients matrices of
-#'   interval midpoints and probabilities; zero probability for a patient
-#'   with \eqn{V = s}), and \code{eval(fun)}, which calls \code{fun(data_j,
-#'   l_i)} once per patient with a gap (\code{data_j} the patient's rows,
-#'   \code{l_i} their midpoints) and binds the resulting one-column results
+#'   the times the intervals are evaluated at, their mean event times (see
+#'   \code{cell_centers()}), and their probabilities; zero probability for a
+#'   patient with \eqn{V = s}), and \code{eval(fun)}, which calls
+#'   \code{fun(data_j, l_i)} once per patient with a gap (\code{data_j} the
+#'   patient's rows, \code{l_i} those times) and binds the resulting one-column results
 #'   into an \code{n} x patients matrix (filled with \code{fill}, \code{-Inf}
 #'   by default for log densities, for patients without a gap). \code{fun}
 #'   may also return a (nested) list of such columns, in which case
@@ -1106,7 +1299,7 @@ interval_gap_grid <- function(data_predict_all, long_fit_all, survival_fit_all,
   S <- matrix(0, n, P)
   for (j in which(has_gap)) {
     edges <- seq(last_visit[j], prediction_time, length.out = n + 1)
-    mids[, j] <- (edges[-1] + edges[-(n + 1)]) / 2
+    mids[, j] <- cell_centers(patient_data(j), long_fit_all, survival_fit_all, edges)
     S[, j] <- marginalT(patient_data(j), long_fit_all, survival_fit_all, l_i = edges)[, 1]
   }
   eval_gap <- function(fun, fill = -Inf) {

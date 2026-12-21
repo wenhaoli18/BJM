@@ -268,3 +268,26 @@ test_that("n_cores gives the same predictions, which do not depend on the caller
   expect_identical(bio(2), bio(1))
   expect_error(pr(0), "n_cores")
 })
+
+test_that("a character covariate of an ordinal biomarker predicts for a single patient", {
+  skip_on_cran()
+  skip_if_ordinal()
+  data(pbc3, envir = environment())
+  d <- pbc3
+  breaks <- stats::quantile(d$albumin[d$status3 == 1], c(0, 1 / 3, 2 / 3, 1), na.rm = TRUE)
+  d$albumin_cat <- cut(d$albumin, breaks = breaks, include.lowest = TRUE,
+                       labels = c("low", "mid", "high"), ordered_result = TRUE)
+  d$sexc <- ifelse(d$sex == 1, "F", "M")
+  surv <- survivalSub(d[!duplicated(d$id), ], Surv(years, status3) ~ age + sexc, NULL)
+  fit <- longitudinalSub(d[d$status3 == 1, ], albumin_cat ~ year + age + sexc + years, ~ 1 | id)
+  one <- d[d$id == d$id[d$sexc == "F"][1] & d$year <= 1, ]
+  one$years <- NA
+  # the patient's rows hold one value of sexc: its design used to be built
+  # without the training levels and failed with "contrasts can be applied
+  # only to factors with 2 or more levels"
+  as_char <- predictRisk(list(one), fit, surv, 1, 1, "year", NULL, NULL, bandcount1 = 6, bandcount2 = 12)
+  one$sexc <- factor(one$sexc, levels = c("F", "M"))
+  as_factor <- predictRisk(list(one), fit, surv, 1, 1, "year", NULL, NULL, bandcount1 = 6, bandcount2 = 12)
+  expect_true(is.finite(as_char$risk_prob_1))
+  expect_equal(as_char$risk_prob_1, as_factor$risk_prob_1)
+})

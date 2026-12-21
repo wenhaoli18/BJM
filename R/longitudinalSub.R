@@ -615,7 +615,12 @@ model_vars <- function(fixed_formula, random_formula) {
 #' @return A named list of factor levels, as from \code{.getXlevels()}.
 #' @keywords internal
 training_xlevels <- function(terms_model, data, fixed_formula) {
-  mf <- model.frame(terms_model, data[, all.vars(fixed_formula), drop = FALSE], na.action = na.omit)
+  ### lme() drops unused factor levels, and its contrasts have a row per
+  ### level it kept: a level with no rows (e.g. left over from subsetting)
+  ### made the design built with these levels fail with "wrong number of
+  ### contrast matrix rows"
+  mf <- model.frame(terms_model, data[, all.vars(fixed_formula), drop = FALSE], na.action = na.omit,
+                    drop.unused.levels = TRUE)
   .getXlevels(terms_model, mf)
 }
 

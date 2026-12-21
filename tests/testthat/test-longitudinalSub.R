@@ -213,3 +213,19 @@ test_that("subjects are matched by id across biomarkers when ids are not 1..n", 
   relabelled <- longitudinalSub(d, fixed, random)
   expect_equal(unname(relabelled$Sigma_fit), unname(ref$Sigma_fit))
 })
+
+test_that("a factor covariate with an unused level fits and predicts as without it", {
+  data(pbc3, envir = environment())
+  d <- pbc3[pbc3$status3 == 1, ]
+  d$group <- factor(d$sex, levels = c(0, 1, 2))
+  # lme() drops the unused level; the design used to keep it and fail with
+  # "wrong number of contrast matrix rows"
+  fit <- longitudinalSub(d, serBilir ~ year + age + group + years, ~ year | id)
+  ref <- longitudinalSub(transform(d, group = factor(sex)), serBilir ~ year + age + group + years, ~ year | id)
+  expect_equal(fit$xlevels[[1]]$group, c("0", "1"))
+  expect_equal(fit$Sigma_fit, ref$Sigma_fit)
+  one <- d[d$id == d$id[1] & d$year <= 2, ]
+  expect_equal(conditionalYT(list(one), fit, l_i = c(3, 6), "years", "year", NULL, NULL),
+               conditionalYT(list(transform(one, group = factor(sex))), ref, l_i = c(3, 6), "years", "year",
+                             NULL, NULL))
+})

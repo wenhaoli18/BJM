@@ -50,6 +50,8 @@ conditionalDT = function(data_predict_all, long_fit_all, survival_fit_all, l_i){
   ### evaluated at min(t, cap); see cap_event_time()
   l_i <- cap_event_time(l_i, glm_fit$event_time_cap)
   rhs_cr = stats::delete.response(stats::terms(glm_fit))
+  assert_vars_in_data(setdiff(all.vars(rhs_cr), survival_variable), data.surv, "form_conditional_cr",
+                      "the data (data_predict_all[[1]])")
   n_patients <- nrow(data.surv)
   design_at <- function(d) {
     ### na.pass keeps one row per patient: a missing covariate should give

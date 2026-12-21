@@ -133,13 +133,21 @@ cumulative_baseline_at <- function(cum_basehaz, l_i) {
 #' @description The constant hazard \code{cumulative_baseline_at()} uses
 #' past the last tabulated time: the slope of the least-squares line through
 #' the whole table, or 0 if that slope is negative or undefined (a table with
-#' a single time), so the cumulative hazard never decreases.
+#' a single time), so the cumulative hazard never decreases. It is computed
+#' in closed form; it used to call \code{lm()}, which, as this runs for every
+#' evaluation of the baseline past its table, took a good part of the time
+#' of the event-time draws.
 #'
 #' @param cum_basehaz A data frame with columns \code{hazard} and \code{time},
 #'   ordered by time.
 #' @return A single non-negative number.
 #' @keywords internal
 extrapolation_slope <- function(cum_basehaz) {
-  slope <- if (nrow(cum_basehaz) < 2) NA_real_ else stats::coef(lm(hazard ~ time, cum_basehaz))[[2]]
+  ok <- !is.na(cum_basehaz$time) & !is.na(cum_basehaz$hazard)
+  x <- cum_basehaz$time[ok]
+  y <- cum_basehaz$hazard[ok]
+  xc <- x - mean(x)
+  sxx <- sum(xc^2)
+  slope <- if (length(x) < 2 || !(sxx > 0)) NA_real_ else sum(xc * (y - mean(y))) / sxx
   if (is.na(slope) || slope < 0) 0 else slope
 }

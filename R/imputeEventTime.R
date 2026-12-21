@@ -370,7 +370,9 @@ pool_event_type_fit <- function(survival_fit_all_list) {
 #' \code{n_grid} intervals tiling \eqn{(L, R]} (\code{conditionalYT()}),
 #' times the survival model's probability of each grid interval
 #' (\code{marginalT()}); an interval is drawn with those weights and
-#' \eqn{T} uniformly within it. A right-censored subject (\eqn{R = \infty})
+#' \eqn{T} from the survival model within it (\code{draw_within_cells()};
+#' it used to be uniform over the interval, which could put it where the
+#' Breslow baseline has no event time). A right-censored subject (\eqn{R = \infty})
 #' uses the same equal-probability grid from \eqn{L} out to the survival
 #' model's tail as \code{predictRisk()}, with its open last cell: a draw
 #' there is set to the cell's lower edge, where its density was evaluated
@@ -453,8 +455,11 @@ imputeEventTime <- function(data_fit_all, long_fit_all, survival_fit_all, bounds
     }
     cell <- (k - 1) %% nrow(tw$log_w) + 1
     if (has_cr) out_D[j, ] <- tw$types[(k - 1) %/% nrow(tw$log_w) + 1]
+    lower <- tw$edges[cell]
     upper <- tw$edges[cell + 1]
-    out[j, ] <- stats::runif(n_draws, tw$edges[cell], ifelse(is.finite(upper), upper, tw$edges[cell]))
+    inside <- is.finite(upper)
+    out[j, ] <- lower
+    if (any(inside)) out[j, inside] <- draw_within_cells(tw$setup, 1, lower[inside], upper[inside])
   }
   res <- if (n_draws == 1) stats::setNames(out[, 1], bounds$id) else out
   if (has_cr) attr(res, "event_type") <- if (n_draws == 1) stats::setNames(out_D[, 1], bounds$id) else out_D
@@ -474,30 +479,37 @@ imputeEventTime <- function(data_fit_all, long_fit_all, survival_fit_all, bounds
 #' @param edges Optional cell edges for a finite \eqn{(L, R]}, in place of
 #'   \code{n_grid} equal cells.
 #' @return A list with \code{edges}, \code{mass} (the survival model's cell
-#'   probabilities), \code{log_w} (cells x types) and \code{types}.
+#'   probabilities), \code{log_w} (cells x types), \code{types} and
+#'   \code{setup} (\code{conditional_survival_setup()} for the subject).
+#'   The sub-models are evaluated at each cell's mean event time
+#'   (\code{cell_centers()}).
 #' @keywords internal
 subject_time_weights <- function(data_j, use_y, long_fit_all, survival_fit_all, L, R, D,
                                  time_variable, survival_variable_all, survival_trans_function,
                                  n_grid, conditionalYT_fun = conditionalYT,
                                  conditionalYDT_fun = conditionalYDT, edges = NULL) {
   survival_variable <- survival_time_variable(survival_fit_all)
+  setup <- conditional_survival_setup(data_j, long_fit_all, survival_fit_all)
   if (is.finite(R)) {
     if (is.null(edges)) edges <- seq(L, R, length.out = n_grid + 1)
     mass <- marginalT(data_j, long_fit_all, survival_fit_all, l_i = edges)[, 1]
+    mids <- cell_centers(data_j, long_fit_all, survival_fit_all, edges, setup = setup)
   } else {
-    upper <- integration_upper_bound(data_j, long_fit_all, survival_fit_all, L, min_upper = L)
-    grid <- prepare_infinity_grid(data_j, long_fit_all, survival_fit_all, L, upper, n_grid - 1)
+    upper <- integration_upper_bound(data_j, long_fit_all, survival_fit_all, L, min_upper = L,
+                                     setup = setup)
+    grid <- prepare_infinity_grid(data_j, long_fit_all, survival_fit_all, L, upper, n_grid - 1,
+                                  setup = setup)
     edges <- grid$predict.time.infinity.1
     mass <- grid$S_T_all_infinity[, 1]
+    mids <- grid$predict.time.infinity
   }
-  mids <- cell_points(edges)
   log_mass <- log(pmax(mass, 0))
   if (is.null(survival_fit_all$glm_fit)) {
     log_f <- if (use_y) {
       conditionalYT_fun(data_j, long_fit_all, l_i = mids, survival_variable, time_variable,
                         survival_variable_all, survival_trans_function)[[1]][, 1]
     } else rep(0, length(mids))
-    return(list(edges = edges, mass = mass, log_w = cbind(log_f + log_mass), types = NA))
+    return(list(edges = edges, mass = mass, log_w = cbind(log_f + log_mass), types = NA, setup = setup))
   }
   # weight by P(D = d | T) and use f(Y | T, D = d)
   types <- if (is.null(D) || is.na(D)) c(0, 1) else D
@@ -509,7 +521,7 @@ subject_time_weights <- function(data_j, use_y, long_fit_all, survival_fit_all, 
   log_w <- vapply(types, function(d) {
     (if (use_y) f_YD[[d + 1]][, 1] else 0) + log(pmax(p_D[[d + 1]][, 1], 0)) + log_mass
   }, numeric(length(mids)))
-  list(edges = edges, mass = mass, log_w = matrix(log_w, length(mids)), types = types)
+  list(edges = edges, mass = mass, log_w = matrix(log_w, length(mids)), types = types, setup = setup)
 }
 
 #' Interval endpoints per subject

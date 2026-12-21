@@ -27,7 +27,10 @@ subject_time_weights(
 }
 \value{
 A list with \code{edges}, \code{mass} (the survival model's cell
-probabilities), \code{log_w} (cells x types) and \code{types}.
+probabilities), \code{log_w} (cells x types), \code{types} and
+\code{setup} (\code{conditional_survival_setup()} for the subject).
+The sub-models are evaluated at each cell's mean event time
+(\code{cell_centers()}).
 }
 \description{
 \eqn{\log [f(Y \mid T, D) P(D \mid T) P(T \in \text{cell})]}

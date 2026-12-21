@@ -731,12 +731,17 @@ longitudinalSubCopula <- function(data_fit_all, long_sub_fixed, long_sub_random,
                                           contrasts.arg = lfit[[m]]$contrasts))
     } else {
       lfit[[m]] <- fit_marginal_ordinal(long_sub_fixed[[m]], long_sub_random[[m]], data.fit.one)
+      ### levels from the full fitting data, as for a continuous biomarker:
+      ### prediction rebuilds the design from one patient's rows, where a
+      ### character covariate (or a factor holding only its own level) had a
+      ### single level and model.matrix() failed
+      xlevels[[m]]  <- training_xlevels(stats::terms(long_sub_fixed[[m]]), data.fit.one, long_sub_fixed[[m]])
 
       data.fit.one <- data.fit.one[!as.logical(rowSums(data.frame(is.na(data.fit.one[model_vars(long_sub_fixed[[m]], long_sub_random[[m]])])))), ]
       data.fit.one <- data.fit.one[unlist(data.fit.one[id]) %in% unlist(all_biomarker_num), ]
 
-      mf.fixed[[m]] <- model.frame(stats::terms(long_sub_fixed[[m]]), data.fit.one[, all.vars(long_sub_fixed[[m]])])
-      xlevels[[m]]  <- .getXlevels(stats::terms(long_sub_fixed[[m]]), mf.fixed[[m]])
+      mf.fixed[[m]] <- model.frame(stats::terms(long_sub_fixed[[m]]), data.fit.one[, all.vars(long_sub_fixed[[m]])],
+                                   xlev = xlevels[[m]])
       ### category codes (1..K), not the latent score: longitudinalSubVarCopula()
       ### integrates over the latent score within each category's thresholds.
       ### numbered by the categories clmm() actually fit (lfit$y.levels, to
@@ -747,7 +752,7 @@ longitudinalSubCopula <- function(data_fit_all, long_sub_fixed, long_sub_random,
       yik[[m]] <- by(y_codes, factor(data.fit.one[[id]]), as.vector)
 
       beta_names_m <- names(lfit[[m]]$beta)
-      full_mm <- model.matrix(long_sub_fixed[[m]], data.fit.one)
+      full_mm <- model.matrix(long_sub_fixed[[m]], mf.fixed[[m]])
       Xik[[m]] <- data.frame("id2" = factor(data.fit.one[[id]]), full_mm[, beta_names_m, drop = FALSE])
       thresholds[[m]] <- lfit[[m]]$alpha
     }

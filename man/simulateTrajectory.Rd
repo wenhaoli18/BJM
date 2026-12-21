@@ -111,10 +111,12 @@ The event time is drawn on the grid of \code{bandcount2} intervals that
 \code{\link{predictRisk}} integrates over (each holding about the same
 share of the conditional survival probability, with an extra edge at
 \code{max_event_time}): an interval is drawn with its posterior
-probability, the model is evaluated at its midpoint, and the event time
-reported is uniform within it, so that summaries of the drawn event times
-(e.g. the share before a given time) are not biased by rounding to the
-midpoints. The grid ends with an open interval holding the rest of the
+probability, the model is evaluated at the interval's mean event time
+under the survival sub-model, and the event time reported is drawn from
+the survival sub-model within the interval (one of the event times in it,
+within the follow-up of the data it was fit on), so that summaries of the
+drawn event times (e.g. the share before a given time) are not biased by
+rounding to a grid. The grid ends with an open interval holding the rest of the
 survival probability (see \code{\link{predictRisk}}); an event time
 drawn there lies beyond the last edge, and is drawn from the survival
 sub-model given that when \code{max_event_time} is later still.

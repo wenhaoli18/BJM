@@ -18,7 +18,8 @@ linked_setup(
   survival_variable,
   time_variable,
   survival_variable_all,
-  survival_trans_function
+  survival_trans_function,
+  points = NULL
 )
 
 linked_log_integrand(setup, q, j)
@@ -33,11 +34,15 @@ in its first data frame (the survival part).}
 
 \item{data_long}{Their biomarker measurements (complete rows).}
 
-\item{lower, upper}{The intervals' edges; an upper edge of \code{Inf} is
-the open cell beyond the grid (see \code{prepare_infinity_grid()}),
-evaluated at its lower edge.}
+\item{lower, upper}{The intervals' edges, tiling the grid (each lower edge
+the previous upper one); an upper edge of \code{Inf} is the open cell
+beyond the grid (see \code{prepare_infinity_grid()}).}
 
 \item{prediction_time}{The time the patients are known to be event-free to.}
+
+\item{points}{The event times the intervals are evaluated at; by default
+their mean event times (see \code{cell_centers()}), and for the open
+cell its lower edge.}
 
 \item{setup}{Output of \code{linked_setup()}.}
 

@@ -10,8 +10,13 @@ prepare_infinity_grid(
   survival_fit_all,
   prediction_time,
   upper_bound,
-  bandcount2
+  bandcount2,
+  setup = NULL
 )
+}
+\arguments{
+\item{setup}{Optional: \code{conditional_survival_setup()} for the
+patients, if already computed.}
 }
 \value{
 A list with \code{predict.time.infinity} (the grid points, one per
@@ -34,7 +39,8 @@ most of the grid where there is almost no mass and converge more slowly
 as \code{bandcount2} grows. The first interval starts exactly at
 \code{prediction_time}; the previous equally spaced grid started half an
 interval earlier, counting mass from before the prediction time. Each
-grid point is its interval's midpoint.
+grid point is its interval's mean event time under the survival
+sub-model (see \code{cell_centers()}).
 
 After those intervals comes one more, open cell, from \code{upper_bound}
 to infinity, holding the rest of the survival probability, \eqn{S(u \mid

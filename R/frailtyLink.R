@@ -589,21 +589,27 @@ frailty_link_nodes <- function(shape, rate, H_s, H_lo, H_hi, terms,
 #' @param data_predict_all Prediction data with every patient's covariates
 #'   in its first data frame (the survival part).
 #' @param data_long Their biomarker measurements (complete rows).
-#' @param lower,upper The intervals' edges; an upper edge of \code{Inf} is
-#'   the open cell beyond the grid (see \code{prepare_infinity_grid()}),
-#'   evaluated at its lower edge.
+#' @param lower,upper The intervals' edges, tiling the grid (each lower edge
+#'   the previous upper one); an upper edge of \code{Inf} is the open cell
+#'   beyond the grid (see \code{prepare_infinity_grid()}).
+#' @param points The event times the intervals are evaluated at; by default
+#'   their mean event times (see \code{cell_centers()}), and for the open
+#'   cell its lower edge.
 #' @param prediction_time The time the patients are known to be event-free to.
 #' @return A list with the pieces, one column per patient of
 #'   \code{data_predict_all[[1]]}.
 #' @keywords internal
 linked_setup <- function(data_predict_all, data_long, long_fit_all, survival_fit_all, lower, upper,
                          prediction_time, survival_variable, time_variable, survival_variable_all,
-                         survival_trans_function) {
+                         survival_trans_function, points = NULL) {
   has_cr <- length(survival_fit_all$form_conditional_cr) != 0
   event_type_variable <- if (has_cr) all.vars(survival_fit_all$form_conditional_cr[[2]]) else NULL
   K <- length(lower)
-  mids <- cell_points(lower = lower, upper = upper)
   setup <- conditional_survival_setup(data_predict_all, long_fit_all, survival_fit_all)
+  mids <- if (is.null(points)) {
+    stopifnot(K > 0, all(lower[-1] == upper[-K]))
+    cell_centers(data_predict_all, long_fit_all, survival_fit_all, c(lower, upper[K]), setup = setup)
+  } else points
   n <- length(setup$lp)
   H_lo <- H_hi <- matrix(NA_real_, K, n)
   H_s <- rep(NA_real_, n)
@@ -695,18 +701,20 @@ linked_masses <- function(setup) {
 #' sub-model fit with \code{longitudinalSub(frailty = )}: the posterior of the
 #' event time (and type) integrates over the patient's frailty jointly with
 #' the biomarkers, on the window grid (\code{edges_window}) and the grid
-#' beyond it (\code{edges_tail}).
+#' beyond it (\code{edges_tail}), whose cells are evaluated at \code{points}
+#' (those of \code{predictRisk()}).
 #' @return A list with \code{risk_prob_1} and \code{risk_prob_2} (\code{NULL}
 #'   without competing risks), named by patient.
 #' @keywords internal
 linked_risk <- function(data_predict_all, long_fit_all, survival_fit_all, edges_window, edges_tail,
-                        survival_variable, time_variable, survival_variable_all, survival_trans_function) {
+                        survival_variable, time_variable, survival_variable_all, survival_trans_function,
+                        points) {
   lower <- c(edges_window[-length(edges_window)], edges_tail[-length(edges_tail)])
   upper <- c(edges_window[-1], edges_tail[-1])
   in_window <- seq_along(lower) < length(edges_window)
   setup <- linked_setup(data_predict_all, data_predict_all, long_fit_all, survival_fit_all, lower, upper,
                         edges_window[1], survival_variable, time_variable, survival_variable_all,
-                        survival_trans_function)
+                        survival_trans_function, points = points)
   mass <- linked_masses(setup)
   total <- Reduce(`+`, lapply(mass, colSums))
   risk <- lapply(mass, function(m) {
@@ -722,9 +730,10 @@ linked_risk <- function(data_predict_all, long_fit_all, survival_fit_all, edges_
 #' patient of the open episode's event time and type and the patient's
 #' frailty, from their joint posterior given the earlier episodes and the
 #' open episode's biomarkers (see \code{linked_setup()}), on the event-time
-#' grid \code{simulateTrajectory()} uses (event time uniform within its
-#' interval; for the open cell beyond the grid, from the survival
-#' sub-model given the frailty, see \code{draw_beyond_grid()}). The later
+#' grid \code{simulateTrajectory()} uses (event time from the survival
+#' sub-model given the frailty, within its interval, see
+#' \code{draw_within_cells()}, or for the open cell beyond the grid, beyond
+#' it, see \code{draw_beyond_grid()}). The later
 #' episodes are then drawn given that frailty.
 #' @param pids The patients, in the order of the returned rows.
 #' @return A list of \code{length(pids) x n_sim} matrices: \code{event_time}
@@ -750,13 +759,13 @@ draw_open_linked <- function(data_predict, long_fit_all, survival_fit_all, predi
     complete_history_rows(data_list[[i]], i, long_fit_all, survival_variable,
                           c(event_type_variable, unlist(survival_variable_all))))
 
+  surv_setup <- conditional_survival_setup(data_list, long_fit_all, survival_fit_all)
   upper_bound <- integration_upper_bound(data_list, long_fit_all, survival_fit_all, prediction_time,
-                                         min_upper = prediction_time)
+                                         min_upper = prediction_time, setup = surv_setup)
   edges <- c(equal_mass_edges(data_list, long_fit_all, survival_fit_all, prediction_time, upper_bound,
-                              bandcount2 + 1), Inf)
+                              bandcount2 + 1, setup = surv_setup), Inf)
   lower <- edges[-length(edges)]
   upper <- edges[-1]
-  surv_setup <- conditional_survival_setup(data_list, long_fit_all, survival_fit_all)
   setup <- linked_setup(data_list, data_long, long_fit_all, survival_fit_all, lower, upper, prediction_time,
                         survival_variable, time_variable, survival_variable_all, survival_trans_function)
 
@@ -788,7 +797,9 @@ draw_open_linked <- function(data_predict, long_fit_all, survival_fit_all, predi
     q <- (cell %/% K) %% Q + 1L
     j <- cell %/% (K * Q) + 1L
     in_open <- !is.finite(upper[k])
-    out$event_time[row, ] <- stats::runif(n_sim, lower[k], ifelse(in_open, lower[k], upper[k]))
+    ### within its interval, from the survival sub-model given the frailty
+    out$event_time[row, !in_open] <- draw_within_cells(surv_setup, p, lower[k[!in_open]], upper[k[!in_open]],
+                                                       z = z[q[!in_open]])
     if (any(in_open)) {
       out$event_time[row, in_open] <- draw_beyond_grid(surv_setup, p, sum(in_open), upper_bound,
                                                        z = z[q[in_open]])

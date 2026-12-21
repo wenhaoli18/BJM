@@ -231,18 +231,20 @@ test_that("linked_long_terms() gives the log density as a quadratic in the log f
   }
 })
 
-### predictRisk()'s risks by brute force: the same event-time grids, the
-### frailty integrated with integrate()
+### predictRisk()'s risks by brute force: the same event-time grids, evaluated
+### at the same times, the frailty integrated with integrate()
 brute_force_risk <- function(fit_long, fit_surv, d, s, h, B1, B2) {
   data <- list(transform(d, frailty_score = 0))
   window <- seq(s, s + h, length.out = B1 + 1)
   upper <- integration_upper_bound(data, fit_long, fit_surv, s + h)
-  tail <- prepare_infinity_grid(data, fit_long, fit_surv, s + h, upper, B2)$predict.time.infinity.1
+  grid <- prepare_infinity_grid(data, fit_long, fit_surv, s + h, upper, B2)
+  tail <- grid$predict.time.infinity.1
   lower_e <- c(head(window, -1), head(tail, -1))
   upper_e <- c(window[-1], tail[-1])
   in_window <- seq_along(lower_e) <= B1
-  ### the open last cell (upper edge Inf) at its lower edge
-  mids <- ifelse(is.finite(upper_e), (lower_e + upper_e) / 2, lower_e)
+  ### each cell at its mean event time, the open last cell (upper edge Inf)
+  ### at its lower edge
+  mids <- c(cell_centers(data, fit_long, fit_surv, window), grid$predict.time.infinity)
   row <- d[1, ]
   r <- exp(survival_lp(fit_surv, row))
   cb <- survival_cum_basehaz(fit_surv)

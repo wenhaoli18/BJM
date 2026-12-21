@@ -13,7 +13,8 @@ linked_risk(
   survival_variable,
   time_variable,
   survival_variable_all,
-  survival_trans_function
+  survival_trans_function,
+  points
 )
 }
 \value{
@@ -25,6 +26,7 @@ The \code{predictRisk()} computation for a longitudinal
 sub-model fit with \code{longitudinalSub(frailty = )}: the posterior of the
 event time (and type) integrates over the patient's frailty jointly with
 the biomarkers, on the window grid (\code{edges_window}) and the grid
-beyond it (\code{edges_tail}).
+beyond it (\code{edges_tail}), whose cells are evaluated at \code{points}
+(those of \code{predictRisk()}).
 }
 \keyword{internal}

@@ -12,7 +12,8 @@ integration_upper_bound(
   min_upper = prediction_time,
   tail_prob = 1e-04,
   max_multiple = 20,
-  warn_prob = 0.01
+  warn_prob = 0.01,
+  setup = NULL
 )
 }
 \arguments{
@@ -35,6 +36,9 @@ negligible.}
 \item{warn_prob}{Warn when, without an event-time cap in the sub-models,
 the bound leaves more than this conditional survival probability to the
 open cell beyond it for some patient.}
+
+\item{setup}{Optional: \code{conditional_survival_setup()} for the
+patients, if already computed.}
 }
 \value{
 A single number.

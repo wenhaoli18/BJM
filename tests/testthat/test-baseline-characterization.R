@@ -66,6 +66,14 @@
 # in the 5th-6th significant digit (Sigma_fit by up to 0.25%) when the joint
 # covariance EM got SQUAREM acceleration and so stopped closer to its fixed
 # point (plain EM had crept towards it in tiny steps). Convergence noise.
+# risk_pred (+0.3%) and Y_predict_mode/Y_density_summary (4th significant
+# digit) then moved when each integration cell began to be evaluated at its
+# mean event time under the survival sub-model (cell_centers()) instead of
+# its midpoint. The Breslow baseline puts a cell's probability on its event
+# times, not at its midpoint, and refining the grid did not fix it: at
+# bandcount1/bandcount2 = 400/2000 the old code gave risk_pred 0.03697 where
+# the exact integral is 0.03680, and the new value at this test's
+# bandcounts is within 0.05% of the latter. A correction, not noise.
 
 test_that("full pipeline output matches pre-refactor baseline", {
   skip_on_cran()

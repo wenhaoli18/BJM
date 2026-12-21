@@ -217,3 +217,44 @@ test_that("the event-time draws and observedLongLogLik() use the biomarkers a su
   expect_equal(ll(f$fit, list(no_albumin, no_albumin)), ll(sub1, list(rows)), tolerance = 1e-10)
   expect_true(ll(sub1, list(rows)) != 0)
 })
+
+test_that("a missing survival covariate gives NA with a warning that says so", {
+  old <- options(BJM.check_complete_case = FALSE)
+  on.exit(options(old))
+  f <- missing_fixture()
+  ref <- predictRisk(f$history, f$fit, f$surv, 4, 2, "year", list(), list(), 10, 20)
+  h <- f$history
+  h$age[h$id == 6] <- NA
+  # age is a covariate of the biomarkers too, so patient 6 is left without a
+  # usable measurement; they used to be reported as "predicted from the
+  # survival sub-model alone" and then got NA without explanation
+  expect_warning(risk <- predictRisk(h, f$fit, f$surv, 4, 2, "year", list(), list(), 10, 20),
+                 "Patient\\(s\\) 6 have a missing value of a covariate of the survival sub-model \\(age\\)")
+  expect_true(is.na(risk$risk_prob_1[["6"]]))
+  # (the integration grid is shared by the patients, hence not exactly equal)
+  expect_equal(risk$risk_prob_1[["2"]], ref$risk_prob_1[["2"]], tolerance = 1e-3)
+  expect_warning(et <- predictEventTime(h, f$fit, f$surv, 4, 2, "year", list(), list(), n_grid = 20),
+                 "missing value of a covariate")
+  expect_true(all(is.na(et$cdf["6", ])) && all(is.na(et$quantile["6", ])))
+  # nor is their biomarker said to be predicted from their covariates
+  msgs <- character(0)
+  withCallingHandlers(
+    predictLongitudinal(1, h, f$fit, f$surv, 4, 2, "year", list(), list(), bandcount2 = 20, bandcount3 = 40),
+    warning = function(w) {
+      msgs <<- c(msgs, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    })
+  expect_true(any(grepl("Patient\\(s\\) 6 have a missing value of a covariate of the survival sub-model", msgs)))
+  expect_false(any(grepl("covariates alone", msgs)))
+})
+
+test_that("a column missing from the prediction data is named in the error", {
+  f <- missing_fixture()
+  expect_error(predictRisk(f$history[names(f$history) != "sex"], f$fit, f$surv, 4, 2, "year", list(), list(),
+                           10, 20),
+               "not found in `data_predict_all\\[\\[1\\]\\]`: sex")
+  surv_ascites <- survivalSub(f$ds, Surv(years, status3) ~ age + sex + ascites, NULL)
+  expect_error(predictRisk(f$history[names(f$history) != "ascites"], f$fit, surv_ascites, 4, 2, "year",
+                           list(), list(), 10, 20),
+               "survival sub-model.*not found.*ascites")
+})
