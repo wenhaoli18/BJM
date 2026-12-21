@@ -77,6 +77,7 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/cif_event_labels.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/cif_step_ribbon.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/clamp_risk_prob.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/clmm_fit.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/cmtPlot.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/complete_history_rows.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/compute_bio_marker_step.html</loc></url>
@@ -115,6 +116,7 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/drop_missing_longitudinal.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/dynamicPredictionBio.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/dynamicPredictionBioAll.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/em_not_converged_warning.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/equal_mass_edges.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/event_time_flat_after.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/event_time_posterior.html</loc></url>
@@ -163,6 +165,7 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/linked_risk.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/linked_setup.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/lme_with_retry.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/local_clmm_warm_starts.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/local_r_seed.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/longitudinalSub.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/longitudinalSubCopula.html</loc></url>

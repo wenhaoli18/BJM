@@ -155,8 +155,8 @@ fit
 #> 
 #>   [2] edema
 #>                       estimate std_error       fmi
-#> none|controlled        5.10300   0.57930 0.0001445
-#> controlled|persistent  6.81400   0.60150 0.0003177
+#> none|controlled        5.10300   0.57930 0.0001447
+#> controlled|persistent  6.81400   0.60150 0.0003180
 #> age                    0.04163   0.01064 0.0022530
 #> year                   0.09400   0.02580 0.2184000
 #> I(exp(-years/5))       3.74700   0.48610 0.0134300
@@ -269,7 +269,7 @@ no_edema$edema[nrow(no_edema)] <- "none"
 risk_no_edema <- predict(fit, newdata = no_edema, prediction_time = 5, horizon = 3)
 c(observed = unname(risk$risk_prob_1), if_no_edema = unname(risk_no_edema$risk_prob_1))
 #>    observed if_no_edema 
-#>   0.4706631   0.2084199
+#>    0.470663    0.208420
 ```
 
 The categories in the prediction data are matched to those of the fit by
@@ -337,10 +337,10 @@ both <- predict(fit, newdata = three, prediction_time = 3, horizon = 1, type = "
 names(both)
 #> [1] "serBilir" "edema"
 both$edema$Y_density
-#>               2          4         5
-#> [1,] 0.83546855 0.02081029 0.0756712
-#> [2,] 0.14643129 0.21771603 0.3887157
-#> [3,] 0.01809896 0.76147368 0.5356131
+#>               2         4          5
+#> [1,] 0.83546859 0.0208103 0.07567125
+#> [2,] 0.14643126 0.2177161 0.38871575
+#> [3,] 0.01809896 0.7614736 0.53561300
 ```
 
 ## Plotting a patient’s predictions
@@ -391,12 +391,12 @@ sims <- simulateTrajectory(fit, patient, prediction_time = 5, times = seq(5, 10,
                            n_sim = 300, seed = 1)
 head(as.data.frame(sims)[, c("sim", "year", "serBilir", "edema")])
 #>   sim year  serBilir      edema
-#> 1   1  5.0 1.3748715 controlled
-#> 2   1  5.5 0.8088635 controlled
-#> 3   1  6.0 0.6159781 controlled
-#> 4   1  6.5 1.3079263       none
-#> 5   1  7.0 0.5422163 controlled
-#> 6   1  7.5 0.9726252 persistent
+#> 1   1  5.0 1.3798867 controlled
+#> 2   1  5.5 0.8143898 controlled
+#> 3   1  6.0 0.6220155 controlled
+#> 4   1  6.5 1.3144749       none
+#> 5   1  7.0 0.5492761 controlled
+#> 6   1  7.5 0.9801960 persistent
 ```
 
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) shows, at each
@@ -459,3 +459,9 @@ half to around 0.4 and persistent edema rising from about 0.1 to about
   integrated by quadrature; beyond that, the stochastic approximation EM
   is less precise (random-effects variances off by about 5% in
   simulations).
+- **Random slopes** make an ordinal biomarker’s fits much slower: on
+  `pbc3`,
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)’s
+  stochastic EM with `edema` alone takes four and a half minutes with
+  `~ year | id`, against 20 seconds with `~ 1 | id`. A fit that does not
+  converge gives a warning.

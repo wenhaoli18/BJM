@@ -71,12 +71,9 @@
   `f(Y | T)` is averaged over the survival sub-model’s distribution of
   `T > C`. It takes any right-censored data: without censored subjects
   it is the [`nlme::lme()`](https://rdrr.io/pkg/nlme/man/lme.html)
-  maximum-likelihood fit, and an interval-censored outcome,
-  `Surv(L, R, type = "interval2")`, is passed to
-  [`fitIntervalBJM()`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md),
-  whose fits now have class `c("fitIntervalBJM", "fitBJM")` and work
-  with [`predict()`](https://rdrr.io/r/stats/predict.html) too. The
-  README and the introductory vignette now use
+  maximum-likelihood fit, and it fits interval-censored outcomes,
+  `Surv(L, R, type = "interval2")`, too (see above). The README and the
+  introductory vignette now use
   [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) and
   [`predict()`](https://rdrr.io/r/stats/predict.html). During
   development the function was called
@@ -180,9 +177,7 @@
 - `fitBJM(method = "sem")` draws each censored subject’s `T > C` from
   `f(Y | T) f(T)` (with competing risks, `T` and the event type
   jointly), refits on everyone by stochastic EM and pools the
-  imputations, as
-  [`fitIntervalBJM()`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)
-  does for interval censoring.
+  imputations, as it does for interval censoring.
 
 - The event-type model that
   [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
@@ -680,6 +675,56 @@
     17 s against 25 s, with the same estimates.
 
 ### Bug fixes
+
+- An ordinal biomarker with a random slope
+  ([`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md),
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md))
+  could be fit far from the maximum of its likelihood, without a
+  warning:
+  [`ordinal::clmm()`](https://rdrr.io/pkg/ordinal/man/clmm.html) stops
+  its optimizer, [`nlminb()`](https://rdrr.io/r/stats/nlminb.html),
+  after 150 iterations, which such a fit can need several times over,
+  and does not say so. On `pbc3`,
+  `edema ~ age + year + I(exp(-years / 5))` with `~ year | id` stopped
+  at a log-likelihood of -1051 instead of -991, with the random
+  intercept’s standard deviation 1.05 instead of 2.31 and the
+  coefficient of `I(exp(-years / 5))` 2.58 instead of 7.21. In
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)’s
+  stochastic EM, where every fit stopped short, that coefficient came
+  out as 3.48 instead of 6.85 and the random intercept’s variance as
+  2.45 instead of 5.32. A fit that stops short is now redone from the
+  fit with a random intercept alone, then continued for up to 2,000
+  iterations, and one that still stops short warns; in the stochastic EM
+  each fit first starts from the previous iteration’s. Fits that
+  converged within `clmm()`’s 150 iterations are unchanged (in the
+  stochastic EM to within 1e-4). The
+  [`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
+  fit above takes 40 seconds instead of 18, and the stochastic EM 270
+  seconds instead of
+
+  140. The inner updates’ warnings “Non finite negative log-likelihood”,
+       which the line search set off and which did not change the fit,
+       are no longer shown.
+
+- An interval-censored survival sub-model
+  ([`survivalSub()`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md),
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md))
+  failed with “‘from’ must be a finite number” when a subject’s event
+  was at time 0 (`R = 0`, e.g. present at a first visit at time 0). Such
+  a subject was never at risk; the error now says so.
+
+- `transportBJM(method = "unlabeled")` required `survival_variable_all`
+  and `survival_trans_function` even when the longitudinal sub-model has
+  no transformed event-time columns; they can now be left out.
+
+- When
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)’s
+  exact EM stops at `max_iter`, its warning suggests a simpler
+  `long_sub_random` also when two random effects are correlated beyond
+  +/-0.99, which the covariance’s condition number, the only check
+  before, misses when their variances are alike (999 for two equal
+  variances correlated 0.998). With interval-censored event times the
+  warning now gives the same suggestion.
 
 - [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
   with interval-censored event times and an ordinal biomarker (which

@@ -251,8 +251,8 @@ pooled fit, with the largest gradient at its optimum 0.02 or less.)</p>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;   [2] edema</span></span>
 <span><span class="co">#&gt;                       estimate std_error       fmi</span></span>
-<span><span class="co">#&gt; none|controlled        5.10300   0.57930 0.0001445</span></span>
-<span><span class="co">#&gt; controlled|persistent  6.81400   0.60150 0.0003177</span></span>
+<span><span class="co">#&gt; none|controlled        5.10300   0.57930 0.0001447</span></span>
+<span><span class="co">#&gt; controlled|persistent  6.81400   0.60150 0.0003180</span></span>
 <span><span class="co">#&gt; age                    0.04163   0.01064 0.0022530</span></span>
 <span><span class="co">#&gt; year                   0.09400   0.02580 0.2184000</span></span>
 <span><span class="co">#&gt; I(exp(-years/5))       3.74700   0.48610 0.0134300</span></span>
@@ -350,7 +350,7 @@ large:</p>
 <span><span class="va">risk_no_edema</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="va">no_edema</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>observed <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">risk</span><span class="op">$</span><span class="va">risk_prob_1</span><span class="op">)</span>, if_no_edema <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">risk_no_edema</span><span class="op">$</span><span class="va">risk_prob_1</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;    observed if_no_edema </span></span>
-<span><span class="co">#&gt;   0.4706631   0.2084199</span></span></code></pre></div>
+<span><span class="co">#&gt;    0.470663    0.208420</span></span></code></pre></div>
 <p>The categories in the prediction data are matched to those of the fit
 by their labels, so a character column or a factor with its levels in a
 different order works too; a category the model was not fit with is an
@@ -403,10 +403,10 @@ biomarker is predicted in one call, continuous and ordinal alike:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">both</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "serBilir" "edema"</span></span>
 <span><span class="va">both</span><span class="op">$</span><span class="va">edema</span><span class="op">$</span><span class="va">Y_density</span></span>
-<span><span class="co">#&gt;               2          4         5</span></span>
-<span><span class="co">#&gt; [1,] 0.83546855 0.02081029 0.0756712</span></span>
-<span><span class="co">#&gt; [2,] 0.14643129 0.21771603 0.3887157</span></span>
-<span><span class="co">#&gt; [3,] 0.01809896 0.76147368 0.5356131</span></span></code></pre></div>
+<span><span class="co">#&gt;               2         4          5</span></span>
+<span><span class="co">#&gt; [1,] 0.83546859 0.0208103 0.07567125</span></span>
+<span><span class="co">#&gt; [2,] 0.14643126 0.2177161 0.38871575</span></span>
+<span><span class="co">#&gt; [3,] 0.01809896 0.7614736 0.53561300</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="plotting-a-patients-predictions">Plotting a patient’s predictions<a class="anchor" aria-label="anchor" href="#plotting-a-patients-predictions"></a>
@@ -435,12 +435,12 @@ cut it at the thresholds, so the draws are categories:</p>
 <span>                           n_sim <span class="op">=</span> <span class="fl">300</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">sims</span><span class="op">)</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"sim"</span>, <span class="st">"year"</span>, <span class="st">"serBilir"</span>, <span class="st">"edema"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   sim year  serBilir      edema</span></span>
-<span><span class="co">#&gt; 1   1  5.0 1.3748715 controlled</span></span>
-<span><span class="co">#&gt; 2   1  5.5 0.8088635 controlled</span></span>
-<span><span class="co">#&gt; 3   1  6.0 0.6159781 controlled</span></span>
-<span><span class="co">#&gt; 4   1  6.5 1.3079263       none</span></span>
-<span><span class="co">#&gt; 5   1  7.0 0.5422163 controlled</span></span>
-<span><span class="co">#&gt; 6   1  7.5 0.9726252 persistent</span></span></code></pre></div>
+<span><span class="co">#&gt; 1   1  5.0 1.3798867 controlled</span></span>
+<span><span class="co">#&gt; 2   1  5.5 0.8143898 controlled</span></span>
+<span><span class="co">#&gt; 3   1  6.0 0.6220155 controlled</span></span>
+<span><span class="co">#&gt; 4   1  6.5 1.3144749       none</span></span>
+<span><span class="co">#&gt; 5   1  7.0 0.5492761 controlled</span></span>
+<span><span class="co">#&gt; 6   1  7.5 0.9801960 persistent</span></span></code></pre></div>
 <p><code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> shows, at each time, the share of the draws still
 event-free in each category:</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
@@ -492,6 +492,12 @@ in all (e.g. two ordinal biomarkers with a random intercept and slope
 each) are integrated by quadrature; beyond that, the stochastic
 approximation EM is less precise (random-effects variances off by about
 5% in simulations).</li>
+<li>
+<strong>Random slopes</strong> make an ordinal biomarker’s fits much
+slower: on <code>pbc3</code>, <code><a href="../reference/fitBJM.html">fitBJM()</a></code>’s stochastic EM with
+<code>edema</code> alone takes four and a half minutes with
+<code>~ year | id</code>, against 20 seconds with <code>~ 1 | id</code>.
+A fit that does not converge gives a warning.</li>
 </ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

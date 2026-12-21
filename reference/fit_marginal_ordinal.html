@@ -15,7 +15,30 @@ Margins; Joe 2005) strategy already used throughout BJM: fit each
 biomarker's marginal model separately first (here, exactly as
 nlme::lme() does for continuous biomarkers), then re-estimate the
 joint random-effects covariance across all biomarkers afterwards (see
-longitudinalSubVarCopula())."><meta property="og:description" content="Fits a cumulative link mixed model (probit link) via
+longitudinalSubVarCopula()).
+clmm() maximizes its Laplace approximation with nlminb(),
+whose default limit of 150 iterations stopped a fit with a random slope
+far from the maximum, without a warning (on pbc3, edema with
+~ year | id: log-likelihood -1051 against -991, random-intercept
+standard deviation 1.05 against 2.31). The fit therefore goes on until
+nlminb() converges, from the first start that gets there:
+inside fitBJM()'s stochastic EM, the previous iteration's
+fit (see local_clmm_warm_starts()), for 300 iterations (on
+pbc3 most such fits needed 23-239, but a few over 1,000);
+clmm()'s own start, with nlminb()'s 150 iterations,
+so a fit that converges there is clmm()'s default fit;
+with more than one random effect, the fit with a random intercept
+only (its thresholds, coefficients and standard deviation; each other
+random effect's standard deviation is 1 / its standard deviation in the
+data, and the correlations 0), for 300 iterations: on pbc3 it
+needed 195 where clmm()'s own start needed 810, but for
+albumin in thirds (~ year | id, the subjects with an event) 919
+where clmm()'s own start needed 130;
+on from the attempt with the highest log-likelihood, for up to
+2,000 iterations.
+A fit that still does not converge gives a warning. The inner updates of
+the random effects warn whenever the line search tries a step at which
+they fail, which is harmless; they are kept quiet."><meta property="og:description" content="Fits a cumulative link mixed model (probit link) via
 ordinal::clmm(), used as the marginal model for a categorical
 biomarker in the Gaussian-copula extension of longitudinalSub()
 (see longitudinalSubCopula()). The probit link is used
@@ -31,7 +54,30 @@ Margins; Joe 2005) strategy already used throughout BJM: fit each
 biomarker's marginal model separately first (here, exactly as
 nlme::lme() does for continuous biomarkers), then re-estimate the
 joint random-effects covariance across all biomarkers afterwards (see
-longitudinalSubVarCopula())."></head><body>
+longitudinalSubVarCopula()).
+clmm() maximizes its Laplace approximation with nlminb(),
+whose default limit of 150 iterations stopped a fit with a random slope
+far from the maximum, without a warning (on pbc3, edema with
+~ year | id: log-likelihood -1051 against -991, random-intercept
+standard deviation 1.05 against 2.31). The fit therefore goes on until
+nlminb() converges, from the first start that gets there:
+inside fitBJM()'s stochastic EM, the previous iteration's
+fit (see local_clmm_warm_starts()), for 300 iterations (on
+pbc3 most such fits needed 23-239, but a few over 1,000);
+clmm()'s own start, with nlminb()'s 150 iterations,
+so a fit that converges there is clmm()'s default fit;
+with more than one random effect, the fit with a random intercept
+only (its thresholds, coefficients and standard deviation; each other
+random effect's standard deviation is 1 / its standard deviation in the
+data, and the correlations 0), for 300 iterations: on pbc3 it
+needed 195 where clmm()'s own start needed 810, but for
+albumin in thirds (~ year | id, the subjects with an event) 919
+where clmm()'s own start needed 130;
+on from the attempt with the highest log-likelihood, for up to
+2,000 iterations.
+A fit that still does not converge gives a warning. The inner updates of
+the random effects warn whenever the line search tries a step at which
+they fail, which is harmless; they are kept quiet."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -105,6 +151,28 @@ biomarker's marginal model separately first (here, exactly as
 <code><a href="https://rdrr.io/pkg/nlme/man/lme.html" class="external-link">nlme::lme()</a></code> does for continuous biomarkers), then re-estimate the
 joint random-effects covariance across all biomarkers afterwards (see
 <code><a href="longitudinalSubVarCopula.html">longitudinalSubVarCopula()</a></code>).</p>
+<p><code>clmm()</code> maximizes its Laplace approximation with <code><a href="https://rdrr.io/r/stats/nlminb.html" class="external-link">nlminb()</a></code>,
+whose default limit of 150 iterations stopped a fit with a random slope
+far from the maximum, without a warning (on <code>pbc3</code>, edema with
+<code>~ year | id</code>: log-likelihood -1051 against -991, random-intercept
+standard deviation 1.05 against 2.31). The fit therefore goes on until
+<code><a href="https://rdrr.io/r/stats/nlminb.html" class="external-link">nlminb()</a></code> converges, from the first start that gets there:</p><ol><li><p>inside <code><a href="fitBJM.html">fitBJM()</a></code>'s stochastic EM, the previous iteration's
+fit (see <code><a href="local_clmm_warm_starts.html">local_clmm_warm_starts()</a></code>), for 300 iterations (on
+<code>pbc3</code> most such fits needed 23-239, but a few over 1,000);</p></li>
+<li><p><code>clmm()</code>'s own start, with <code><a href="https://rdrr.io/r/stats/nlminb.html" class="external-link">nlminb()</a></code>'s 150 iterations,
+so a fit that converges there is <code>clmm()</code>'s default fit;</p></li>
+<li><p>with more than one random effect, the fit with a random intercept
+only (its thresholds, coefficients and standard deviation; each other
+random effect's standard deviation is 1 / its standard deviation in the
+data, and the correlations 0), for 300 iterations: on <code>pbc3</code> it
+needed 195 where <code>clmm()</code>'s own start needed 810, but for
+albumin in thirds (<code>~ year | id</code>, the subjects with an event) 919
+where <code>clmm()</code>'s own start needed 130;</p></li>
+<li><p>on from the attempt with the highest log-likelihood, for up to
+2,000 iterations.</p></li>
+</ol><p>A fit that still does not converge gives a warning. The inner updates of
+the random effects warn whenever the line search tries a step at which
+they fail, which is harmless; they are kept quiet.</p>
     </div>
 
     <div class="section level2">

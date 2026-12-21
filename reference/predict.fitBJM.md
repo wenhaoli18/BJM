@@ -26,6 +26,7 @@ given their biomarker history up to that time:
   follow-up the distribution rests on its extrapolated baseline hazard,
   so upper quantiles that fall there are only as good as that tail (see
   [`survivalSubExternal`](https://wenhaoli18.github.io/BJM/reference/survivalSubExternal.md)).
+  Right-censored fits only.
 
 - `type = "recurrent_count"`:
 
