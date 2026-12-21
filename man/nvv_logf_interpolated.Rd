@@ -35,7 +35,7 @@ the boxes of the ordinal ones), one row each.}
 A matrix, one row per measurement and one column per cell.
 }
 \description{
-With two or more ordinal random effects the ordinal box
+With three or more ordinal random effects the ordinal box
 probability is computed by \code{mvtnorm::pmvnorm()}, far too slowly for
 every simulated measurement and cell. As \code{copula_logdens_grid()}
 does over candidate values, the log box probability is computed exactly

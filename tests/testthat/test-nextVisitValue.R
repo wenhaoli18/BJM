@@ -273,27 +273,44 @@ test_that("ordinal biomarkers: a measured category updates the risk as predictRi
   expect_true(all(vv$value[vv$markers == "albumin_cat"] > 0))
 })
 
-test_that("ordinal biomarkers with two ordinal random effects: Monte Carlo box probabilities, interpolated", {
+test_that("ordinal biomarkers with two ordinal random effects: exact by quadrature, as in predictRisk()", {
   skip_on_cran()
   skip_if_not_installed("ordinal")
   fx <- setup_nvv_fixture()
   ox <- setup_nvv_ordinal(~ year | id)
   h4 <- ox$history[ox$history$id == 4, ]
-  expect_warning(
+  for (S in list(2L, c(1L, 2L))) {
+    expect_draws_match_predictRisk(list(h4, h4), ox$long, ox$surv, 3, 4, S, c(4, 4.5), "year",
+                                   fx$survival_variable_all, fx$survival_trans_function)
+  }
+  expect_no_warning(
     vv <- nextVisitValue(h4, ox$long, ox$surv, prediction_time = 3, times = 4, time_variable = "year",
                          survival_variable_all = fx$survival_variable_all,
                          survival_trans_function = fx$survival_trans_function, criterion = "var",
-                         sets = list(1, 2), n_draws = 20),
-    "Monte Carlo")
+                         sets = list(1, 2), n_draws = 20))
   expect_true(all(vv$value >= 0))
-  pr <- suppressWarnings(predictRisk(h4, ox$long, ox$surv, prediction_time = 3, horizon = 1,
-                                     time_variable = "year", survival_variable_all = fx$survival_variable_all,
-                                     survival_trans_function = fx$survival_trans_function,
-                                     bandcount1 = 300, bandcount2 = 300))
+  pr <- predictRisk(h4, ox$long, ox$surv, prediction_time = 3, horizon = 1, time_variable = "year",
+                    survival_variable_all = fx$survival_variable_all,
+                    survival_trans_function = fx$survival_trans_function)
   expect_equal(attr(vv, "risk"), pr$risk_prob_1, tolerance = 5e-3)
+
+  ### with three or more ordinal random effects the box probabilities are
+  ### Monte Carlo, computed at 15 event times and interpolated: exercised here
+  ### by treating the two random effects as needing pmvnorm()
+  rank_one_factor <- latent_factor
+  local_mocked_bindings(latent_factor = function(cov, max_rank = 2) rank_one_factor(cov, max_rank = 1))
+  expect_warning(
+    vv_mc <- nextVisitValue(h4, ox$long, ox$surv, prediction_time = 3, times = 4, time_variable = "year",
+                            survival_variable_all = fx$survival_variable_all,
+                            survival_trans_function = fx$survival_trans_function, criterion = "var",
+                            sets = list(1, 2), n_draws = 20),
+    "Monte Carlo")
+  expect_true(all(vv_mc$value >= 0))
+  expect_equal(attr(vv_mc, "risk"), pr$risk_prob_1, tolerance = 5e-3)
+  expect_equal(vv_mc$value[order(vv_mc$markers)], vv$value[order(vv$markers)], tolerance = 0.05)
 })
 
-setup_nvv_interval <- function() {
+setup_nvv_interval <- function(method = "em") {
   set.seed(5)
   n <- 150
   x <- stats::rnorm(n)
@@ -317,9 +334,10 @@ setup_nvv_interval <- function() {
                               stats::rnorm(length(obs), 0, 0.3))
   }
   long <- do.call(rbind, long)
-  fit <- suppressWarnings(fitIntervalBJM(surv, long, Surv(L, R, type = "interval2") ~ x, "Tev",
-                                         y ~ year + Tev + x, ~ year | id, "year",
-                                         n_burnin = 2, n_imputations = 1, n_thin = 1, seed = 1))
+  args <- list(surv, long, Surv(L, R, type = "interval2") ~ x, y ~ year + Tev + x, ~ year | id, "year",
+               event_time = "Tev", method = method, seed = 1)
+  if (method == "sem") args <- c(args, list(n_burnin = 2, n_imputations = 1, n_thin = 1))
+  fit <- suppressWarnings(do.call(fitBJM, args))  # the EM may stop at max_iter on this small fit
   ids <- unique(long$id[long$year > 0 & long$year < 4])[1:3]
   hist <- long[long$id %in% ids & long$year <= 4, ]
   hist$Tev <- NA_real_
@@ -328,7 +346,9 @@ setup_nvv_interval <- function() {
 
 test_that("interval censoring: the posterior starts at the last visit, and a visit also detects the event", {
   skip_on_cran()
-  ix <- setup_nvv_interval()
+  ### fitBJM()'s exact EM (the default) and its stochastic EM (method = "sem")
+  for (method in c("em", "sem")) {
+  ix <- setup_nvv_interval(method)
   h1 <- ix$hist[ix$hist$id == ix$ids[1], ]
   expect_lt(max(h1$year), 4)
   ### after a visit at u, the risk is P(tau < T <= tau + 1 | T > u, history + y~)
@@ -346,6 +366,7 @@ test_that("interval censoring: the posterior starts at the last visit, and a vis
   vv_var <- nextVisitValue(ix$hist, ix$fit, prediction_time = 4, times = c(4.5, 6), horizon = 1,
                            criterion = "var")
   expect_true(all(vv_var$detection == 0))
+  }
 })
 
 test_that("shared frailty: the posterior integrates over the frailty as predictRisk() does", {

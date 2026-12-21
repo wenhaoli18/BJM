@@ -27,7 +27,7 @@
   updated posteriors, so the values are never negative and the Monte Carlo
   noise largely cancels; the same random numbers are used for every
   candidate. Takes `longitudinalSub()`/`survivalSub()` fits, `fitBJM()`
-  and `fitIntervalBJM()` fits, and supports
+  fits (also interval-censored ones), and supports
   - competing risks: the posterior is over the event time and type, and
     `cause` picks the event type whose risk the decisions use;
   - ordinal biomarkers (the Gaussian copula): a measured category is drawn
