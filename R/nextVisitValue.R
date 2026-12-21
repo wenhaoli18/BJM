@@ -77,7 +77,8 @@
 #' not improve the schedules.
 #'
 #' Fits from \code{\link{longitudinalSub}}/\code{\link{survivalSub}},
-#' \code{\link{fitBJM}} and \code{\link{fitIntervalBJM}} are supported.
+#' and \code{\link{fitBJM}} (including its interval-censored fits, by the
+#' exact EM or by \code{method = "sem"}) are supported.
 #'
 #' @section Competing risks:
 #' The decisions use the risk of the event type \code{cause} (1 for
@@ -92,9 +93,10 @@
 #' \code{\link{simulateTrajectory}}), and the history's ordinal values enter
 #' as box probabilities. The update uses the copula density of the history
 #' with and without the new measurement, as \code{predictRisk()} evaluates
-#' it. With a single ordinal random effect the box probabilities are exact
-#' (Gauss-Hermite quadrature) and fast; with two or more (e.g. an ordinal
-#' biomarker with a random slope) they are Monte Carlo
+#' it. With one or two ordinal random effects (e.g. an ordinal biomarker
+#' with a random intercept, or a random intercept and slope) the box
+#' probabilities are computed by Gauss-Hermite quadrature, without noise,
+#' as in \code{predictRisk()}; with three or more they are Monte Carlo
 #' (\code{mvtnorm::pmvnorm()}), computed at 15 event times per simulated
 #' measurement and interpolated in between, which takes seconds per
 #' candidate, with a warning.
@@ -128,7 +130,7 @@
 #'
 #' @inheritParams predictRisk
 #' @param long_fit_all Output of \code{\link{longitudinalSub}}, or a
-#'   \code{\link{fitBJM}} or \code{\link{fitIntervalBJM}} fit (then leave out
+#'   \code{\link{fitBJM}} fit (then leave out
 #'   \code{survival_fit_all}, and
 #'   \code{time_variable}, \code{survival_variable_all} and
 #'   \code{survival_trans_function} may be left out).
@@ -337,7 +339,7 @@ nextVisitValue <- function(data_predict_all, long_fit_all, survival_fit_all,
   if (length(results) == 0) stop("No patient is at risk at prediction_time.", call. = FALSE)
   if (any(vapply(results, function(r) r$monte_carlo, logical(1)))) {
     warning(paste0(
-      "Some ordinal box probabilities involve more than one ordinal random effect and are computed ",
+      "Some ordinal box probabilities involve three or more ordinal random effects and are computed ",
       "by Monte Carlo (mvtnorm::pmvnorm()), at 15 event times per simulated measurement and ",
       "interpolated in between: this is slow, and the values carry its noise. A smaller n_draws ",
       "makes it faster."), call. = FALSE)
@@ -827,7 +829,7 @@ nvv_patient <- function(pdat, template, model, s, times, sets, horizon, decision
 
 #' Copula log densities with the Monte Carlo box probability interpolated
 #'
-#' @description With two or more ordinal random effects the ordinal box
+#' @description With three or more ordinal random effects the ordinal box
 #' probability is computed by \code{mvtnorm::pmvnorm()}, far too slowly for
 #' every simulated measurement and cell. As \code{copula_logdens_grid()}
 #' does over candidate values, the log box probability is computed exactly

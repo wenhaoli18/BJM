@@ -42,7 +42,7 @@ every longitudinal outcome. It is presumed that each data frame is
 structured in a long format.}
 
 \item{long_fit_all}{Output of \code{\link{longitudinalSub}}, or a
-\code{\link{fitBJM}} or \code{\link{fitIntervalBJM}} fit (then leave out
+\code{\link{fitBJM}} fit (then leave out
 \code{survival_fit_all}, and
 \code{time_variable}, \code{survival_variable_all} and
 \code{survival_trans_function} may be left out).}
@@ -215,7 +215,8 @@ are carried forward. The fitted parameters are taken as known (as in
 not improve the schedules.
 
 Fits from \code{\link{longitudinalSub}}/\code{\link{survivalSub}},
-\code{\link{fitBJM}} and \code{\link{fitIntervalBJM}} are supported.
+and \code{\link{fitBJM}} (including its interval-censored fits, by the
+exact EM or by \code{method = "sem"}) are supported.
 }
 
 \section{Competing risks}{
@@ -234,9 +235,10 @@ category: its latent score is drawn and cut by the thresholds (as in
 \code{\link{simulateTrajectory}}), and the history's ordinal values enter
 as box probabilities. The update uses the copula density of the history
 with and without the new measurement, as \code{predictRisk()} evaluates
-it. With a single ordinal random effect the box probabilities are exact
-(Gauss-Hermite quadrature) and fast; with two or more (e.g. an ordinal
-biomarker with a random slope) they are Monte Carlo
+it. With one or two ordinal random effects (e.g. an ordinal biomarker
+with a random intercept, or a random intercept and slope) the box
+probabilities are computed by Gauss-Hermite quadrature, without noise,
+as in \code{predictRisk()}; with three or more they are Monte Carlo
 (\code{mvtnorm::pmvnorm()}), computed at 15 event times per simulated
 measurement and interpolated in between, which takes seconds per
 candidate, with a warning.
