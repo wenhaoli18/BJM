@@ -2,6 +2,17 @@
 
 ## BJM 0.3.2
 
+### Deprecated
+
+- [`fitIntervalBJM()`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)
+  is deprecated: call
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  with `event_time` and `method = "sem"`, which gives the same fit (the
+  same class, `"fitIntervalBJM"`, and estimates). It still works, with a
+  deprecation warning.
+  [`?fitIntervalBJM`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)
+  still describes the stochastic EM and its fit.
+
 ### New features
 
 - [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)

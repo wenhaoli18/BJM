@@ -7,6 +7,10 @@ fits the whole backward joint model, and with the default
 warning, and passes its arguments to
 [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md).
 
+[`fitIntervalBJM()`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)
+is now `fitBJM(..., event_time = , method = "sem")`; its own page still
+describes the stochastic EM. It still works, with a deprecation warning.
+
 `spaghettiPlot()` is now
 [`cmtPlot`](https://wenhaoli18.github.io/BJM/reference/cmtPlot.md)`(type = "individual")`,
 which can also draw only the patients behind the conditional mean

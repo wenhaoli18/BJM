@@ -1,12 +1,15 @@
 # Fit the backward joint model to interval-censored event times
 
-**Experimental.**
-[`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) calls
-this function when `form_marginal_surv` is interval-censored and
+**Deprecated:** call
+[`fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) with
+`method = "sem"` and the event-time column in `event_time`;
+`fitIntervalBJM()` still works, with a deprecation warning, and gives
+the same fit.
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) uses
+this stochastic EM when `form_marginal_surv` is interval-censored and
 `method = "sem"` (or one of `n_burnin`, `n_imputations`, `n_thin` is
-given without `method`); call
-[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md), with
-the same arguments. By default (`method = "em"`)
+given without `method`), and for ordinal biomarkers. By default
+(`method = "em"`)
 [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) fits
 interval-censored data by an exact EM instead, which in simulations gave
 the same estimates and standard errors about 20 times faster, with no
@@ -241,11 +244,13 @@ for (i in seq_len(n)) {
 }
 long <- do.call(rbind, long)
 
-fit <- fitIntervalBJM(surv, long, Surv(L, R, type = "interval2") ~ x,
-                      event_time = "Tev", long_sub_fixed = y ~ year + Tev + x,
-                      long_sub_random = ~ year | id, time_variable = "year",
-                      n_burnin = 2, n_imputations = 2, n_thin = 1, n_grid = 15,
-                      seed = 1)
+# the stochastic EM: fitBJM(method = "sem")
+fit <- fitBJM(surv, long, Surv(L, R, type = "interval2") ~ x,
+              long_sub_fixed = y ~ year + Tev + x, long_sub_random = ~ year | id,
+              time_variable = "year", event_time = "Tev", method = "sem",
+              n_burnin = 2, n_imputations = 2, n_thin = 1, n_grid = 15, seed = 1)
+class(fit)
+#> [1] "fitIntervalBJM" "fitBJM"        
 fit$pooled
 #> 
 #> Call:
@@ -290,14 +295,6 @@ predict(fit, newdata = history, prediction_time = 2, horizon = 2,
 #> 
 #> =================================================================
 #> 
-
-# the same fit through the package's main entry point, method = "sem"
-fit2 <- fitBJM(surv, long, Surv(L, R, type = "interval2") ~ x,
-               long_sub_fixed = y ~ year + Tev + x, long_sub_random = ~ year | id,
-               time_variable = "year", event_time = "Tev", method = "sem",
-               n_burnin = 2, n_imputations = 2, n_thin = 1, n_grid = 15, seed = 1)
-all.equal(fit$long_fit_all$lfit[[1]]$coefficients, fit2$long_fit_all$lfit[[1]]$coefficients)
-#> [1] TRUE
 
 # fitBJM()'s default, the exact EM
 fit3 <- fitBJM(surv, long, Surv(L, R, type = "interval2") ~ x,

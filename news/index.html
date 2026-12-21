@@ -57,6 +57,11 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.3.2" id="bjm-032">BJM 0.3.2<a class="anchor" aria-label="anchor" href="#bjm-032"></a></h2>
 <div class="section level3">
+<h3 id="deprecated-0-3-2">Deprecated<a class="anchor" aria-label="anchor" href="#deprecated-0-3-2"></a></h3>
+<ul><li>
+<code><a href="../reference/fitIntervalBJM.html">fitIntervalBJM()</a></code> is deprecated: call <code><a href="../reference/fitBJM.html">fitBJM()</a></code> with <code>event_time</code> and <code>method = "sem"</code>, which gives the same fit (the same class, <code>"fitIntervalBJM"</code>, and estimates). It still works, with a deprecation warning. <code><a href="../reference/fitIntervalBJM.html">?fitIntervalBJM</a></code> still describes the stochastic EM and its fit.</li>
+</ul></div>
+<div class="section level3">
 <h3 id="new-features-0-3-2">New features<a class="anchor" aria-label="anchor" href="#new-features-0-3-2"></a></h3>
 <ul><li>
 <p><code><a href="../reference/fitBJM.html">fitBJM()</a></code> fits interval-censored event times (<code>Surv(L, R, type = "interval2")</code>) by an exact EM by default (<code>method = "em"</code>). A subject whose event was detected in (L, R] contributes their biomarker history integrated over the interval, weighted by the survival sub-model, over <code>n_grid</code> equal cells; with competing risks the event-type model is fit in the same EM. There is no Monte Carlo error, and the standard errors come from the observed information. In simulations (300 subjects, 100 replicates) the estimates were unbiased, with 95% coverage for the event-time coefficient, and 91-98% for every coefficient with competing risks (150 replicates). The EM gave the same estimates and standard errors as the stochastic EM, about 20 times faster.</p>
