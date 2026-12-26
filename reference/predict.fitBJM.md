@@ -211,8 +211,8 @@ predict(fit, newdata = history, prediction_time = 3, horizon = 3)
 #> -----------------------------------------------------------------
 #> 
 #>  Subject Cause 1 Risk Cause 2 Risk Total Risk
-#>        2       0.0863       0.0039     0.0902
-#>        7       0.0147       0.0008     0.0155
+#>        2       0.0860       0.0039     0.0898
+#>        7       0.0146       0.0008     0.0154
 #> 
 #> =================================================================
 #> 
@@ -227,8 +227,8 @@ predict(fit, newdata = history, prediction_time = 3, horizon = 3, type = "longit
 #> -----------------------------------------------------------------
 #> 
 #>  Subject MAP(Biomarker) Post.Mean Post.SD    2.5%  97.5%
-#>        2         0.9134    0.9234  0.6868 -0.3980 2.2847
-#>        7         0.3179    0.3244  0.6525 -0.9429 1.6140
+#>        2         0.9136    0.9236  0.6865 -0.3980 2.2847
+#>        7         0.3186    0.3250  0.6524 -0.9429 1.6140
 #> 
 #>   MAP = mode of the predictive density (Maximum A Posteriori)
 #>   Posterior summaries from density grid of 201 points.
@@ -240,9 +240,9 @@ predict(fit, newdata = history, prediction_time = 3, horizon = c(1, 3, 5),
 #> Predictive distribution of the event time at prediction_time = 3
 #> 
 #> P(T <= prediction_time + h | history, T > prediction_time):
-#>       h1     h3     h5
-#> 2 0.0135 0.0898 0.2360
-#> 7 0.0011 0.0154 0.0725
+#>        h1     h3     h5
+#> 2 0.01350 0.0898 0.2360
+#> 7 0.00109 0.0154 0.0724
 #> 
 #> Quantiles of T (absolute times):
 #>    10%  50%  90%

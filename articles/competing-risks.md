@@ -249,7 +249,7 @@ risk
 #> -----------------------------------------------------------------
 #> 
 #>  Subject Cause 1 Risk Cause 2 Risk Total Risk
-#>        2       0.1932       0.0082     0.2014
+#>        2       0.1931       0.0082     0.2013
 #> 
 #> =================================================================
 ```
@@ -275,8 +275,8 @@ fit_any <- fitBJM(first, pbc3, Surv(years, status3) ~ age + sex,
 risk_any <- predict(fit_any, newdata = patient, prediction_time = 5, horizon = 3)
 c(death = unname(risk$risk_prob_1), transplant = unname(risk$risk_prob_2),
   sum = unname(risk$risk_prob_1 + risk$risk_prob_2), any_event = unname(risk_any$risk_prob_1))
-#>       death  transplant         sum   any_event 
-#> 0.193164599 0.008241416 0.201406015 0.201406015
+#>      death transplant        sum  any_event 
+#> 0.19307729 0.00823778 0.20131507 0.20131507
 ```
 
 Several patients can be predicted at once; patients who already had an
@@ -290,10 +290,10 @@ several$status4 <- NA
 risk_several <- predict(fit, newdata = several, prediction_time = 3, horizon = 3)
 round(data.frame(death = risk_several$risk_prob_1, transplant = risk_several$risk_prob_2), 3)
 #>   death transplant
-#> 2 0.073      0.003
+#> 2 0.072      0.003
 #> 4 0.576      0.034
 #> 5 0.295      0.222
-#> 9 0.652      0.253
+#> 9 0.653      0.253
 ```
 
 The model with type-specific biomarker courses is used the same way. Its
@@ -305,7 +305,7 @@ which event is coming:
 risk_by_type <- predict(fit_by_type, newdata = patient, prediction_time = 5, horizon = 3)
 c(death = unname(risk_by_type$risk_prob_1), transplant = unname(risk_by_type$risk_prob_2))
 #>      death transplant 
-#> 0.18862543 0.01074296
+#> 0.18853992 0.01073781
 ```
 
 ## Step 3: future biomarker values with `predict(type = "longitudinal")`
@@ -330,7 +330,7 @@ bilirubin
 #> -----------------------------------------------------------------
 #> 
 #>  Subject MAP(Biomarker) Post.Mean Post.SD   2.5%  97.5%
-#>        2         1.0662    1.0672  0.4918 0.1155 2.0185
+#>        2         1.0662    1.0672  0.4917 0.1155 2.0185
 #> 
 #>   MAP = mode of the predictive density (Maximum A Posteriori)
 #>   Posterior summaries from density grid of 201 points.

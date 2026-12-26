@@ -140,10 +140,13 @@ The event time is drawn on the grid of `bandcount2` intervals that
 integrates over (each holding about the same share of the conditional
 survival probability, with an extra edge at `max_event_time`): an
 interval is drawn with its posterior probability, the model is evaluated
-at its midpoint, and the event time reported is uniform within it, so
-that summaries of the drawn event times (e.g. the share before a given
-time) are not biased by rounding to the midpoints. The grid ends with an
-open interval holding the rest of the survival probability (see
+at the interval's mean event time under the survival sub-model, and the
+event time reported is drawn from the survival sub-model within the
+interval (one of the event times in it, within the follow-up of the data
+it was fit on), so that summaries of the drawn event times (e.g. the
+share before a given time) are not biased by rounding to a grid. The
+grid ends with an open interval holding the rest of the survival
+probability (see
 [`predictRisk`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md));
 an event time drawn there lies beyond the last edge, and is drawn from
 the survival sub-model given that when `max_event_time` is later still.
@@ -237,12 +240,12 @@ sims <- simulateTrajectory(fit, history, prediction_time = 3, times = seq(3, 8, 
                            n_sim = 200, seed = 1)
 head(sims)
 #>   id sim year event_time event  serBilir  albumin
-#> 1  2   1  3.0   7.757374     1 0.5885149 3.301899
-#> 2  2   1  3.5   7.757374     1 1.5938092 3.261646
-#> 3  2   1  4.0   7.757374     1 1.3898049 3.211116
-#> 4  2   1  4.5   7.757374     1 1.6190460 3.396300
-#> 5  2   1  5.0   7.757374     1 1.5977331 3.116499
-#> 6  2   1  5.5   7.757374     1 2.2116302 2.947050
+#> 1  2   1  3.0   7.794875     1 0.5879254 3.301966
+#> 2  2   1  3.5   7.794875     1 1.5931002 3.261701
+#> 3  2   1  4.0   7.794875     1 1.3889765 3.211157
+#> 4  2   1  4.5   7.794875     1 1.6180983 3.396329
+#> 5  2   1  5.0   7.794875     1 1.5966660 3.116515
+#> 6  2   1  5.5   7.794875     1 2.2104436 2.947054
 
 # Covariates after the last row are carried forward unless
 # future_covariates sets them from a given time on. Age at entry does not
@@ -261,7 +264,7 @@ tapply(sims_older$serBilir - sims$serBilir, sims$year, mean, na.rm = TRUE)
 # Probability of an event within 2 years, from the draws
 first <- sims[!duplicated(sims$sim), ]
 mean(first$event == 1 & first$event_time <= 5)
-#> [1] 0.045
+#> [1] 0.025
 
 # A new synthetic patient: baseline covariates only, biomarkers NA
 new_patient <- data.frame(id = "new", year = 0, age = 50, sex = 1,

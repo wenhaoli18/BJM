@@ -7,9 +7,13 @@ tiling \\(L, R\]\\
 ([`conditionalYT()`](https://wenhaoli18.github.io/BJM/reference/conditionalYT.md)),
 times the survival model's probability of each grid interval
 ([`marginalT()`](https://wenhaoli18.github.io/BJM/reference/marginalT.md));
-an interval is drawn with those weights and \\T\\ uniformly within it. A
-right-censored subject (\\R = \infty\\) uses the same equal-probability
-grid from \\L\\ out to the survival model's tail as
+an interval is drawn with those weights and \\T\\ from the survival
+model within it
+([`draw_within_cells()`](https://wenhaoli18.github.io/BJM/reference/draw_within_cells.md);
+it used to be uniform over the interval, which could put it where the
+Breslow baseline has no event time). A right-censored subject (\\R =
+\infty\\) uses the same equal-probability grid from \\L\\ out to the
+survival model's tail as
 [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md),
 with its open last cell: a draw there is set to the cell's lower edge,
 where its density was evaluated (for a fit with an event-time cap, every

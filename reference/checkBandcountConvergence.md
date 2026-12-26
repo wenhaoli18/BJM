@@ -141,8 +141,8 @@ print(check)
 #> Bandcount convergence check
 #>   base:   bandcount1 = 10, bandcount2 = 10
 #>   scaled: bandcount1 = 20, bandcount2 = 20
-#>   max relative change in risk_prob_1: 0.00409
-#>   Converged: max relative change (0.00409) is below tol (0.01); the base bandcount value(s) look adequate.
+#>   max relative change in risk_prob_1: 4.2e-05
+#>   Converged: max relative change (4.2e-05) is below tol (0.01); the base bandcount value(s) look adequate.
 
 # bandcount3 of the predicted biomarker density, bandcount2 held fixed
 checkBandcountConvergence(
@@ -153,8 +153,8 @@ checkBandcountConvergence(
 #> Bandcount convergence check
 #>   base:   bandcount3 = 50
 #>   scaled: bandcount3 = 100
-#>   max relative change in Y_predict: 0.000232
-#>   Converged: max relative change (0.000232) is below tol (0.01); the base bandcount value(s) look adequate.
+#>   max relative change in Y_predict: 0.00023
+#>   Converged: max relative change (0.00023) is below tol (0.01); the base bandcount value(s) look adequate.
 
 # the same check as the first, on the sub-models
 checkBandcountConvergence(
@@ -166,7 +166,7 @@ checkBandcountConvergence(
 #> Bandcount convergence check
 #>   base:   bandcount1 = 10, bandcount2 = 10
 #>   scaled: bandcount1 = 20, bandcount2 = 20
-#>   max relative change in risk_prob_1: 0.00409
-#>   Converged: max relative change (0.00409) is below tol (0.01); the base bandcount value(s) look adequate.
+#>   max relative change in risk_prob_1: 4.2e-05
+#>   Converged: max relative change (4.2e-05) is below tol (0.01); the base bandcount value(s) look adequate.
 # }
 ```

@@ -193,9 +193,9 @@ as the patient’s bilirubin rises:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/stats/aggregate.html" class="external-link">aggregate</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span>risk_3_years <span class="op">=</span> <span class="va">event</span> <span class="op">==</span> <span class="fl">1</span> <span class="op">&amp;</span> <span class="va">event_time</span> <span class="op">&lt;=</span> <span class="va">landmark</span> <span class="op">+</span> <span class="fl">3</span><span class="op">)</span> <span class="op">~</span> <span class="va">landmark</span>,</span>
 <span>          data <span class="op">=</span> <span class="va">futures</span>, FUN <span class="op">=</span> <span class="va">mean</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   landmark risk_3_years</span></span>
-<span><span class="co">#&gt; 1        1        0.016</span></span>
+<span><span class="co">#&gt; 1        1        0.018</span></span>
 <span><span class="co">#&gt; 2        3        0.080</span></span>
-<span><span class="co">#&gt; 3        5        0.228</span></span></code></pre></div>
+<span><span class="co">#&gt; 3        5        0.216</span></span></code></pre></div>
 <p>The forecast bilirubin, with every measurement the patient actually
 had. Filled points are the ones the twin was built from; open points
 were measured later, and show how the twin’s forecasts compare with what
@@ -235,7 +235,7 @@ Using the twin built at year 5:</p>
 <span><span class="co"># median time to death or transplantation, among the futures with an event</span></span>
 <span><span class="co"># within follow-up</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/stats/median.html" class="external-link">median</a></span><span class="op">(</span><span class="va">futures5</span><span class="op">$</span><span class="va">event_time</span><span class="op">[</span><span class="va">futures5</span><span class="op">$</span><span class="va">event</span> <span class="op">==</span> <span class="fl">1</span><span class="op">]</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 8.768428</span></span>
+<span><span class="co">#&gt; [1] 8.821597</span></span>
 <span></span>
 <span><span class="co"># probability of being event-free at year 8 with bilirubin above 2</span></span>
 <span><span class="co"># (serBilir is on the log scale, so this is above about 7.4 mg/dL)</span></span>
@@ -243,14 +243,14 @@ Using the twin built at year 5:</p>
 <span>  <span class="va">at8</span> <span class="op">&lt;-</span> <span class="va">d</span><span class="op">[</span><span class="va">d</span><span class="op">$</span><span class="va">year</span> <span class="op">==</span> <span class="fl">8</span>, <span class="op">]</span></span>
 <span>  <span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">at8</span><span class="op">$</span><span class="va">serBilir</span><span class="op">)</span> <span class="op">&amp;&amp;</span> <span class="va">at8</span><span class="op">$</span><span class="va">serBilir</span> <span class="op">&gt;</span> <span class="fl">2</span></span>
 <span><span class="op">}</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 0.138</span></span>
+<span><span class="co">#&gt; [1] 0.088</span></span>
 <span></span>
 <span><span class="co"># probability that albumin falls below 2.8 before any event, within 3 years</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/split.html" class="external-link">split</a></span><span class="op">(</span><span class="va">at5</span>, <span class="va">at5</span><span class="op">$</span><span class="va">sim</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">d</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">window</span> <span class="op">&lt;-</span> <span class="va">d</span><span class="op">[</span><span class="va">d</span><span class="op">$</span><span class="va">year</span> <span class="op">&lt;=</span> <span class="fl">8</span> <span class="op">&amp;</span> <span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">albumin</span><span class="op">)</span>, <span class="op">]</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/any.html" class="external-link">any</a></span><span class="op">(</span><span class="va">window</span><span class="op">$</span><span class="va">albumin</span> <span class="op">&lt;</span> <span class="fl">2.8</span><span class="op">)</span></span>
 <span><span class="op">}</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 0.692</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] 0.672</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="covariates-after-the-last-visit">Covariates after the last visit<a class="anchor" aria-label="anchor" href="#covariates-after-the-last-visit"></a>
@@ -289,12 +289,12 @@ cannot change, but it shows how the path enters the forecast.</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span>as_measured <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tapply.html" class="external-link">tapply</a></span><span class="op">(</span><span class="va">as_measured</span><span class="op">$</span><span class="va">serBilir</span>, <span class="va">as_measured</span><span class="op">$</span><span class="va">year</span>, <span class="va">median</span>, na.rm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>,</span>
 <span>      older_from_7 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tapply.html" class="external-link">tapply</a></span><span class="op">(</span><span class="va">older_from_7</span><span class="op">$</span><span class="va">serBilir</span>, <span class="va">older_from_7</span><span class="op">$</span><span class="va">year</span>, <span class="va">median</span>, na.rm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;    as_measured older_from_7</span></span>
-<span><span class="co">#&gt; 5    0.9236713    0.9236713</span></span>
-<span><span class="co">#&gt; 6    1.0898623    1.0898623</span></span>
-<span><span class="co">#&gt; 7    1.2823257    1.1553964</span></span>
-<span><span class="co">#&gt; 8    1.4334304    1.3065011</span></span>
-<span><span class="co">#&gt; 9    1.5872651    1.4603359</span></span>
-<span><span class="co">#&gt; 10   1.6755656    1.5486364</span></span></code></pre></div>
+<span><span class="co">#&gt; 5    0.9264221    0.9264221</span></span>
+<span><span class="co">#&gt; 6    1.0821205    1.0821205</span></span>
+<span><span class="co">#&gt; 7    1.2198081    1.0928789</span></span>
+<span><span class="co">#&gt; 8    1.3573773    1.2304480</span></span>
+<span><span class="co">#&gt; 9    1.5051397    1.3782105</span></span>
+<span><span class="co">#&gt; 10   1.6864768    1.5595476</span></span></code></pre></div>
 <p>The forecasts agree up to year 6 and differ from year 7 on, by the
 model’s age coefficient times 10. The history the twin conditions on is
 the same in both, so the drawn event times and random effects are the
@@ -321,8 +321,8 @@ alike.</p>
 <span>                event_free_14_years <span class="op">=</span> <span class="va">event</span> <span class="op">==</span> <span class="fl">0</span><span class="op">)</span> <span class="op">~</span> <span class="va">id</span>,</span>
 <span>          data <span class="op">=</span> <span class="va">virtual_futures</span>, FUN <span class="op">=</span> <span class="va">mean</span><span class="op">)</span></span>
 <span><span class="co">#&gt;       id death_5_years transplant_5_years event_free_14_years</span></span>
-<span><span class="co">#&gt; 1 age 40         0.158              0.111               0.420</span></span>
-<span><span class="co">#&gt; 2 age 70         0.420              0.002               0.208</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 age 40         0.155              0.111               0.413</span></span>
+<span><span class="co">#&gt; 2 age 70         0.416              0.002               0.208</span></span></code></pre></div>
 <p>The cumulative incidence of each event type, computed from the
 draws:</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
@@ -381,7 +381,7 @@ than of it among the draws still event-free.</p>
 <span><span class="va">trial</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/merge.html" class="external-link">merge</a></span><span class="op">(</span><span class="va">visit_2y</span>, <span class="va">prognosis</span>, by <span class="op">=</span> <span class="st">"id"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cor</a></span><span class="op">(</span><span class="va">trial</span><span class="op">$</span><span class="va">twin_serBilir</span>, <span class="va">trial</span><span class="op">$</span><span class="va">serBilir_2y</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 0.8040593</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] 0.8035644</span></span></code></pre></div>
 <p>The treatment effect on bilirubin at year 2, without and with the
 twin’s prediction as a covariate:</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
@@ -391,13 +391,13 @@ twin’s prediction as a covariate:</p>
 <span>      twin_adjusted <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">adjusted</span><span class="op">)</span><span class="op">)</span><span class="op">[</span><span class="st">"drugD-penicil"</span>, <span class="op">]</span><span class="op">)</span></span>
 <span><span class="co">#&gt;                  Estimate Std. Error    t value  Pr(&gt;|t|)</span></span>
 <span><span class="co">#&gt; unadjusted    -0.03056175 0.15509068 -0.1970573 0.8439663</span></span>
-<span><span class="co">#&gt; twin_adjusted -0.08384410 0.09229276 -0.9084580 0.3646441</span></span>
+<span><span class="co">#&gt; twin_adjusted -0.08087335 0.09240502 -0.8752052 0.3824300</span></span>
 <span></span>
 <span><span class="co"># sample size the unadjusted analysis would need for the same precision,</span></span>
 <span><span class="co"># relative to the trial's</span></span>
 <span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">unadjusted</span><span class="op">)</span><span class="op">)</span><span class="op">[</span><span class="st">"drugD-penicil"</span>, <span class="st">"Std. Error"</span><span class="op">]</span> <span class="op">/</span></span>
 <span>   <span class="fu"><a href="https://rdrr.io/r/stats/coef.html" class="external-link">coef</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">adjusted</span><span class="op">)</span><span class="op">)</span><span class="op">[</span><span class="st">"drugD-penicil"</span>, <span class="st">"Std. Error"</span><span class="op">]</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span></span>
-<span><span class="co">#&gt; [1] 2.823814</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] 2.816957</span></span></code></pre></div>
 <p>Both analyses agree that D-penicillamine has no clear effect on
 bilirubin, as the trial found; the adjusted one estimates it with a much
 smaller standard error, which in a new trial would translate into fewer

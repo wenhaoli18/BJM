@@ -146,21 +146,21 @@ fit
 #> 
 #>   [1] serBilir
 #>                       estimate std_error      fmi
-#> (Intercept)            0.39430   0.24950 0.008646
-#> age                   -0.01313   0.00396 0.017640
-#> sex                   -0.07841   0.12850 0.006759
-#> year                   0.01253   0.01496 0.162600
-#> I(exp(-years/5))       2.71000   0.16290 0.020110
-#> year:I(exp(-years/5))  0.74730   0.05977 0.119000
+#> (Intercept)            0.40870  0.249400 0.007331
+#> age                   -0.01331  0.003973 0.022810
+#> sex                   -0.08298  0.128700 0.009377
+#> year                   0.01380  0.014940 0.157600
+#> I(exp(-years/5))       2.70900  0.162600 0.018540
+#> year:I(exp(-years/5))  0.74280  0.060210 0.131700
 #> 
 #>   [2] edema
-#>                       estimate std_error       fmi
-#> none|controlled        5.10300   0.57930 0.0001447
-#> controlled|persistent  6.81400   0.60150 0.0003180
-#> age                    0.04163   0.01064 0.0022530
-#> year                   0.09400   0.02580 0.2184000
-#> I(exp(-years/5))       3.74700   0.48610 0.0134300
-#> year:I(exp(-years/5))  1.45300   0.15950 0.1105000
+#>                       estimate std_error      fmi
+#> none|controlled        5.08300   0.58010 0.007792
+#> controlled|persistent  6.79200   0.60210 0.007325
+#> age                    0.04133   0.01069 0.015820
+#> year                   0.09505   0.02508 0.164000
+#> I(exp(-years/5))       3.74500   0.48500 0.014170
+#> year:I(exp(-years/5))  1.44700   0.15640 0.072750
 #> 
 #> predict(x, newdata, prediction_time, horizon) makes dynamic predictions; x$trace shows whether the chain has settled.
 ```
@@ -180,8 +180,8 @@ The joint covariance of the random effects, as correlations:
 
 round(cov2cor(fit$long_fit_all$Sigma_fit), 2)
 #>               (Intercept)_1 year_1 (Intercept)_2
-#> (Intercept)_1          1.00  -0.20          0.16
-#> year_1                -0.20   1.00          0.11
+#> (Intercept)_1          1.00  -0.19          0.16
+#> year_1                -0.19   1.00          0.11
 #> (Intercept)_2          0.16   0.11          1.00
 ```
 
@@ -254,7 +254,7 @@ risk
 #> -----------------------------------------------------------------
 #> 
 #>  Subject Cause 1 Risk Cause 2 Risk Total Risk
-#>        2       0.4707       0.0165     0.4872
+#>        2       0.4662       0.0184     0.4846
 #> 
 #> =================================================================
 ```
@@ -269,7 +269,7 @@ no_edema$edema[nrow(no_edema)] <- "none"
 risk_no_edema <- predict(fit, newdata = no_edema, prediction_time = 5, horizon = 3)
 c(observed = unname(risk$risk_prob_1), if_no_edema = unname(risk_no_edema$risk_prob_1))
 #>    observed if_no_edema 
-#>    0.470663    0.208420
+#>   0.4662308   0.2056299
 ```
 
 The categories in the prediction data are matched to those of the fit by
@@ -301,9 +301,9 @@ edema_pred
 #> -----------------------------------------------------------------
 #> 
 #>  Subject P(none) P(controlled) P(persistent) Most.likely
-#>        2  0.8355        0.1464        0.0181        none
-#>        4  0.0208        0.2177        0.7615  persistent
-#>        5  0.0757        0.3887        0.5356  persistent
+#>        2  0.8354        0.1466        0.0181        none
+#>        4  0.0209        0.2187        0.7604  persistent
+#>        5  0.0766        0.3905        0.5329  persistent
 #> 
 #>   P(.) = predicted probability of each category; Most.likely = its mode.
 #> 
@@ -337,10 +337,10 @@ both <- predict(fit, newdata = three, prediction_time = 3, horizon = 1, type = "
 names(both)
 #> [1] "serBilir" "edema"
 both$edema$Y_density
-#>               2         4          5
-#> [1,] 0.83546859 0.0208103 0.07567125
-#> [2,] 0.14643126 0.2177161 0.38871575
-#> [3,] 0.01809896 0.7614736 0.53561300
+#>               2          4          5
+#> [1,] 0.83536102 0.02094877 0.07658648
+#> [2,] 0.14655864 0.21866717 0.39048302
+#> [3,] 0.01807918 0.76038406 0.53293050
 ```
 
 ## Plotting a patient’s predictions
@@ -391,12 +391,12 @@ sims <- simulateTrajectory(fit, patient, prediction_time = 5, times = seq(5, 10,
                            n_sim = 300, seed = 1)
 head(as.data.frame(sims)[, c("sim", "year", "serBilir", "edema")])
 #>   sim year  serBilir      edema
-#> 1   1  5.0 1.3798867 controlled
-#> 2   1  5.5 0.8143898 controlled
-#> 3   1  6.0 0.6220155 controlled
-#> 4   1  6.5 1.3144749       none
-#> 5   1  7.0 0.5492761 controlled
-#> 6   1  7.5 0.9801960 persistent
+#> 1   1  5.0 0.9232418       none
+#> 2   1  5.5 1.2921089 controlled
+#> 3   1  6.0 0.9830099 controlled
+#> 4   1  6.5 2.0892486       none
+#> 5   1  7.0        NA       <NA>
+#> 6   1  7.5        NA       <NA>
 ```
 
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) shows, at each

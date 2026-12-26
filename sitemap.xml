@@ -60,6 +60,7 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/calibration_groups_interval.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/cap_event_time.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/capped_model_frame.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/cell_centers.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/cell_points.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/censored_cells.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/censored_em.html</loc></url>
@@ -112,6 +113,7 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/diffusion_impute.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/draw_beyond_grid.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/draw_open_linked.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/draw_within_cells.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/drop_after_prediction_time.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/drop_missing_longitudinal.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/dynamicPredictionBio.html</loc></url>
@@ -178,6 +180,7 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/marginal_survival.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/marker_estimates.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/max_relative_diff.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/missing_survival_covariates.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/miwae_forward.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/miwae_impute.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/mixed_density_copula_prep.html</loc></url>

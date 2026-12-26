@@ -28,7 +28,8 @@ linked_setup(
   survival_variable,
   time_variable,
   survival_variable_all,
-  survival_trans_function
+  survival_trans_function,
+  points = NULL
 )
 
 linked_log_integrand(setup, q, j)
@@ -51,14 +52,21 @@ linked_masses(setup)
 
 - lower, upper:
 
-  The intervals' edges; an upper edge of `Inf` is the open cell beyond
-  the grid (see
-  [`prepare_infinity_grid()`](https://wenhaoli18.github.io/BJM/reference/prepare_infinity_grid.md)),
-  evaluated at its lower edge.
+  The intervals' edges, tiling the grid (each lower edge the previous
+  upper one); an upper edge of `Inf` is the open cell beyond the grid
+  (see
+  [`prepare_infinity_grid()`](https://wenhaoli18.github.io/BJM/reference/prepare_infinity_grid.md)).
 
 - prediction_time:
 
   The time the patients are known to be event-free to.
+
+- points:
+
+  The event times the intervals are evaluated at; by default their mean
+  event times (see
+  [`cell_centers()`](https://wenhaoli18.github.io/BJM/reference/cell_centers.md)),
+  and for the open cell its lower edge.
 
 - setup:
 

@@ -58,12 +58,14 @@ interval_gap_grid(
 ## Value
 
 `NULL`, or a list with `last_visit` (\\V\\, one per patient), `mids` and
-`S` (`n` x patients matrices of interval midpoints and probabilities;
-zero probability for a patient with \\V = s\\), and `eval(fun)`, which
-calls `fun(data_j, l_i)` once per patient with a gap (`data_j` the
-patient's rows, `l_i` their midpoints) and binds the resulting
-one-column results into an `n` x patients matrix (filled with `fill`,
-`-Inf` by default for log densities, for patients without a gap). `fun`
-may also return a (nested) list of such columns, in which case
-[`eval()`](https://rdrr.io/r/base/eval.html) returns the matching list
-of matrices.
+`S` (`n` x patients matrices of the times the intervals are evaluated
+at, their mean event times (see
+[`cell_centers()`](https://wenhaoli18.github.io/BJM/reference/cell_centers.md)),
+and their probabilities; zero probability for a patient with \\V = s\\),
+and `eval(fun)`, which calls `fun(data_j, l_i)` once per patient with a
+gap (`data_j` the patient's rows, `l_i` those times) and binds the
+resulting one-column results into an `n` x patients matrix (filled with
+`fill`, `-Inf` by default for log densities, for patients without a
+gap). `fun` may also return a (nested) list of such columns, in which
+case [`eval()`](https://rdrr.io/r/base/eval.html) returns the matching
+list of matrices.

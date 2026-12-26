@@ -102,7 +102,8 @@ shift (its largest value over all cells), so that it never overflows.</p>
 <span>  <span class="va">survival_variable</span>,</span>
 <span>  <span class="va">time_variable</span>,</span>
 <span>  <span class="va">survival_variable_all</span>,</span>
-<span>  <span class="va">survival_trans_function</span></span>
+<span>  <span class="va">survival_trans_function</span>,</span>
+<span>  points <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu">linked_log_integrand</span><span class="op">(</span><span class="va">setup</span>, <span class="va">q</span>, <span class="va">j</span><span class="op">)</span></span>
@@ -126,13 +127,19 @@ in its first data frame (the survival part).</p></dd>
 
 
 <dt id="arg-lower-upper">lower, upper<a class="anchor" aria-label="anchor" href="#arg-lower-upper"></a></dt>
-<dd><p>The intervals' edges; an upper edge of <code>Inf</code> is
-the open cell beyond the grid (see <code><a href="prepare_infinity_grid.html">prepare_infinity_grid()</a></code>),
-evaluated at its lower edge.</p></dd>
+<dd><p>The intervals' edges, tiling the grid (each lower edge
+the previous upper one); an upper edge of <code>Inf</code> is the open cell
+beyond the grid (see <code><a href="prepare_infinity_grid.html">prepare_infinity_grid()</a></code>).</p></dd>
 
 
 <dt id="arg-prediction-time">prediction_time<a class="anchor" aria-label="anchor" href="#arg-prediction-time"></a></dt>
 <dd><p>The time the patients are known to be event-free to.</p></dd>
+
+
+<dt id="arg-points">points<a class="anchor" aria-label="anchor" href="#arg-points"></a></dt>
+<dd><p>The event times the intervals are evaluated at; by default
+their mean event times (see <code><a href="cell_centers.html">cell_centers()</a></code>), and for the open
+cell its lower edge.</p></dd>
 
 
 <dt id="arg-setup">setup<a class="anchor" aria-label="anchor" href="#arg-setup"></a></dt>

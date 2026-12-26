@@ -3,11 +3,13 @@
 sub-model fit with longitudinalSub(frailty = ): the posterior of the
 event time (and type) integrates over the patient's frailty jointly with
 the biomarkers, on the window grid (edges_window) and the grid
-beyond it (edges_tail)."><meta property="og:description" content="The predictRisk() computation for a longitudinal
+beyond it (edges_tail), whose cells are evaluated at points
+(those of predictRisk())."><meta property="og:description" content="The predictRisk() computation for a longitudinal
 sub-model fit with longitudinalSub(frailty = ): the posterior of the
 event time (and type) integrates over the patient's frailty jointly with
 the biomarkers, on the window grid (edges_window) and the grid
-beyond it (edges_tail)."></head><body>
+beyond it (edges_tail), whose cells are evaluated at points
+(those of predictRisk())."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -68,7 +70,8 @@ beyond it (edges_tail)."></head><body>
 sub-model fit with <code>longitudinalSub(frailty = )</code>: the posterior of the
 event time (and type) integrates over the patient's frailty jointly with
 the biomarkers, on the window grid (<code>edges_window</code>) and the grid
-beyond it (<code>edges_tail</code>).</p>
+beyond it (<code>edges_tail</code>), whose cells are evaluated at <code>points</code>
+(those of <code><a href="predictRisk.html">predictRisk()</a></code>).</p>
     </div>
 
     <div class="section level2">
@@ -82,7 +85,8 @@ beyond it (<code>edges_tail</code>).</p>
 <span>  <span class="va">survival_variable</span>,</span>
 <span>  <span class="va">time_variable</span>,</span>
 <span>  <span class="va">survival_variable_all</span>,</span>
-<span>  <span class="va">survival_trans_function</span></span>
+<span>  <span class="va">survival_trans_function</span>,</span>
+<span>  <span class="va">points</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 

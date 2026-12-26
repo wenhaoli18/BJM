@@ -121,7 +121,7 @@ risk
 #> -----------------------------------------------------------------
 #> 
 #>  Subject Risk Prob
-#>        2     0.156
+#>        2    0.1561
 #> 
 #> =================================================================
 ```
@@ -163,7 +163,7 @@ predict(fit_missing, newdata = no_albumin, prediction_time = 5, horizon = 2,
 #> -----------------------------------------------------------------
 #> 
 #>  Subject MAP(Biomarker) Post.Mean Post.SD  2.5%  97.5%
-#>        2         2.9559    2.9554  0.4644 2.047 3.8565
+#>        2         2.9563    2.9558  0.4643 2.047 3.8565
 #> 
 #>   MAP = mode of the predictive density (Maximum A Posteriori)
 #>   Posterior summaries from density grid of 201 points.
@@ -381,7 +381,7 @@ risk_pooled <- predictRisk(list(patient, patient), pooled$long_fit_all, survival
 #> options(BJM.check_complete_case = FALSE) turns it off.)
 c(fitBJM = unname(risk$risk_prob_1), imputed_events_only = unname(risk_pooled$risk_prob_1))
 #>              fitBJM imputed_events_only 
-#>           0.1560284           0.1082149
+#>           0.1560851           0.1083130
 ```
 
 [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)

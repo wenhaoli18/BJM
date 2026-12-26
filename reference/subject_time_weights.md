@@ -42,4 +42,8 @@ subject_time_weights(
 ## Value
 
 A list with `edges`, `mass` (the survival model's cell probabilities),
-`log_w` (cells x types) and `types`.
+`log_w` (cells x types), `types` and `setup`
+([`conditional_survival_setup()`](https://wenhaoli18.github.io/BJM/reference/conditional_survival_setup.md)
+for the subject). The sub-models are evaluated at each cell's mean event
+time
+([`cell_centers()`](https://wenhaoli18.github.io/BJM/reference/cell_centers.md)).

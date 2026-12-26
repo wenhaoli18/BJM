@@ -242,7 +242,7 @@ visit.</p>
 <span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  Subject Risk Prob</span></span>
-<span><span class="co">#&gt;        2     0.156</span></span>
+<span><span class="co">#&gt;        2    0.1561</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; =================================================================</span></span></code></pre></div>
 <p>A patient with no value at all of some biomarker up to
@@ -280,7 +280,7 @@ correlation of the two biomarkers’ random effects:</p>
 <span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  Subject MAP(Biomarker) Post.Mean Post.SD  2.5%  97.5%</span></span>
-<span><span class="co">#&gt;        2         2.9559    2.9554  0.4644 2.047 3.8565</span></span>
+<span><span class="co">#&gt;        2         2.9563    2.9558  0.4643 2.047 3.8565</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;   MAP = mode of the predictive density (Maximum A Posteriori)</span></span>
 <span><span class="co">#&gt;   Posterior summaries from density grid of 201 points.</span></span>
@@ -592,7 +592,7 @@ imputed; the patient’s own history is used as observed, as above:</p>
 <span><span class="co">#&gt; options(BJM.check_complete_case = FALSE) turns it off.)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>fitBJM <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">risk</span><span class="op">$</span><span class="va">risk_prob_1</span><span class="op">)</span>, imputed_events_only <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">risk_pooled</span><span class="op">$</span><span class="va">risk_prob_1</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;              fitBJM imputed_events_only </span></span>
-<span><span class="co">#&gt;           0.1560284           0.1082149</span></span></code></pre></div>
+<span><span class="co">#&gt;           0.1560851           0.1083130</span></span></code></pre></div>
 <p><code><a href="../reference/predictRisk.html">predictRisk()</a></code> warns that the longitudinal sub-model was
 fit to the patients with an event only, and its risk for this patient is
 about a third lower than that of <code><a href="../reference/fitBJM.html">fitBJM()</a></code> above. Without

@@ -188,10 +188,23 @@ warning says that their prediction uses their covariates alone.</p>
 <span>  <span class="va">survival_variable_all</span>,</span>
 <span>  no_measurement_ok <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  n_other <span class="op">=</span> <span class="fl">0</span>,</span>
-<span>  keep_unmeasured <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  keep_unmeasured <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  survival_fit_all <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
+    <div class="section level2">
+    <h2 id="arguments">Arguments<a class="anchor" aria-label="anchor" href="#arguments"></a></h2>
+
+
+<dl><dt id="arg-survival-fit-all">survival_fit_all<a class="anchor" aria-label="anchor" href="#arg-survival-fit-all"></a></dt>
+<dd><p>Optional: the survival sub-model, so that with
+<code>keep_unmeasured = TRUE</code> a patient whose survival covariates are
+missing too is not said to be predicted from their covariates: they
+get no prediction, and <code><a href="missing_survival_covariates.html">warn_missing_survival_covariates()</a></code> says
+so.</p></dd>
+
+</dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p><code>data_predict_all</code>, filtered per element.</p>

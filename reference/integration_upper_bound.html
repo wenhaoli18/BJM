@@ -156,7 +156,8 @@ follow-up in which 64\<!-- % of the conditional survival lay beyond the cap. -->
 <span>  min_upper <span class="op">=</span> <span class="va">prediction_time</span>,</span>
 <span>  tail_prob <span class="op">=</span> <span class="fl">1e-04</span>,</span>
 <span>  max_multiple <span class="op">=</span> <span class="fl">20</span>,</span>
-<span>  warn_prob <span class="op">=</span> <span class="fl">0.01</span></span>
+<span>  warn_prob <span class="op">=</span> <span class="fl">0.01</span>,</span>
+<span>  setup <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -198,6 +199,11 @@ negligible.</p></dd>
 <dd><p>Warn when, without an event-time cap in the sub-models,
 the bound leaves more than this conditional survival probability to the
 open cell beyond it for some patient.</p></dd>
+
+
+<dt id="arg-setup">setup<a class="anchor" aria-label="anchor" href="#arg-setup"></a></dt>
+<dd><p>Optional: <code><a href="conditional_survival_setup.html">conditional_survival_setup()</a></code> for the
+patients, if already computed.</p></dd>
 
 </dl></div>
     <div class="section level2">

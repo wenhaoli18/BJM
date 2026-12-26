@@ -12,7 +12,8 @@ most of the grid where there is almost no mass and converge more slowly
 as bandcount2 grows. The first interval starts exactly at
 prediction_time; the previous equally spaced grid started half an
 interval earlier, counting mass from before the prediction time. Each
-grid point is its interval's midpoint.
+grid point is its interval's mean event time under the survival
+sub-model (see cell_centers()).
 After those intervals comes one more, open cell, from upper_bound
 to infinity, holding the rest of the survival probability, \(S(u \mid
 x)\) with \(u\) = upper_bound, at the grid point \(u\) (see
@@ -31,7 +32,8 @@ most of the grid where there is almost no mass and converge more slowly
 as bandcount2 grows. The first interval starts exactly at
 prediction_time; the previous equally spaced grid started half an
 interval earlier, counting mass from before the prediction time. Each
-grid point is its interval's midpoint.
+grid point is its interval's mean event time under the survival
+sub-model (see cell_centers()).
 After those intervals comes one more, open cell, from upper_bound
 to infinity, holding the rest of the survival probability, \(S(u \mid
 x)\) with \(u\) = upper_bound, at the grid point \(u\) (see
@@ -107,7 +109,8 @@ most of the grid where there is almost no mass and converge more slowly
 as <code>bandcount2</code> grows. The first interval starts exactly at
 <code>prediction_time</code>; the previous equally spaced grid started half an
 interval earlier, counting mass from before the prediction time. Each
-grid point is its interval's midpoint.</p>
+grid point is its interval's mean event time under the survival
+sub-model (see <code><a href="cell_centers.html">cell_centers()</a></code>).</p>
 <p>After those intervals comes one more, open cell, from <code>upper_bound</code>
 to infinity, holding the rest of the survival probability, \(S(u \mid
 x)\) with \(u\) = <code>upper_bound</code>, at the grid point \(u\) (see
@@ -124,10 +127,20 @@ It used to be left out, so every integral over the grid stopped at
 <span>  <span class="va">survival_fit_all</span>,</span>
 <span>  <span class="va">prediction_time</span>,</span>
 <span>  <span class="va">upper_bound</span>,</span>
-<span>  <span class="va">bandcount2</span></span>
+<span>  <span class="va">bandcount2</span>,</span>
+<span>  setup <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
+    <div class="section level2">
+    <h2 id="arguments">Arguments<a class="anchor" aria-label="anchor" href="#arguments"></a></h2>
+
+
+<dl><dt id="arg-setup">setup<a class="anchor" aria-label="anchor" href="#arg-setup"></a></dt>
+<dd><p>Optional: <code><a href="conditional_survival_setup.html">conditional_survival_setup()</a></code> for the
+patients, if already computed.</p></dd>
+
+</dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A list with <code>predict.time.infinity</code> (the grid points, one per

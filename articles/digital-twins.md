@@ -97,9 +97,9 @@ futures <- twins[!duplicated(twins[c("landmark", "sim")]), ]
 aggregate(cbind(risk_3_years = event == 1 & event_time <= landmark + 3) ~ landmark,
           data = futures, FUN = mean)
 #>   landmark risk_3_years
-#> 1        1        0.016
+#> 1        1        0.018
 #> 2        3        0.080
-#> 3        5        0.228
+#> 3        5        0.216
 ```
 
 The forecast bilirubin, with every measurement the patient actually had.
@@ -156,7 +156,7 @@ futures5 <- at5[!duplicated(at5$sim), ]
 # median time to death or transplantation, among the futures with an event
 # within follow-up
 median(futures5$event_time[futures5$event == 1])
-#> [1] 8.768428
+#> [1] 8.821597
 
 # probability of being event-free at year 8 with bilirubin above 2
 # (serBilir is on the log scale, so this is above about 7.4 mg/dL)
@@ -164,14 +164,14 @@ mean(sapply(split(at5, at5$sim), function(d) {
   at8 <- d[d$year == 8, ]
   !is.na(at8$serBilir) && at8$serBilir > 2
 }))
-#> [1] 0.138
+#> [1] 0.088
 
 # probability that albumin falls below 2.8 before any event, within 3 years
 mean(sapply(split(at5, at5$sim), function(d) {
   window <- d[d$year <= 8 & !is.na(d$albumin), ]
   any(window$albumin < 2.8)
 }))
-#> [1] 0.692
+#> [1] 0.672
 ```
 
 ## Covariates after the last visit
@@ -213,12 +213,12 @@ older_from_7 <- draw_twin(data.frame(year = 7, age = history5$age[1] + 10))
 cbind(as_measured = tapply(as_measured$serBilir, as_measured$year, median, na.rm = TRUE),
       older_from_7 = tapply(older_from_7$serBilir, older_from_7$year, median, na.rm = TRUE))
 #>    as_measured older_from_7
-#> 5    0.9236713    0.9236713
-#> 6    1.0898623    1.0898623
-#> 7    1.2823257    1.1553964
-#> 8    1.4334304    1.3065011
-#> 9    1.5872651    1.4603359
-#> 10   1.6755656    1.5486364
+#> 5    0.9264221    0.9264221
+#> 6    1.0821205    1.0821205
+#> 7    1.2198081    1.0928789
+#> 8    1.3573773    1.2304480
+#> 9    1.5051397    1.3782105
+#> 10   1.6864768    1.5595476
 ```
 
 The forecasts agree up to year 6 and differ from year 7 on, by the
@@ -246,8 +246,8 @@ aggregate(cbind(death_5_years = event == 1 & status4 == 0 & event_time <= 5,
                 event_free_14_years = event == 0) ~ id,
           data = virtual_futures, FUN = mean)
 #>       id death_5_years transplant_5_years event_free_14_years
-#> 1 age 40         0.158              0.111               0.420
-#> 2 age 70         0.420              0.002               0.208
+#> 1 age 40         0.155              0.111               0.413
+#> 2 age 70         0.416              0.002               0.208
 ```
 
 The cumulative incidence of each event type, computed from the draws:
@@ -320,7 +320,7 @@ prognosis <- aggregate(cbind(twin_serBilir = serBilir) ~ id, data = trial_twins,
 trial <- merge(visit_2y, prognosis, by = "id")
 
 cor(trial$twin_serBilir, trial$serBilir_2y)
-#> [1] 0.8040593
+#> [1] 0.8035644
 ```
 
 The treatment effect on bilirubin at year 2, without and with the twin’s
@@ -334,13 +334,13 @@ rbind(unadjusted = coef(summary(unadjusted))["drugD-penicil", ],
       twin_adjusted = coef(summary(adjusted))["drugD-penicil", ])
 #>                  Estimate Std. Error    t value  Pr(>|t|)
 #> unadjusted    -0.03056175 0.15509068 -0.1970573 0.8439663
-#> twin_adjusted -0.08384410 0.09229276 -0.9084580 0.3646441
+#> twin_adjusted -0.08087335 0.09240502 -0.8752052 0.3824300
 
 # sample size the unadjusted analysis would need for the same precision,
 # relative to the trial's
 (coef(summary(unadjusted))["drugD-penicil", "Std. Error"] /
    coef(summary(adjusted))["drugD-penicil", "Std. Error"])^2
-#> [1] 2.823814
+#> [1] 2.816957
 ```
 
 Both analyses agree that D-penicillamine has no clear effect on

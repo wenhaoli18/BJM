@@ -208,7 +208,7 @@ risk
 #> -----------------------------------------------------------------
 #> 
 #>  Subject Cause 1 Risk Cause 2 Risk Total Risk
-#>        2       0.0362       0.0016     0.0378
+#>        2       0.0361       0.0016     0.0377
 #> 
 #> =================================================================
 ```
@@ -257,7 +257,7 @@ bio_pred <- predict(fit, newdata = history, prediction_time = 5, horizon = 1,
 
 bio_pred$Y_predict
 #>        2 
-#> 1.066169
+#> 1.066171
 ```
 
 `Y_predict` is the MAP (most likely) predicted value;
@@ -280,7 +280,7 @@ predict(fit, newdata = history, prediction_time = 5, horizon = c(1, 3, 5),
 #> 
 #> P(T <= prediction_time + h | history, T > prediction_time):
 #>       h1    h3   h5
-#> 2 0.0376 0.201 0.42
+#> 2 0.0377 0.201 0.42
 #> 
 #> Quantiles of T (absolute times):
 #>    10%  50%  90%
@@ -368,7 +368,7 @@ predictRisk(history, fit$long_fit_all, fit$survival_fit_all,
 #> -----------------------------------------------------------------
 #> 
 #>  Subject Cause 1 Risk Cause 2 Risk Total Risk
-#>        2       0.0362       0.0016     0.0378
+#>        2       0.0361       0.0016     0.0377
 #> 
 #> =================================================================
 ```
@@ -439,11 +439,11 @@ risk_doubled <- predict(fit, newdata = history, prediction_time = 5, horizon = 1
                         bandcount1 = 20, bandcount2 = 40)
 
 abs(risk_default$risk_prob_1 - risk_doubled$risk_prob_1)
-#>           2 
-#> 0.000107301
+#>            2 
+#> 5.290391e-06
 abs(risk_default$risk_prob_2 - risk_doubled$risk_prob_2)
 #>            2 
-#> 4.786276e-06
+#> 2.613081e-07
 ```
 
 If doubling the `bandcount*` values changes the result by more than you

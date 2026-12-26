@@ -346,7 +346,7 @@ that type, given that they were event-free at
 <span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  Subject Cause 1 Risk Cause 2 Risk Total Risk</span></span>
-<span><span class="co">#&gt;        2       0.1932       0.0082     0.2014</span></span>
+<span><span class="co">#&gt;        2       0.1931       0.0082     0.2013</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; =================================================================</span></span></code></pre></div>
 <ul>
@@ -372,8 +372,8 @@ over the types just gives back the single-event model:</p>
 <span><span class="va">risk_any</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit_any</span>, newdata <span class="op">=</span> <span class="va">patient</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>death <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">risk</span><span class="op">$</span><span class="va">risk_prob_1</span><span class="op">)</span>, transplant <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">risk</span><span class="op">$</span><span class="va">risk_prob_2</span><span class="op">)</span>,</span>
 <span>  sum <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">risk</span><span class="op">$</span><span class="va">risk_prob_1</span> <span class="op">+</span> <span class="va">risk</span><span class="op">$</span><span class="va">risk_prob_2</span><span class="op">)</span>, any_event <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">risk_any</span><span class="op">$</span><span class="va">risk_prob_1</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt;       death  transplant         sum   any_event </span></span>
-<span><span class="co">#&gt; 0.193164599 0.008241416 0.201406015 0.201406015</span></span></code></pre></div>
+<span><span class="co">#&gt;      death transplant        sum  any_event </span></span>
+<span><span class="co">#&gt; 0.19307729 0.00823778 0.20131507 0.20131507</span></span></code></pre></div>
 <p>Several patients can be predicted at once; patients who already had
 an event before <code>prediction_time</code> are left out.</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
@@ -383,10 +383,10 @@ an event before <code>prediction_time</code> are left out.</p>
 <span><span class="va">risk_several</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="va">several</span>, prediction_time <span class="op">=</span> <span class="fl">3</span>, horizon <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>death <span class="op">=</span> <span class="va">risk_several</span><span class="op">$</span><span class="va">risk_prob_1</span>, transplant <span class="op">=</span> <span class="va">risk_several</span><span class="op">$</span><span class="va">risk_prob_2</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   death transplant</span></span>
-<span><span class="co">#&gt; 2 0.073      0.003</span></span>
+<span><span class="co">#&gt; 2 0.072      0.003</span></span>
 <span><span class="co">#&gt; 4 0.576      0.034</span></span>
 <span><span class="co">#&gt; 5 0.295      0.222</span></span>
-<span><span class="co">#&gt; 9 0.652      0.253</span></span></code></pre></div>
+<span><span class="co">#&gt; 9 0.653      0.253</span></span></code></pre></div>
 <p>The model with type-specific biomarker courses is used the same way.
 Its risks differ a little, because the history now also says something
 about which event is coming:</p>
@@ -394,7 +394,7 @@ about which event is coming:</p>
 <code class="sourceCode R"><span><span class="va">risk_by_type</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit_by_type</span>, newdata <span class="op">=</span> <span class="va">patient</span>, prediction_time <span class="op">=</span> <span class="fl">5</span>, horizon <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>death <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">risk_by_type</span><span class="op">$</span><span class="va">risk_prob_1</span><span class="op">)</span>, transplant <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unname.html" class="external-link">unname</a></span><span class="op">(</span><span class="va">risk_by_type</span><span class="op">$</span><span class="va">risk_prob_2</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      death transplant </span></span>
-<span><span class="co">#&gt; 0.18862543 0.01074296</span></span></code></pre></div>
+<span><span class="co">#&gt; 0.18853992 0.01073781</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="step-3-future-biomarker-values-with-predicttype-longitudinal">Step 3: future biomarker values with
@@ -418,7 +418,7 @@ times) the patient may have later, weighted by how likely each is.</p>
 <span><span class="co">#&gt; -----------------------------------------------------------------</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  Subject MAP(Biomarker) Post.Mean Post.SD   2.5%  97.5%</span></span>
-<span><span class="co">#&gt;        2         1.0662    1.0672  0.4918 0.1155 2.0185</span></span>
+<span><span class="co">#&gt;        2         1.0662    1.0672  0.4917 0.1155 2.0185</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;   MAP = mode of the predictive density (Maximum A Posteriori)</span></span>
 <span><span class="co">#&gt;   Posterior summaries from density grid of 201 points.</span></span>

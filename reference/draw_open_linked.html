@@ -4,17 +4,19 @@ longitudinal sub-model that shares the frailty: n_sim draws per
 patient of the open episode's event time and type and the patient's
 frailty, from their joint posterior given the earlier episodes and the
 open episode's biomarkers (see linked_setup()), on the event-time
-grid simulateTrajectory() uses (event time uniform within its
-interval; for the open cell beyond the grid, from the survival
-sub-model given the frailty, see draw_beyond_grid()). The later
+grid simulateTrajectory() uses (event time from the survival
+sub-model given the frailty, within its interval, see
+draw_within_cells(), or for the open cell beyond the grid, beyond
+it, see draw_beyond_grid()). The later
 episodes are then drawn given that frailty."><meta property="og:description" content="Stage 1 of predictRecurrentCount() for a
 longitudinal sub-model that shares the frailty: n_sim draws per
 patient of the open episode's event time and type and the patient's
 frailty, from their joint posterior given the earlier episodes and the
 open episode's biomarkers (see linked_setup()), on the event-time
-grid simulateTrajectory() uses (event time uniform within its
-interval; for the open cell beyond the grid, from the survival
-sub-model given the frailty, see draw_beyond_grid()). The later
+grid simulateTrajectory() uses (event time from the survival
+sub-model given the frailty, within its interval, see
+draw_within_cells(), or for the open cell beyond the grid, beyond
+it, see draw_beyond_grid()). The later
 episodes are then drawn given that frailty."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
@@ -77,9 +79,10 @@ longitudinal sub-model that shares the frailty: <code>n_sim</code> draws per
 patient of the open episode's event time and type and the patient's
 frailty, from their joint posterior given the earlier episodes and the
 open episode's biomarkers (see <code><a href="linked_setup.html">linked_setup()</a></code>), on the event-time
-grid <code><a href="simulateTrajectory.html">simulateTrajectory()</a></code> uses (event time uniform within its
-interval; for the open cell beyond the grid, from the survival
-sub-model given the frailty, see <code><a href="draw_beyond_grid.html">draw_beyond_grid()</a></code>). The later
+grid <code><a href="simulateTrajectory.html">simulateTrajectory()</a></code> uses (event time from the survival
+sub-model given the frailty, within its interval, see
+<code><a href="draw_within_cells.html">draw_within_cells()</a></code>, or for the open cell beyond the grid, beyond
+it, see <code><a href="draw_beyond_grid.html">draw_beyond_grid()</a></code>). The later
 episodes are then drawn given that frailty.</p>
     </div>
 

@@ -16,9 +16,18 @@ equal_mass_edges(
   survival_fit_all,
   prediction_time,
   upper_bound,
-  n_intervals
+  n_intervals,
+  setup = NULL
 )
 ```
+
+## Arguments
+
+- setup:
+
+  Optional:
+  [`conditional_survival_setup()`](https://wenhaoli18.github.io/BJM/reference/conditional_survival_setup.md)
+  for the patients, if already computed.
 
 ## Value
 

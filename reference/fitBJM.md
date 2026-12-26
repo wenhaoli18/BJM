@@ -459,7 +459,7 @@ predict(fit, newdata = history, prediction_time = 3, horizon = 3)
 #> -----------------------------------------------------------------
 #> 
 #>  Subject Risk Prob
-#>        2    0.1799
+#>        2    0.1795
 #> 
 #> =================================================================
 #> 
@@ -479,9 +479,9 @@ usual <- longitudinalSub(pbc3[pbc3$status3 == 1, ],
                          list(serBilir ~ year + age + sex + years + years * year),
                          list(~ year | id))
 observedLongLogLik(fit, pbc3_surv, pbc3, time_variable = "year")
-#> [1] -1358.626
+#> [1] -1358.622
 observedLongLogLik(list(long_fit_all = usual, survival_fit_all = fit$survival_fit_all),
                    pbc3_surv, pbc3, time_variable = "year")
-#> [1] -1573.908
+#> [1] -1573.452
 # }
 ```

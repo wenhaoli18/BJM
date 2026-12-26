@@ -282,7 +282,7 @@ labs up to then.
 risk <- predict(fit, newdata = open, prediction_time = 0, horizon = 1)
 round(data.frame(readmission = risk$risk_prob_1, death = risk$risk_prob_2), 3)
 #>        readmission death
-#> 9001:1       0.406 0.107
+#> 9001:1       0.405 0.107
 #> 9002:1       0.326 0.068
 #> 9003:2       0.505 0.169
 ```
@@ -311,16 +311,16 @@ count <- predict(fit, newdata = open, prediction_time = 0, horizon = 6, type = "
                  stay_lengths = stay_lengths, n_sim = 400, max_stages = 30, seed = 1)
 count
 #> Predicted recurrences in (0, 6], 3 patient(s), 400 simulated paths each
-#> mean expected count 1.569; P(>=1) 0.723; P(>=2) 0.427; P(death) 0.784
+#> mean expected count 1.577; P(>=1) 0.724; P(>=2) 0.434; P(death) 0.782
 #> 
 #>  episode_id mean_count p_count_0 p_count_1 p_count_2 p_count_3plus p_ge1 p_ge2
-#>      9001:1       1.67     0.253     0.292     0.177         0.278 0.748 0.455
-#>      9002:1       1.50     0.280     0.297     0.195         0.228 0.720 0.422
-#>      9003:2       1.54     0.297     0.297     0.165         0.240 0.703 0.405
+#>      9001:1       1.67     0.255     0.287     0.180         0.278 0.745 0.458
+#>      9002:1       1.51     0.270     0.300     0.205         0.225 0.730 0.430
+#>      9003:2       1.54     0.302     0.282     0.168         0.247 0.698 0.415
 #>  p_death
-#>    0.762
-#>    0.695
-#>    0.895
+#>    0.767
+#>    0.677
+#>    0.900
 ```
 
 The simulated mortality here is far higher than in real heart failure,
@@ -440,13 +440,13 @@ count_frail <- predict(fit_now, newdata = open, prediction_time = 0, horizon = 6
                        stay_lengths = stay_lengths, n_sim = 400, max_stages = 30, seed = 1)
 count_frail$summary
 #>   episode_id mean_count p_count_0 p_count_1 p_count_2 p_count_3plus  p_ge1
-#> 1     9001:1      1.765    0.2575    0.2350    0.2375         0.270 0.7425
-#> 2     9002:1      1.555    0.2775    0.2925    0.1850         0.245 0.7225
-#> 3     9003:2      1.650    0.2800    0.2775    0.1825         0.260 0.7200
+#> 1     9001:1     1.7300    0.2575    0.2400    0.2375        0.2650 0.7425
+#> 2     9002:1     1.5425    0.2900    0.2875    0.1900        0.2325 0.7100
+#> 3     9003:2     1.6650    0.2850    0.2625    0.1950        0.2575 0.7150
 #>    p_ge2 p_death
-#> 1 0.5075  0.7725
-#> 2 0.4300  0.6600
-#> 3 0.4425  0.9075
+#> 1 0.5025  0.8050
+#> 2 0.4225  0.6625
+#> 3 0.4525  0.9050
 ```
 
 `predict(fit_now, newdata = open, prediction_time = 0, horizon = 1)`
@@ -522,7 +522,7 @@ risk_shared <- predict(shared_now, newdata = open, prediction_time = 0, horizon 
 round(data.frame(readmission = risk_shared$risk_prob_1, death = risk_shared$risk_prob_2), 3)
 #>        readmission death
 #> 9001:1       0.418 0.110
-#> 9002:1       0.326 0.068
+#> 9002:1       0.327 0.068
 #> 9003:2       0.506 0.169
 
 count_shared <- predict(shared_now, newdata = open, prediction_time = 0, horizon = 6,
@@ -530,13 +530,13 @@ count_shared <- predict(shared_now, newdata = open, prediction_time = 0, horizon
                         n_sim = 400, max_stages = 30, seed = 1)
 count_shared$summary
 #>   episode_id mean_count p_count_0 p_count_1 p_count_2 p_count_3plus  p_ge1
-#> 1     9001:1     1.7925    0.2525    0.2600    0.1625        0.3250 0.7475
-#> 2     9002:1     1.6225    0.2775    0.2425    0.2500        0.2300 0.7225
-#> 3     9003:2     1.5350    0.3100    0.2675    0.1900        0.2325 0.6900
+#> 1     9001:1     1.7625    0.2500    0.2500    0.2175        0.2825 0.7500
+#> 2     9002:1     1.6850    0.2775    0.2550    0.1925        0.2750 0.7225
+#> 3     9003:2     1.4525    0.3100    0.2675    0.2325        0.1900 0.6900
 #>    p_ge2 p_death
-#> 1 0.4875  0.7825
-#> 2 0.4800  0.6525
-#> 3 0.4225  0.8800
+#> 1 0.5000  0.8100
+#> 2 0.4675  0.6425
+#> 3 0.4225  0.8850
 ```
 
 The predictions now average over each patient’s frailty given both the

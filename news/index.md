@@ -673,8 +673,108 @@
   - The article’s model itself (one ordinal random intercept) took 33 s
     against 51 s; a simulated fit with a random intercept (300 subjects)
     17 s against 25 s, with the same estimates.
+- The event-time draws of `fitBJM(method = "sem")` are faster, although
+  each now also works out where its cells sit (see the first item under
+  Bug fixes): ten iterations on `pbc3` take 11.5 s against 13.1 s. The
+  slope of the baseline hazard’s extrapolation is computed in closed
+  form (it called [`lm()`](https://rdrr.io/r/stats/lm.html) whenever the
+  baseline was read past its table), and the survival sub-model’s pieces
+  for a grid
+  ([`conditional_survival_setup()`](https://wenhaoli18.github.io/BJM/reference/conditional_survival_setup.md))
+  are worked out once instead of up to four times; this also speeds up
+  the grids of the predictions. Neither changes a result by more than
+  1e-15 of its size.
 
 ### Bug fixes
+
+- The integrals behind every prediction did not converge to the model’s
+  value as their grids were refined:
+  [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
+  (and [`predict()`](https://rdrr.io/r/stats/predict.html)),
+  [`predictLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md)
+  and
+  [`dynamicPredictionBio()`](https://wenhaoli18.github.io/BJM/reference/dynamicPredictionBio.md),
+  [`predictEventTime()`](https://wenhaoli18.github.io/BJM/reference/predictEventTime.md)
+  beyond its fine grid, the frailty-link risk,
+  [`simulateTrajectory()`](https://wenhaoli18.github.io/BJM/reference/simulateTrajectory.md),
+  [`observedLongLogLik()`](https://wenhaoli18.github.io/BJM/reference/observedLongLogLik.md)
+  and
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)’s
+  stochastic EM. Each grid cell was evaluated at its midpoint, but the
+  Breslow baseline hazard puts a cell’s probability on the event times
+  in it, and the equal-probability cells of the grid beyond
+  `prediction_time` spread a jump over the event-free stretch next to
+  it: the cell holding the last event time also spanned the stretch from
+  there to the last follow-up, however fine the grid. On `pbc3` the risk
+  was off by up to 0.3% at any grid; with the events after year 7
+  censored it was off by 0.014 (3%) at landmark 6, and `"auto"`
+  bandcounts warned that they had not converged. Each cell is now
+  evaluated at its mean event time under the survival sub-model,
+  averaged over the patients predicted for
+  ([`cell_centers()`](https://wenhaoli18.github.io/BJM/reference/cell_centers.md)).
+  The risk now agrees with the exact sum over the Breslow event times to
+  1e-8 at fine grids (and to 5e-5 with the default `"auto"` bandcounts
+  on `pbc3`), and the predictive density of a biomarker with an
+  independent calculation to 1e-6 (8e-4 before). At coarse grids the
+  predictions are much closer to their limits: at 10 and 20 cells the
+  risks of the package’s reference test moved by up to 6%, from up to
+  7.1% off their fine-grid values to 0.4%, and a frailty-link risk at 6
+  and 12 cells is 0.2924 (0.3024 before) against 0.2926 at 200 and 400.
+  [`observedLongLogLik()`](https://wenhaoli18.github.io/BJM/reference/observedLongLogLik.md)
+  now converges to
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)’s
+  log-likelihood as `n_grid` grows (it was off by 0.02 at any `n_grid`).
+
+- The stochastic EM (`fitBJM(method = "sem")`),
+  [`simulateTrajectory()`](https://wenhaoli18.github.io/BJM/reference/simulateTrajectory.md),
+  [`predictRecurrentCount()`](https://wenhaoli18.github.io/BJM/reference/predictRecurrentCount.md)
+  and the frailty-link risk drew an event time uniformly within its grid
+  cell, which could put it where the survival sub-model has no
+  probability: between two event times, or between the last event time
+  and the last follow-up. It is now drawn from the survival sub-model
+  within the cell
+  ([`draw_within_cells()`](https://wenhaoli18.github.io/BJM/reference/draw_within_cells.md)),
+  so within the follow-up the draws are event times of the Breslow
+  estimate.
+
+- [`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
+  and [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  failed with “wrong number of contrast matrix rows” when a factor
+  covariate of a continuous biomarker had a level without any data
+  (e.g. left over from subsetting), which
+  [`nlme::lme()`](https://rdrr.io/pkg/nlme/man/lme.html) drops. The
+  levels kept for prediction now leave it out too.
+
+- Prediction with an ordinal biomarker failed with “contrasts can be
+  applied only to factors with 2 or more levels” when one of its
+  covariates was a character column, or a factor holding only the
+  patient’s own level: the design was built from the patient’s rows
+  alone. It now uses the levels of the data the model was fit on, as for
+  a continuous biomarker.
+
+- A patient with a missing value of a covariate of the survival
+  sub-model gets no prediction (`NA`). When the covariate was in the
+  longitudinal sub-model too,
+  [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
+  said the patient’s risk was “predicted from the survival sub-model
+  alone, given their covariates”, and
+  [`predictLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md)
+  that their prediction “uses their covariates alone”, and then returned
+  `NA`; a warning now names the patients and the covariate, also in
+  [`predictEventTime()`](https://wenhaoli18.github.io/BJM/reference/predictEventTime.md).
+  [`predictEventTime()`](https://wenhaoli18.github.io/BJM/reference/predictEventTime.md)
+  returned `NaN` and `Inf` for them, with the warning “no non-missing
+  arguments to max”; it now returns `NA`.
+
+- A covariate of a sub-model that is not a column of the prediction data
+  gave “object ‘x’ not found” from deep inside the prediction; the error
+  now names the column and the sub-model.
+
+- [`performancePlot()`](https://wenhaoli18.github.io/BJM/reference/performancePlot.md)
+  for an interval-censored fit took event type 0 as cause 1 whatever its
+  coding; with a factor event type whose first level is not 0 it swapped
+  the two causes. It now follows the event-type model’s coding, as for
+  right-censored fits.
 
 - An ordinal biomarker with a random slope
   ([`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md),

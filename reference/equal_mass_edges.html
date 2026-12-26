@@ -79,10 +79,20 @@ edges if no patient has a usable linear predictor.</p>
 <span>  <span class="va">survival_fit_all</span>,</span>
 <span>  <span class="va">prediction_time</span>,</span>
 <span>  <span class="va">upper_bound</span>,</span>
-<span>  <span class="va">n_intervals</span></span>
+<span>  <span class="va">n_intervals</span>,</span>
+<span>  setup <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
+    <div class="section level2">
+    <h2 id="arguments">Arguments<a class="anchor" aria-label="anchor" href="#arguments"></a></h2>
+
+
+<dl><dt id="arg-setup">setup<a class="anchor" aria-label="anchor" href="#arg-setup"></a></dt>
+<dd><p>Optional: <code><a href="conditional_survival_setup.html">conditional_survival_setup()</a></code> for the
+patients, if already computed.</p></dd>
+
+</dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A strictly increasing numeric vector of length <code>n_intervals + 1</code>.</p>

@@ -49,7 +49,8 @@ integration_upper_bound(
   min_upper = prediction_time,
   tail_prob = 1e-04,
   max_multiple = 20,
-  warn_prob = 0.01
+  warn_prob = 0.01,
+  setup = NULL
 )
 ```
 
@@ -92,6 +93,12 @@ integration_upper_bound(
   Warn when, without an event-time cap in the sub-models, the bound
   leaves more than this conditional survival probability to the open
   cell beyond it for some patient.
+
+- setup:
+
+  Optional:
+  [`conditional_survival_setup()`](https://wenhaoli18.github.io/BJM/reference/conditional_survival_setup.md)
+  for the patients, if already computed.
 
 ## Value
 

@@ -366,7 +366,7 @@ the labs up to then.</p>
 <code class="sourceCode R"><span><span class="va">risk</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, newdata <span class="op">=</span> <span class="va">open</span>, prediction_time <span class="op">=</span> <span class="fl">0</span>, horizon <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>readmission <span class="op">=</span> <span class="va">risk</span><span class="op">$</span><span class="va">risk_prob_1</span>, death <span class="op">=</span> <span class="va">risk</span><span class="op">$</span><span class="va">risk_prob_2</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt;        readmission death</span></span>
-<span><span class="co">#&gt; 9001:1       0.406 0.107</span></span>
+<span><span class="co">#&gt; 9001:1       0.405 0.107</span></span>
 <span><span class="co">#&gt; 9002:1       0.326 0.068</span></span>
 <span><span class="co">#&gt; 9003:2       0.505 0.169</span></span></code></pre></div>
 <p>These are the probabilities that the <em>next</em> event happens
@@ -391,16 +391,16 @@ resampled.</p>
 <span>                 stay_lengths <span class="op">=</span> <span class="va">stay_lengths</span>, n_sim <span class="op">=</span> <span class="fl">400</span>, max_stages <span class="op">=</span> <span class="fl">30</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">count</span></span>
 <span><span class="co">#&gt; Predicted recurrences in (0, 6], 3 patient(s), 400 simulated paths each</span></span>
-<span><span class="co">#&gt; mean expected count 1.569; P(&gt;=1) 0.723; P(&gt;=2) 0.427; P(death) 0.784</span></span>
+<span><span class="co">#&gt; mean expected count 1.577; P(&gt;=1) 0.724; P(&gt;=2) 0.434; P(death) 0.782</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt;  episode_id mean_count p_count_0 p_count_1 p_count_2 p_count_3plus p_ge1 p_ge2</span></span>
-<span><span class="co">#&gt;      9001:1       1.67     0.253     0.292     0.177         0.278 0.748 0.455</span></span>
-<span><span class="co">#&gt;      9002:1       1.50     0.280     0.297     0.195         0.228 0.720 0.422</span></span>
-<span><span class="co">#&gt;      9003:2       1.54     0.297     0.297     0.165         0.240 0.703 0.405</span></span>
+<span><span class="co">#&gt;      9001:1       1.67     0.255     0.287     0.180         0.278 0.745 0.458</span></span>
+<span><span class="co">#&gt;      9002:1       1.51     0.270     0.300     0.205         0.225 0.730 0.430</span></span>
+<span><span class="co">#&gt;      9003:2       1.54     0.302     0.282     0.168         0.247 0.698 0.415</span></span>
 <span><span class="co">#&gt;  p_death</span></span>
-<span><span class="co">#&gt;    0.762</span></span>
-<span><span class="co">#&gt;    0.695</span></span>
-<span><span class="co">#&gt;    0.895</span></span></code></pre></div>
+<span><span class="co">#&gt;    0.767</span></span>
+<span><span class="co">#&gt;    0.677</span></span>
+<span><span class="co">#&gt;    0.900</span></span></code></pre></div>
 <p>The simulated mortality here is far higher than in real heart
 failure, so read the output as a format, not as clinical numbers.
 <code>count$summary</code> has the expected number of readmissions, the
@@ -525,13 +525,13 @@ goes into <code><a href="https://rdrr.io/r/stats/predict.html" class="external-l
 <span>                       stay_lengths <span class="op">=</span> <span class="va">stay_lengths</span>, n_sim <span class="op">=</span> <span class="fl">400</span>, max_stages <span class="op">=</span> <span class="fl">30</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">count_frail</span><span class="op">$</span><span class="va">summary</span></span>
 <span><span class="co">#&gt;   episode_id mean_count p_count_0 p_count_1 p_count_2 p_count_3plus  p_ge1</span></span>
-<span><span class="co">#&gt; 1     9001:1      1.765    0.2575    0.2350    0.2375         0.270 0.7425</span></span>
-<span><span class="co">#&gt; 2     9002:1      1.555    0.2775    0.2925    0.1850         0.245 0.7225</span></span>
-<span><span class="co">#&gt; 3     9003:2      1.650    0.2800    0.2775    0.1825         0.260 0.7200</span></span>
+<span><span class="co">#&gt; 1     9001:1     1.7300    0.2575    0.2400    0.2375        0.2650 0.7425</span></span>
+<span><span class="co">#&gt; 2     9002:1     1.5425    0.2900    0.2875    0.1900        0.2325 0.7100</span></span>
+<span><span class="co">#&gt; 3     9003:2     1.6650    0.2850    0.2625    0.1950        0.2575 0.7150</span></span>
 <span><span class="co">#&gt;    p_ge2 p_death</span></span>
-<span><span class="co">#&gt; 1 0.5075  0.7725</span></span>
-<span><span class="co">#&gt; 2 0.4300  0.6600</span></span>
-<span><span class="co">#&gt; 3 0.4425  0.9075</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 0.5025  0.8050</span></span>
+<span><span class="co">#&gt; 2 0.4225  0.6625</span></span>
+<span><span class="co">#&gt; 3 0.4525  0.9050</span></span></code></pre></div>
 <p><code>predict(fit_now, newdata = open, prediction_time = 0, horizon = 1)</code>
 gives the risks of the next event in the same way. The two patients at
 their first discharge have no earlier episodes and are given the
@@ -594,7 +594,7 @@ frailty in both sub-models compared with the other versions much as with
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>readmission <span class="op">=</span> <span class="va">risk_shared</span><span class="op">$</span><span class="va">risk_prob_1</span>, death <span class="op">=</span> <span class="va">risk_shared</span><span class="op">$</span><span class="va">risk_prob_2</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt;        readmission death</span></span>
 <span><span class="co">#&gt; 9001:1       0.418 0.110</span></span>
-<span><span class="co">#&gt; 9002:1       0.326 0.068</span></span>
+<span><span class="co">#&gt; 9002:1       0.327 0.068</span></span>
 <span><span class="co">#&gt; 9003:2       0.506 0.169</span></span>
 <span></span>
 <span><span class="va">count_shared</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">shared_now</span>, newdata <span class="op">=</span> <span class="va">open</span>, prediction_time <span class="op">=</span> <span class="fl">0</span>, horizon <span class="op">=</span> <span class="fl">6</span>,</span>
@@ -602,13 +602,13 @@ frailty in both sub-models compared with the other versions much as with
 <span>                        n_sim <span class="op">=</span> <span class="fl">400</span>, max_stages <span class="op">=</span> <span class="fl">30</span>, seed <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">count_shared</span><span class="op">$</span><span class="va">summary</span></span>
 <span><span class="co">#&gt;   episode_id mean_count p_count_0 p_count_1 p_count_2 p_count_3plus  p_ge1</span></span>
-<span><span class="co">#&gt; 1     9001:1     1.7925    0.2525    0.2600    0.1625        0.3250 0.7475</span></span>
-<span><span class="co">#&gt; 2     9002:1     1.6225    0.2775    0.2425    0.2500        0.2300 0.7225</span></span>
-<span><span class="co">#&gt; 3     9003:2     1.5350    0.3100    0.2675    0.1900        0.2325 0.6900</span></span>
+<span><span class="co">#&gt; 1     9001:1     1.7625    0.2500    0.2500    0.2175        0.2825 0.7500</span></span>
+<span><span class="co">#&gt; 2     9002:1     1.6850    0.2775    0.2550    0.1925        0.2750 0.7225</span></span>
+<span><span class="co">#&gt; 3     9003:2     1.4525    0.3100    0.2675    0.2325        0.1900 0.6900</span></span>
 <span><span class="co">#&gt;    p_ge2 p_death</span></span>
-<span><span class="co">#&gt; 1 0.4875  0.7825</span></span>
-<span><span class="co">#&gt; 2 0.4800  0.6525</span></span>
-<span><span class="co">#&gt; 3 0.4225  0.8800</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 0.5000  0.8100</span></span>
+<span><span class="co">#&gt; 2 0.4675  0.6425</span></span>
+<span><span class="co">#&gt; 3 0.4225  0.8850</span></span></code></pre></div>
 <p>The predictions now average over each patient’s frailty given both
 the earlier episodes and the labs of the open one. In the count
 prediction, the open episode’s length and the frailty are drawn

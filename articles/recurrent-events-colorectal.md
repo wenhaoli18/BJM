@@ -173,7 +173,7 @@ risk <- predict(fit, newdata = open, prediction_time = 0.25, horizon = 0.5)
 round(data.frame(new_lesion = risk$risk_prob_1, death = risk$risk_prob_2), 3)
 #>      new_lesion death
 #> 20:2      0.159 0.411
-#> 31:2      0.190 0.071
+#> 31:2      0.191 0.071
 #> 32:2      0.267 0.301
 ```
 
@@ -187,10 +187,10 @@ lesion or death. The number of new lesions in the next year comes from
 count <- predict(fit, newdata = open, prediction_time = 0.25, horizon = 1,
                  type = "recurrent_count", n_sim = 400, seed = 1)
 count$summary[, c("episode_id", "mean_count", "p_ge1", "p_ge2", "p_death")]
-#>   episode_id mean_count  p_ge1 p_ge2 p_death
-#> 1       20:2     0.2350 0.2000 0.035  0.7450
-#> 2       31:2     0.3425 0.3000 0.040  0.3100
-#> 3       32:2     0.4675 0.3675 0.090  0.6775
+#>   episode_id mean_count  p_ge1  p_ge2 p_death
+#> 1       20:2     0.2525 0.2150 0.0375  0.7425
+#> 2       31:2     0.4025 0.3500 0.0475  0.2975
+#> 3       32:2     0.4650 0.3675 0.0875  0.6800
 ```
 
 What happened to these three patients:

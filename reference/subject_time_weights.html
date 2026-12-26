@@ -112,7 +112,10 @@ event type in <code>types</code> – the known one, or both when <code>D</code> 
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A list with <code>edges</code>, <code>mass</code> (the survival model's cell
-probabilities), <code>log_w</code> (cells x types) and <code>types</code>.</p>
+probabilities), <code>log_w</code> (cells x types), <code>types</code> and
+<code>setup</code> (<code><a href="conditional_survival_setup.html">conditional_survival_setup()</a></code> for the subject).
+The sub-models are evaluated at each cell's mean event time
+(<code><a href="cell_centers.html">cell_centers()</a></code>).</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

@@ -13,7 +13,9 @@ so equally spaced intervals would spend most of the grid where there is
 almost no mass and converge more slowly as `bandcount2` grows. The first
 interval starts exactly at `prediction_time`; the previous equally
 spaced grid started half an interval earlier, counting mass from before
-the prediction time. Each grid point is its interval's midpoint.
+the prediction time. Each grid point is its interval's mean event time
+under the survival sub-model (see
+[`cell_centers()`](https://wenhaoli18.github.io/BJM/reference/cell_centers.md)).
 
 After those intervals comes one more, open cell, from `upper_bound` to
 infinity, holding the rest of the survival probability, \\S(u \mid x)\\
@@ -31,9 +33,18 @@ prepare_infinity_grid(
   survival_fit_all,
   prediction_time,
   upper_bound,
-  bandcount2
+  bandcount2,
+  setup = NULL
 )
 ```
+
+## Arguments
+
+- setup:
+
+  Optional:
+  [`conditional_survival_setup()`](https://wenhaoli18.github.io/BJM/reference/conditional_survival_setup.md)
+  for the patients, if already computed.
 
 ## Value
 

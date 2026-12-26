@@ -136,10 +136,11 @@ callers keep their right-censored code path unchanged.</p>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p><code>NULL</code>, or a list with <code>last_visit</code> (\(V\), one per
 patient), <code>mids</code> and <code>S</code> (<code>n</code> x patients matrices of
-interval midpoints and probabilities; zero probability for a patient
-with \(V = s\)), and <code>eval(fun)</code>, which calls <code>fun(data_j,
-  l_i)</code> once per patient with a gap (<code>data_j</code> the patient's rows,
-<code>l_i</code> their midpoints) and binds the resulting one-column results
+the times the intervals are evaluated at, their mean event times (see
+<code><a href="cell_centers.html">cell_centers()</a></code>), and their probabilities; zero probability for a
+patient with \(V = s\)), and <code>eval(fun)</code>, which calls
+<code>fun(data_j, l_i)</code> once per patient with a gap (<code>data_j</code> the
+patient's rows, <code>l_i</code> those times) and binds the resulting one-column results
 into an <code>n</code> x patients matrix (filled with <code>fill</code>, <code>-Inf</code>
 by default for log densities, for patients without a gap). <code>fun</code>
 may also return a (nested) list of such columns, in which case

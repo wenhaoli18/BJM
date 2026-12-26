@@ -6,7 +6,8 @@ computation for a longitudinal sub-model fit with
 `longitudinalSub(frailty = )`: the posterior of the event time (and
 type) integrates over the patient's frailty jointly with the biomarkers,
 on the window grid (`edges_window`) and the grid beyond it
-(`edges_tail`).
+(`edges_tail`), whose cells are evaluated at `points` (those of
+[`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)).
 
 ## Usage
 
@@ -20,7 +21,8 @@ linked_risk(
   survival_variable,
   time_variable,
   survival_variable_all,
-  survival_trans_function
+  survival_trans_function,
+  points
 )
 ```
 
