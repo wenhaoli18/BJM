@@ -11,8 +11,16 @@ drop_missing_longitudinal(
   survival_variable_all,
   no_measurement_ok = FALSE,
   n_other = 0,
-  keep_unmeasured = FALSE
+  keep_unmeasured = FALSE,
+  survival_fit_all = NULL
 )
+}
+\arguments{
+\item{survival_fit_all}{Optional: the survival sub-model, so that with
+\code{keep_unmeasured = TRUE} a patient whose survival covariates are
+missing too is not said to be predicted from their covariates: they
+get no prediction, and \code{warn_missing_survival_covariates()} says
+so.}
 }
 \value{
 \code{data_predict_all}, filtered per element.

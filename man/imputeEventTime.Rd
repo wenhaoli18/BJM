@@ -47,7 +47,9 @@ X)}: \eqn{f(Y \mid T)} from the longitudinal sub-model on a grid of
 \code{n_grid} intervals tiling \eqn{(L, R]} (\code{conditionalYT()}),
 times the survival model's probability of each grid interval
 (\code{marginalT()}); an interval is drawn with those weights and
-\eqn{T} uniformly within it. A right-censored subject (\eqn{R = \infty})
+\eqn{T} from the survival model within it (\code{draw_within_cells()};
+it used to be uniform over the interval, which could put it where the
+Breslow baseline has no event time). A right-censored subject (\eqn{R = \infty})
 uses the same equal-probability grid from \eqn{L} out to the survival
 model's tail as \code{predictRisk()}, with its open last cell: a draw
 there is set to the cell's lower edge, where its density was evaluated

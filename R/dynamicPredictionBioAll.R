@@ -99,7 +99,9 @@ dynamicPredictionBioAll <- function(bio_i = NULL, data_predict_all, long_fit_all
   ### predicted from what they have (see drop_missing_longitudinal())
   data_predict_all <- drop_missing_longitudinal(data_predict_all, long_fit_all,
                                                outcome_variables(survival_fit_all),
-                                               survival_variable_all, keep_unmeasured = TRUE)
+                                               survival_variable_all, keep_unmeasured = TRUE,
+                                               survival_fit_all = survival_fit_all)
+  warn_missing_survival_covariates(data_predict_all, long_fit_all, survival_fit_all)
 
   survival_variable = survival_time_variable(survival_fit_all)
   for (i in seq_along(data_predict_all)) {

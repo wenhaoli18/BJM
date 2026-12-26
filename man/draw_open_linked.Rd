@@ -33,9 +33,10 @@ longitudinal sub-model that shares the frailty: \code{n_sim} draws per
 patient of the open episode's event time and type and the patient's
 frailty, from their joint posterior given the earlier episodes and the
 open episode's biomarkers (see \code{linked_setup()}), on the event-time
-grid \code{simulateTrajectory()} uses (event time uniform within its
-interval; for the open cell beyond the grid, from the survival
-sub-model given the frailty, see \code{draw_beyond_grid()}). The later
+grid \code{simulateTrajectory()} uses (event time from the survival
+sub-model given the frailty, within its interval, see
+\code{draw_within_cells()}, or for the open cell beyond the grid, beyond
+it, see \code{draw_beyond_grid()}). The later
 episodes are then drawn given that frailty.
 }
 \keyword{internal}

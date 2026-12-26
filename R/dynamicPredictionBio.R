@@ -45,11 +45,12 @@ compute_bio_shared_step <- function(data_predict_all, long_fit_all, survival_fit
   ### start at prediction_time, which also averaged over event times before
   ### the biomarker's own measurement time.
   grid_start = prediction_time + horizon
+  surv_setup <- conditional_survival_setup(data_predict_all, long_fit_all, survival_fit_all)
   upper_bound = integration_upper_bound(data_predict_all, long_fit_all, survival_fit_all,
-                                        grid_start)
+                                        grid_start, setup = surv_setup)
 
   infinity_grid <- prepare_infinity_grid(data_predict_all, long_fit_all, survival_fit_all,
-                                          grid_start, upper_bound, bandcount2)
+                                          grid_start, upper_bound, bandcount2, setup = surv_setup)
   predict.time.infinity = infinity_grid$predict.time.infinity
   S_T_all_infinity = infinity_grid$S_T_all_infinity
 
@@ -416,7 +417,9 @@ dynamicPredictionBio = function(bio_i, data_predict_all, long_fit_all, survival_
   ### predicted from what they have (see drop_missing_longitudinal())
   data_predict_all <- drop_missing_longitudinal(data_predict_all, long_fit_all,
                                                outcome_variables(survival_fit_all),
-                                               survival_variable_all, keep_unmeasured = TRUE)
+                                               survival_variable_all, keep_unmeasured = TRUE,
+                                               survival_fit_all = survival_fit_all)
+  warn_missing_survival_covariates(data_predict_all, long_fit_all, survival_fit_all)
 
   # bandcount2/bandcount3 = "auto" (the default): see predictRisk()
   # for the rationale; same doubling-until-stable check, applied here to

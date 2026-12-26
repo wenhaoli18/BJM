@@ -17,6 +17,9 @@ A single non-negative number.
 The constant hazard \code{cumulative_baseline_at()} uses
 past the last tabulated time: the slope of the least-squares line through
 the whole table, or 0 if that slope is negative or undefined (a table with
-a single time), so the cumulative hazard never decreases.
+a single time), so the cumulative hazard never decreases. It is computed
+in closed form; it used to call \code{lm()}, which, as this runs for every
+evaluation of the baseline past its table, took a good part of the time
+of the event-time draws.
 }
 \keyword{internal}

@@ -98,6 +98,12 @@ predictEventTime <- function(data_predict_all, long_fit_all, survival_fit_all, p
     near <- do.call(subject_time_weights, c(replace(args, 5:6, list(s, t_max)), list(edges = edges)))
     far <- do.call(subject_time_weights, replace(args, 5:6, list(t_max, Inf)))
     log_w <- rbind(near$log_w, far$log_w)
+    ### no usable weight: a missing covariate of the survival sub-model
+    ### (see warn_missing_survival_covariates()) gives NA, not NaN and Inf
+    if (!any(is.finite(log_w))) {
+      na <- rep(NA_real_, length(horizons))
+      return(list(cdf = na, cif = if (has_cr) list(na, na), quantile = rep(NA_real_, length(probs))))
+    }
     w <- exp(log_w - max(log_w[is.finite(log_w)]))
     w[!is.finite(w)] <- 0
     w <- w / sum(w)

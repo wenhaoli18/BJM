@@ -33,9 +33,17 @@ survival_time_variable <- function(survival_fit_all) {
 #' @describeIn survival_accessors Uncentered linear predictor, \code{NA} for
 #'   a patient with a missing covariate.
 survival_lp <- function(survival_fit_all, newdata) {
-  if (is_interval_censored(survival_fit_all)) return(icph_lp(survival_fit_all$ic_fit, newdata))
+  ### a missing column used to surface as "object 'x' not found" from deep
+  ### inside predict()
+  covariates <- if (is_interval_censored(survival_fit_all)) all.vars(survival_fit_all$ic_fit$terms) else
+    all.vars(stats::delete.response(stats::terms(survival_fit_all$coxph_fit)))
+  if (is_interval_censored(survival_fit_all)) {
+    assert_vars_in_data(covariates, newdata, "the survival sub-model", "the data (data_predict_all[[1]])")
+    return(icph_lp(survival_fit_all$ic_fit, newdata))
+  }
   ### a fit from survivalSubExternal() predicts for the study (generation 1)
   newdata <- with_generation(survival_fit_all, newdata)
+  assert_vars_in_data(covariates, newdata, "the survival sub-model", "the data (data_predict_all[[1]])")
   lp <- c(stats::predict(survival_fit_all$coxph_fit, newdata = newdata, type = "lp",
                          reference = "zero", na.action = stats::na.pass))
   ### a fit transported with transportBJM(method = "recalibrate") rescales it

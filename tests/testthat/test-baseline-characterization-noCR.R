@@ -64,6 +64,13 @@
 # in the 5th-6th significant digit (Sigma_fit by up to 0.25%) when the joint
 # covariance EM got SQUAREM acceleration and so stopped closer to its fixed
 # point (plain EM had crept towards it in tiny steps). Convergence noise.
+# risk_pred (0.03935 -> 0.03948) and Y_predict_mode/Y_density_summary (4th
+# significant digit) then moved when each integration cell began to be
+# evaluated at its mean event time under the survival sub-model
+# (cell_centers()) instead of its midpoint. The exact integral is 0.03947,
+# which the old code missed by 0.45% even at bandcount1/bandcount2 =
+# 400/2000; the new value at this test's bandcounts is within 0.05% of it.
+# A correction, not noise.
 
 test_that("no-competing-risk pipeline output matches pre-refactor baseline", {
   skip_on_cran()

@@ -388,22 +388,26 @@ predictRisk = function(data_predict_all, long_fit_all, survival_fit_all,
     ### jump of the step-function baseline hazard (e.g. a late event with few
     ### subjects at risk) the two disagreed by several percent, and the risk
     ### came out above 1 and was cut to exactly 1.
+    surv_setup <- conditional_survival_setup(data_predict_all, long_fit_all, survival_fit_all)
     upper_bound = integration_upper_bound(data_predict_all, long_fit_all, survival_fit_all,
-                                          prediction_time + horizon)
+                                          prediction_time + horizon, setup = surv_setup)
 
     #### time frame used to do the integral
     ### bandcount1 intervals tiling exactly (prediction_time, prediction_time +
-    ### horizon], each evaluated at its midpoint. The previous grid's edges ran
+    ### horizon]. The previous grid's edges ran
     ### from half an interval before prediction_time to half an interval after
     ### the horizon, so the window it integrated over was horizon + 1 interval
     ### long, inflating the risk by roughly 1 / bandcount1 (about 10% at
     ### bandcount1 = 10) -- the main reason "auto" bandcount tuning kept
     ### reporting non-convergence.
     predict.time.horizon.1 = seq(prediction_time, prediction_time + horizon, length.out = bandcount1 + 1)
-    predict.time.horizon = (predict.time.horizon.1[-1] + predict.time.horizon.1[-(bandcount1 + 1)]) / 2
+    ### each evaluated at its mean event time (see cell_centers())
+    predict.time.horizon = cell_centers(data_predict_all, long_fit_all, survival_fit_all, predict.time.horizon.1,
+                                        setup = surv_setup)
 
     infinity_grid <- prepare_infinity_grid(data_predict_all, long_fit_all, survival_fit_all,
-                                            prediction_time + horizon, upper_bound, bandcount2)
+                                            prediction_time + horizon, upper_bound, bandcount2,
+                                            setup = surv_setup)
     predict.time.infinity = infinity_grid$predict.time.infinity
     S_T_all_infinity = infinity_grid$S_T_all_infinity
 
@@ -413,7 +417,8 @@ predictRisk = function(data_predict_all, long_fit_all, survival_fit_all,
     if (linked) {
       return(linked_risk(data_predict_all, long_fit_all, survival_fit_all, predict.time.horizon.1,
                          infinity_grid$predict.time.infinity.1, survival_variable, time_variable,
-                         survival_variable_all, survival_trans_function))
+                         survival_variable_all, survival_trans_function,
+                         points = c(predict.time.horizon, predict.time.infinity)))
     }
 
     risk.prob.0 = risk.prob.1 = NULL

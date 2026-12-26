@@ -10,8 +10,13 @@ equal_mass_edges(
   survival_fit_all,
   prediction_time,
   upper_bound,
-  n_intervals
+  n_intervals,
+  setup = NULL
 )
+}
+\arguments{
+\item{setup}{Optional: \code{conditional_survival_setup()} for the
+patients, if already computed.}
 }
 \value{
 A strictly increasing numeric vector of length \code{n_intervals + 1}.

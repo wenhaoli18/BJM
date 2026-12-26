@@ -34,6 +34,15 @@
 # prepare_infinity_grid() stopped dropping that probability. The finite
 # edges and masses, and every other entry, moved by less than 1e-10
 # relative, so only those two entries were replaced.
+# The `risk`, `bio` and `traj` entries were regenerated when each
+# integration cell began to be evaluated at its mean event time under the
+# survival sub-model (cell_centers()) instead of its midpoint, and event
+# times to be drawn from the survival sub-model within a cell
+# (draw_within_cells()) instead of uniformly. At this test's coarse
+# bandcounts the risks moved towards their fine-grid values (largest
+# relative error 3.1%, 3.1% and 7.1% before, 0.4% after, for the noCR, CR
+# and strata fits); the simulated trajectories are new random draws. Every
+# other entry was unchanged within 1e-10 relative.
 #
 # Printed output is normalized (normalize_printed()) so it does not depend
 # on the formula's environment address or on useFancyQuotes.

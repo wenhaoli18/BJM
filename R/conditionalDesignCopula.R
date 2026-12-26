@@ -397,6 +397,9 @@ copula_mean_grid <- function(i, data_i, long_fit_all, l_i, survival_variable, su
   }
   formula_i <- long_fit_all$long_sub_fixed[[i]]
   beta <- lfit_i$beta
+  ### the training data's factor levels: one patient's rows may hold only
+  ### one level of a factor or character covariate
+  xlev_i <- if (!is.null(long_fit_all$xlevels)) long_fit_all$xlevels[[i]] else NULL
   n <- nrow(data_i)
   K <- length(l_i)
   ### a biomarker the patient has no measurement of
@@ -410,7 +413,7 @@ copula_mean_grid <- function(i, data_i, long_fit_all, l_i, survival_variable, su
     for (k in seq_len(K)) {
       d <- set_survival_columns(data_i, survival_variable, l_i[k], survival_variable_all,
                                 survival_trans_function)
-      mf <- capped_model_frame(formula_i, d, rep(l_raw[k], n), lfit_i, survival_variable)
+      mf <- capped_model_frame(formula_i, d, rep(l_raw[k], n), lfit_i, survival_variable, xlev = xlev_i)
       X <- model.matrix(formula_i, mf)[, names(beta), drop = FALSE]
       mu <- c(X %*% beta)
       out[, k] <- c(mu, rep(NA_real_, n - length(mu)))
@@ -425,7 +428,7 @@ copula_mean_grid <- function(i, data_i, long_fit_all, l_i, survival_variable, su
   for (surv_i in seq_along(survival_variable_all)) {
     stacked[[survival_variable_all[[surv_i]]]] <- rep(trans[[surv_i]], each = n)
   }
-  mf <- capped_model_frame(formula_i, stacked, rep(l_raw, each = n), lfit_i, survival_variable)
+  mf <- capped_model_frame(formula_i, stacked, rep(l_raw, each = n), lfit_i, survival_variable, xlev = xlev_i)
   X <- model.matrix(formula_i, mf)[, names(beta), drop = FALSE]
   matrix(X %*% beta, n, K)
 }

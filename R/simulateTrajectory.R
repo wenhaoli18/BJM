@@ -34,10 +34,12 @@
 #' \code{\link{predictRisk}} integrates over (each holding about the same
 #' share of the conditional survival probability, with an extra edge at
 #' \code{max_event_time}): an interval is drawn with its posterior
-#' probability, the model is evaluated at its midpoint, and the event time
-#' reported is uniform within it, so that summaries of the drawn event times
-#' (e.g. the share before a given time) are not biased by rounding to the
-#' midpoints. The grid ends with an open interval holding the rest of the
+#' probability, the model is evaluated at the interval's mean event time
+#' under the survival sub-model, and the event time reported is drawn from
+#' the survival sub-model within the interval (one of the event times in it,
+#' within the follow-up of the data it was fit on), so that summaries of the
+#' drawn event times (e.g. the share before a given time) are not biased by
+#' rounding to a grid. The grid ends with an open interval holding the rest of the
 #' survival probability (see \code{\link{predictRisk}}); an event time
 #' drawn there lies beyond the last edge, and is drawn from the survival
 #' sub-model given that when \code{max_event_time} is later still.
@@ -294,11 +296,12 @@ simulateTrajectory_submodels <- function(data_predict_all, long_fit_all, surviva
   }
 
   ### event-time grid and its prior weights, shared with predictRisk()
+  surv_setup <- conditional_survival_setup(data_predict_all, long_fit_all, survival_fit_all)
   upper_bound <- integration_upper_bound(data_predict_all, long_fit_all, survival_fit_all,
-                                         prediction_time, min_upper = max(times))
+                                         prediction_time, min_upper = max(times), setup = surv_setup)
   ### with an edge at max_event_time, so that no interval straddles it
   edges <- equal_mass_edges(data_predict_all, long_fit_all, survival_fit_all,
-                            prediction_time, upper_bound, bandcount2 + 1)
+                            prediction_time, upper_bound, bandcount2 + 1, setup = surv_setup)
   if (max_event_time < upper_bound) edges <- sort(unique(c(edges, max_event_time)))
   ### and the open cell beyond the grid, holding the rest of the survival
   ### probability (see prepare_infinity_grid()). It used to be left out, so
@@ -307,9 +310,8 @@ simulateTrajectory_submodels <- function(data_predict_all, long_fit_all, surviva
   S_edges <- marginal_survival(data_predict_all, long_fit_all, survival_fit_all, l_i = edges)
   S_T_grid <- rbind(-diff(S_edges), S_edges[length(edges), , drop = FALSE])
   edges <- c(edges, Inf)
-  l_grid <- cell_points(edges)
+  l_grid <- cell_centers(data_predict_all, long_fit_all, survival_fit_all, edges, setup = surv_setup)
   open_cell <- length(l_grid)
-  surv_setup <- conditional_survival_setup(data_predict_all, long_fit_all, survival_fit_all)
   ### the event time the model is evaluated at: past max_event_time, the
   ### patient is taken to follow the trajectory of an event at max_event_time
   l_model <- pmin(l_grid, max_event_time)
@@ -449,11 +451,14 @@ simulateTrajectory_submodels <- function(data_predict_all, long_fit_all, surviva
       Y[, s] <- mu_fut_cells[[j]][, k] + Z_fut %*% b + stats::rnorm(length(r_fut), sd = sqrt(r_fut))
     }
 
-    ### uniform within the drawn interval; in the open cell, from the
-    ### survival sub-model beyond it, needed only when max_event_time is later
-    ### (Inf if the extrapolated hazard is 0: the event never comes)
+    ### from the survival sub-model within the drawn interval (see
+    ### draw_within_cells()); in the open cell, beyond it, needed only when
+    ### max_event_time is later (Inf if the extrapolated hazard is 0: the
+    ### event never comes)
     in_open <- drawn$k == open_cell
-    event_time <- stats::runif(n_sim, edges[drawn$k], ifelse(in_open, edges[drawn$k], edges[drawn$k + 1]))
+    event_time <- numeric(n_sim)
+    event_time[!in_open] <- draw_within_cells(surv_setup, p, edges[drawn$k[!in_open]],
+                                              edges[drawn$k[!in_open] + 1])
     event_time[in_open] <- if (max_event_time > upper_bound) {
       draw_beyond_grid(surv_setup, p, sum(in_open), upper_bound)
     } else Inf

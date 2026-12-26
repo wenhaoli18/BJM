@@ -27,7 +27,10 @@ performance_outcome_interval <- function(data, survival_fit_all, id_variable) {
     assert_vars_in_data(type_var, d, "the event type of survival_fit_all's form_conditional_cr",
                         "data_predict_all")
     type <- d[[type_var]]
-    out$cause <- ifelse(is.finite(out$R), ifelse(type == 0, 1L, 2L), NA_integer_)
+    ### as in performance_outcome(): risk_prob_1 is the glm response's
+    ### "failure" outcome (0, FALSE, or a factor's first level)
+    first <- if (is.factor(type)) type == levels(type)[1] else as.numeric(type) == 0
+    out$cause <- ifelse(is.finite(out$R), ifelse(first, 1L, 2L), NA_integer_)
     if (any(is.finite(out$R) & is.na(out$cause))) {
       stop("Some subjects with an event have a missing event type in data_predict_all.", call. = FALSE)
     }
@@ -68,8 +71,10 @@ event_time_posterior <- function(data_predict_all, long_fit_all, survival_fit_al
   yt <- if (use_copula) conditionalYTCopula else conditionalYT
   ydt <- if (use_copula) conditionalYDTCopula else conditionalYDT
 
-  upper <- integration_upper_bound(data_predict_all, long_fit_all, survival_fit_all, s)
-  grid <- prepare_infinity_grid(data_predict_all, long_fit_all, survival_fit_all, s, upper, n_inf)
+  surv_setup <- conditional_survival_setup(data_predict_all, long_fit_all, survival_fit_all)
+  upper <- integration_upper_bound(data_predict_all, long_fit_all, survival_fit_all, s, setup = surv_setup)
+  grid <- prepare_infinity_grid(data_predict_all, long_fit_all, survival_fit_all, s, upper, n_inf,
+                                setup = surv_setup)
   mids <- grid$predict.time.infinity
   log_f <- function(d, l) {
     if (has_cr) {

@@ -29,10 +29,11 @@ interval_gap_grid(
 \value{
 \code{NULL}, or a list with \code{last_visit} (\eqn{V}, one per
 patient), \code{mids} and \code{S} (\code{n} x patients matrices of
-interval midpoints and probabilities; zero probability for a patient
-with \eqn{V = s}), and \code{eval(fun)}, which calls \code{fun(data_j,
-  l_i)} once per patient with a gap (\code{data_j} the patient's rows,
-\code{l_i} their midpoints) and binds the resulting one-column results
+the times the intervals are evaluated at, their mean event times (see
+\code{cell_centers()}), and their probabilities; zero probability for a
+patient with \eqn{V = s}), and \code{eval(fun)}, which calls
+\code{fun(data_j, l_i)} once per patient with a gap (\code{data_j} the
+patient's rows, \code{l_i} those times) and binds the resulting one-column results
 into an \code{n} x patients matrix (filled with \code{fill}, \code{-Inf}
 by default for log densities, for patients without a gap). \code{fun}
 may also return a (nested) list of such columns, in which case
