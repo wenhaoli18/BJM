@@ -753,7 +753,60 @@
   change is the stand-in level at a subject's single measurement of a
   biomarker.
 
+* The event type (the response of `form_conditional_cr`) is now checked
+  where it used to fail with an unrelated error, or not at all.
+  `survivalSub()` takes a 0/1 or `TRUE`/`FALSE` column or a two-level
+  factor. A type coded 1/2, or as text, failed inside `glm()` ("y values
+  must be 0 <= y <= 1"), a three-level factor was silently fit as its first
+  level against the other two, and an expression such as `I(type == 2)`
+  made the predictions fail ("'names' attribute [2] must be the same length
+  as the vector [1]"). These now stop with a message naming the column and
+  its values.
+  `fitBJM()`, which sets each censored subject's event type to 0 or 1, needs
+  a 0/1 or `TRUE`/`FALSE` type that is known for every subject with an
+  event: a factor or a missing type failed with "starting random-effects
+  covariance is not positive definite".
+
+* `predictRisk()`, `predictLongitudinal()`, `simulateTrajectory()` and the
+  plots built on them failed with "contrasts apply only to factors" when
+  the event type was a factor (which `survivalSub()` allows) and also a
+  covariate of a biomarker's model. The predictions set the event type to 0
+  or 1; that is now the factor's first or second level, and the predictions
+  are those of the same model with the event type coded 0/1.
+
+* `riskPlot()` drew the line at the end of follow-up of a patient whose
+  event type is a factor in red for both event types, labelled "Event
+  type2" and "Event type3". The first level (as in `glm()`) is now "Event
+  type1", in black.
+
+* `performancePlot()` and the IPCW measures of interval-censored data
+  (`interval_method = "ipcw"`) kept a subject with an event at time t in
+  the censoring risk set at t. With event and censoring times tied, the
+  censoring distribution, and so the Brier score and the AUC, differed from
+  those of `riskRegression::Score()` and `pec` (by up to 0.0017 in the
+  Brier score and 0.0003 in the AUC with times rounded to 0.1). An event at
+  t now comes before a censoring at t, as there, and the measures agree with
+  `riskRegression::Score()` to 1e-15. Without ties nothing changes; on
+  `pbc3`, with one tie, the censoring distribution moved by less than
+  3e-5.
+
+* `print()` and `summary()` of the sub-models and of `fitBJM()` fits showed
+  the formulas' environment (`<environment: 0x...>`) when the model was
+  fit inside a function.
+
+* The package declares R >= 3.5.0, but used `str2lang()` and
+  `sQuote(q = )`, from R 3.6.0, in the event-time checks, frailty fits,
+  `predictRisk()` with stratified interval-censored models and an error
+  message for unknown categories. The tests need testthat >= 3.1.5
+  (`expect_no_warning()`), now in `Suggests`, and used the native pipe
+  (R >= 4.1).
+
 ## Documentation
+
+* Three figure descriptions (alt text) in the plotting and
+  categorical-biomarkers articles quoted numbers that no longer matched
+  their figures, e.g. a simulated median bilirubin of about 1.8 at year 10
+  where the figure shows 1.55. They now match.
 
 * `?fitIntervalBJM` and the interval-censoring article: the default
   complete-case fit is no longer described as mirroring the right-censored

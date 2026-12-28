@@ -236,7 +236,7 @@ icphFit <- function(formula, data, event_time, baseline = c("spline", "piecewise
 icph_strata <- function(fit, newdata) {
   if (is.null(fit$strata_var)) return(NULL)
   env <- list2env(list(strata = survival::strata), parent = environment(fit$formula))
-  as.character(eval(str2lang(fit$strata_var), newdata, env))
+  as.character(eval(parse_term(fit$strata_var), newdata, env))
 }
 
 #' Baselines for \code{icphFit()}

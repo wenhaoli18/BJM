@@ -189,8 +189,7 @@ performance_metrics_interval_ipcw <- function(risk, L, R, followup, cause, k, s,
   is_case <- detected_in_window & (is.na(cause) | cause == k)
   is_control <- L >= end
 
-  cens <- survfit(Surv(followup, as.numeric(!is.finite(R))) ~ 1)
-  G <- stats::stepfun(cens$time, c(1, cens$surv))
+  G <- censoring_survival(followup, !is.finite(R))
   G_minus <- function(t) G(t - sqrt(.Machine$double.eps))
   w <- numeric(length(risk))
   w[detected_in_window] <- 1 / G_minus(R[detected_in_window])

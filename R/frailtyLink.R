@@ -117,7 +117,7 @@ frailty_link_uses <- function(fixed_list, random_list) {
   uses <- vapply(fixed_list, function(f) var %in% all.vars(f), logical(1))
   for (m in which(uses)) {
     labels <- attr(stats::terms(fixed_list[[m]]), "term.labels")
-    with_var <- labels[vapply(labels, function(l) var %in% all.vars(str2lang(l)), logical(1))]
+    with_var <- labels[vapply(labels, function(l) var %in% all.vars(parse_term(l)), logical(1))]
     if (!identical(with_var, var)) {
       stop(sprintf(paste0(
         "`long_sub_fixed[[%d]]` must use `%s` as a plain main effect (+ %s) only, not in %s: the ",

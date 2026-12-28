@@ -140,7 +140,7 @@ plot(fit$survival_fit_all)
 
 `which = "basehaz"` shows the Cox model's baseline cumulative hazard.
 
-```{r plot-basehaz, fig.alt = "Step curve of the Cox model's baseline cumulative hazard, increasing steadily from 0 to about 0.65 over 15 years of follow-up."}
+```{r plot-basehaz, fig.alt = "Step curve of the Cox model's baseline cumulative hazard, increasing steadily from 0 to about 0.67 over 15 years of follow-up."}
 plot(fit$survival_fit_all, which = "basehaz")
 ```
 
@@ -274,7 +274,7 @@ The plot now pools one draw from each of the 200 patients, so it shows
 the spread of the cohort rather than one patient's uncertainty. Use `id` to
 plot a subset of the patients.
 
-```{r synthetic-trajectory-plot, fig.alt = "Simulated trajectories of a synthetic cohort of 200 patients from year 0 to 10, one panel per biomarker, with 30 trajectories as grey lines and the median and 90% interval of the cohort in blue: median bilirubin stays between about 0.4 and 0.7, median albumin falls from about 3.55 at year 0 to about 3.25 at year 10, and both bands are wide throughout."}
+```{r synthetic-trajectory-plot, fig.alt = "Simulated trajectories of a synthetic cohort of 200 patients from year 0 to 10, one panel per biomarker, with 30 trajectories as grey lines and the median and 90% interval of the cohort in blue: median bilirubin stays between about 0.4 and 0.7, median albumin falls from about 3.55 at year 0 to about 3.28 at year 10, and both bands are wide throughout."}
 plot(synthetic)
 ```
 

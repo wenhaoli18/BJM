@@ -27,7 +27,11 @@
 #'   \code{NULL} when there is only a single event type (no competing
 #'   risks). The survival time may enter as a plain term, through a
 #'   transformation (e.g. a spline) or in an interaction. Beyond
-#'   \code{cr_time_cap} its effect is held constant (see there).
+#'   \code{cr_time_cap} its effect is held constant (see there). The
+#'   response is the name of the event-type column, coded 0 for the first
+#'   event type and 1 for the second (as a number or \code{TRUE}/\code{FALSE});
+#'   with right-censored event times it may also be a two-level factor,
+#'   whose first level is the first type.
 #' @param cr_time_cap The event time beyond which the event-type model holds
 #'   the effect of the survival time constant: the event-type probabilities
 #'   at any later time are those at \code{cr_time_cap}, as if the formula
@@ -214,6 +218,7 @@ survivalSub = function(data_survival_fitting, form_marginal_surv, form_condition
   if(length(form_conditional_cr) != 0){
     ## competing risks outcomes
     ## Vertical model, with the survival time held constant beyond the cap
+    assert_event_type_coding(form_conditional_cr, eval(form_conditional_cr[[2]], data.glm))
     time_var = as.character(form_marginal_surv[[2]])[2]
     cap = resolve_cr_time_cap(cr_time_cap, form_conditional_cr, time_var, data.glm[[time_var]])
     glm_fit = fit_event_type_glm(form_conditional_cr, data.glm, time_var, cap)
@@ -396,9 +401,8 @@ fit_event_type_interval <- function(data, form_marginal_surv, form_conditional_c
       "Fill it for every subject with an observed event, or let fitBJM() impute it."),
       event_time), call. = FALSE)
   }
-  type <- data_glm[[all.vars(form_conditional_cr[[2]])[1]]]
-  if (anyNA(type) || !all(type %in% c(0, 1))) {
-    stop("The event type must be 0 or 1 for every subject with an observed event.", call. = FALSE)
-  }
+  ### the column is read only once its name has been checked (lazy argument)
+  assert_event_type_coding(form_conditional_cr, data_glm[[as.character(form_conditional_cr[[2]])]],
+                           allow_factor = FALSE, allow_na = FALSE)
   fit_event_type_glm(form_conditional_cr, data_glm, event_time, cap)
 }

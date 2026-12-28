@@ -457,13 +457,25 @@ event_time_vline <- function(data_predict_all_pre, survival_fit_all, event_type_
     label <- "Event"
     colour <- "red"
   } else {
-    event_type <- suppressWarnings(as.numeric(unlist(first[event_type_variable])[1]))
-    if (length(event_type) != 1 || !is.finite(event_type)) {
+    ### the first event type is the one coded 0, or the first level of a
+    ### factor (as in glm()); as.numeric() of a factor gave its codes, 1 and 2,
+    ### so both types were drawn red and labelled "Event type2" and "type3"
+    ### (a value the model does not know is drawn as a plain "Event")
+    type <- unlist(first[event_type_variable], use.names = FALSE)[1]
+    resp <- survival_fit_all$glm_fit$model[[1]]
+    first_type <- if (is.factor(resp) || is.factor(type)) {
+      lev <- if (is.factor(resp)) levels(resp) else levels(type)
+      if (as.character(type) %in% lev[1:2]) as.character(type) == lev[1] else NA
+    } else {
+      code <- suppressWarnings(as.numeric(type))
+      if (isTRUE(code %in% c(0, 1))) code == 0 else NA
+    }
+    if (length(first_type) != 1 || is.na(first_type)) {
       label <- "Event"
       colour <- "grey40"
     } else {
-      label <- sprintf("Event type%d", event_type + 1)
-      colour <- if (event_type == 0) "black" else "red"
+      label <- if (first_type) "Event type1" else "Event type2"
+      colour <- if (first_type) "black" else "red"
     }
   }
   list(

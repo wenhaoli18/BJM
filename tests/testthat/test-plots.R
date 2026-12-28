@@ -52,7 +52,7 @@ test_that("plots keep a positive risk axis when every biomarker value is <= 0", 
                    time_variable = "year", f$survival_variable_all, f$survival_trans_function,
                    bandcount1 = 10, bandcount2 = 20, bandcount3 = 50)
   render_ok(p)
-  k <- which(vapply(p$layers, function(l) any(grepl("probType1", deparse(l$mapping$y))), logical(1)))[1]
+  k <- which(vapply(p$layers, function(l) any(grepl("probType1", deparse(l$mapping[["y"]]))), logical(1)))[1]
   scaled <- ggplot2::ggplot_build(p)$data[[k]]$y
   expect_true(all(scaled >= 0))
   expect_true(scaled[2] > 0)
@@ -307,6 +307,42 @@ test_that("performance_metrics() matches timeROC and riskRegression under censor
   expect_equal(m$brier, sc$Brier$score$Brier)
 })
 
+test_that("performance_metrics() matches riskRegression with tied event and censoring times", {
+  skip_if_not_installed("riskRegression")
+  skip_if_not_installed("prodlim")
+  set.seed(3)
+  n <- 300
+  x <- rnorm(n)
+  t1 <- rexp(n, 0.3 * exp(0.8 * x)); t2 <- rexp(n, 0.15); cc <- runif(n, 0, 6)
+  # times recorded to 0.1: many events tie with censorings
+  time <- round(pmin(t1, t2, cc), 1)
+  event <- ifelse(cc < pmin(t1, t2), 0, ifelse(t1 < t2, 1, 2))
+  risk <- plogis(0.8 * x - 0.5)
+  s <- 1
+  at <- time > s
+  d <- data.frame(time = time[at] - s, event = event[at], status = as.numeric(event[at] > 0))
+  expect_gt(sum(duplicated(d$time[d$status == 0]) | d$time[d$status == 0] %in% d$time[d$status == 1]), 10)
+  Hist <- prodlim::Hist
+
+  # the censoring distribution used to keep a subject with an event at t at
+  # risk of censoring at t, unlike prodlim's reverse Kaplan-Meier
+  m <- performance_metrics(risk[at], time[at], d$status, rep(NA, sum(at)), 1, s, 2)
+  sc <- riskRegression::Score(list(m = matrix(risk[at], ncol = 1)), Hist(time, status) ~ 1, data = d,
+                              times = 2, metrics = c("auc", "brier"), null.model = FALSE, se.fit = FALSE)
+  expect_equal(m$auc, sc$AUC$score$AUC, tolerance = 1e-12)
+  expect_equal(m$brier, sc$Brier$score$Brier, tolerance = 1e-12)
+  for (k in 1:2) {
+    m <- performance_metrics(risk[at], time[at], d$status, ifelse(d$event == 0, NA, d$event), k, s, 2)
+    sc <- riskRegression::Score(list(m = matrix(risk[at], ncol = 1)), Hist(time, event) ~ 1, data = d,
+                                times = 2, cause = k, metrics = "brier", null.model = FALSE, se.fit = FALSE)
+    expect_equal(m$brier, sc$Brier$score$Brier, tolerance = 1e-12)
+  }
+  # without ties the estimate is survfit()'s reverse Kaplan-Meier
+  tt <- pmin(t1, t2, cc)
+  km <- survfit(Surv(tt, event == 0) ~ 1)
+  expect_equal(censoring_survival(tt, event == 0)(km$time), km$surv)
+})
+
 test_that("performancePlot() evaluates each landmark and event type", {
   skip_on_cran()
   f <- setup_dp_fixture()
@@ -482,6 +518,21 @@ test_that("riskPlot()'s end-of-follow-up line tells an event from a censoring", 
   newp <- pbc3[pbc3$id == 4, ]
   newp$status3 <- NULL
   expect_length(event_time_vline(list(newp), sf), 0)
+  # a factor event type: as.numeric() gave its codes, 1 and 2, so both types
+  # were drawn red and labelled "Event type2" and "Event type3"
+  first$cause <- factor(ifelse(first$status4 == 1, "transplant", "death"))
+  sff <- survivalSub(first, Surv(years, status3) ~ age + sex, cause ~ years + age + sex)
+  pf <- pbc3
+  pf$cause <- factor(ifelse(pf$status4 == 1, "transplant", "death"))
+  line_f <- function(id, d = pf) {
+    layers <- event_time_vline(list(d[d$id == id, ]), sff, "cause")
+    c(label = layers[[1]]$data$end, colour = layers[[1]]$aes_params$colour)
+  }
+  expect_equal(line_f(4), c(label = "Event type1", colour = "black"))
+  expect_equal(line_f(5), c(label = "Event type2", colour = "red"))
+  # the patient's data may hold the type as text
+  pf$cause <- as.character(pf$cause)
+  expect_equal(line_f(5), c(label = "Event type2", colour = "red"))
 })
 
 test_that("cmtPlot() uses patients with an event, on the data's own time scale", {

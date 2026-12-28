@@ -146,7 +146,6 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
   st$state <- seq_len(S)
   state_of_subj <- split(st$state, factor(st$subj, levels = seq_len(n)))
   n_states_subj <- lengths(state_of_subj)
-  state_factor <- factor(st$state, levels = seq_len(S))
 
   ## state-level survival data for the event-type model
   if (has_cr) {

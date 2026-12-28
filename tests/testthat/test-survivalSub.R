@@ -185,3 +185,43 @@ test_that("print() counts cause 1 as the event type predictRisk() calls risk_pro
   expect_true(any(grepl("Cause-1 events \\(cause = death\\) : 140", printed)))
   expect_true(any(grepl("Cause-2 events \\(cause = transplant\\) : 29", printed)))
 })
+
+test_that("the event type must be a 0/1 column or a two-level factor", {
+  data(pbc3, envir = environment())
+  d <- pbc3[!duplicated(pbc3$id), ]
+  form <- Surv(years, status3) ~ age + sex
+  ref <- survivalSub(d, form, status4 ~ years + age + sex)
+  d$type_lgl <- d$status4 == 1
+  expect_equal(coef(survivalSub(d, form, type_lgl ~ years + age + sex)$glm_fit), coef(ref$glm_fit))
+  d$type_fct <- factor(ifelse(d$status4 == 1, "transplant", "death"))
+  expect_equal(coef(survivalSub(d, form, type_fct ~ years + age + sex)$glm_fit), coef(ref$glm_fit))
+  # a 1/2 or a character coding failed inside glm() ("y values must be 0 <= y <= 1")
+  d$type_12 <- d$status4 + 1
+  expect_error(survivalSub(d, form, type_12 ~ years + age + sex),
+               "must be coded 0/1.*It is numeric with the values 1, 2")
+  d$type_chr <- as.character(d$type_fct)
+  expect_error(survivalSub(d, form, type_chr ~ years + age + sex),
+               "It is character with the values death, transplant")
+  # glm() codes a factor as its first level against the rest, so a third
+  # level was silently merged with the second
+  d$type_3 <- factor(d$type_chr, levels = c("death", "transplant", "other"))
+  expect_error(survivalSub(d, form, type_3 ~ years + age + sex),
+               "It is a factor with levels death, transplant, other")
+  # an expression as the response failed only at prediction time
+  expect_error(survivalSub(d, form, I(status4 == 1) ~ years + age + sex),
+               "must be the name of a column holding the event type")
+  # censored subjects may have any value: their event type is unknown
+  expect_true(all(is.na(d$status4[d$status3 == 0])))
+})
+
+test_that("print() and summary() show formulas without their environment", {
+  data(pbc3, envir = environment())
+  # formulas written inside a function (here, the test) carry its
+  # environment, which print() of a formula showed as "<environment: 0x...>"
+  s <- survivalSub(pbc3[!duplicated(pbc3$id), ], Surv(years, status3) ~ age + sex, status4 ~ years + age + sex)
+  l <- longitudinalSub(list(pbc3[pbc3$status3 == 1, ]), list(serBilir ~ year + age), list(~ year | id))
+  out <- capture.output(print(s), summary(s), print(l), summary(l))
+  expect_true(any(grepl("Formula: Surv(years, status3) ~ age + sex", out, fixed = TRUE)))
+  expect_true(any(grepl("Formula: serBilir ~ year + age", out, fixed = TRUE)))
+  expect_false(any(grepl("<environment", out, fixed = TRUE)))
+})

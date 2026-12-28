@@ -357,6 +357,40 @@ outcome_cause_label <- function(survival_fit_all, k) {
   sprintf("Cause %d (%s = %s)", k, deparse(survival_fit_all$form_conditional_cr[[2]]), lev[k])
 }
 
+#' Kaplan--Meier estimate of the censoring distribution
+#'
+#' @description The survival function \eqn{G(t) = P(C > t)} of the
+#' censoring time, for the inverse probability of censoring weights of
+#' \code{performancePlot()}. An event is taken to come before a censoring at
+#' the same time, so a subject with an event at \eqn{t} is no longer at risk
+#' of being censored at \eqn{t}, as in the reverse Kaplan--Meier estimate of
+#' \pkg{prodlim} that \code{riskRegression::Score()} and \pkg{pec} use.
+#' \code{survfit(Surv(time, 1 - status) ~ 1)}, used before, kept those
+#' subjects at risk, so where event and censoring times were tied (times
+#' recorded in whole days or months, or visits on a schedule) the weights,
+#' and with them the AUC and the Brier score, differed from these tools'
+#' (by up to 0.02 in \eqn{G} with times rounded to 0.1 years). Without ties
+#' the two estimates are the same.
+#' @param time Observed times.
+#' @param censored Whether each time is a censoring (logical or 0/1).
+#' @return A right-continuous step function of \eqn{t}.
+#' @keywords internal
+censoring_survival <- function(time, censored) {
+  censored <- as.logical(censored)
+  ### a missing time or status is left out, as by survfit()
+  keep <- !is.na(time) & !is.na(censored)
+  time <- time[keep]
+  censored <- censored[keep]
+  cens_times <- sort(unique(time[censored]))
+  if (length(cens_times) == 0) return(function(t) rep(1, length(t)))
+  ### at risk of censoring at t: still followed up at t, without an event at t
+  n_before <- findInterval(cens_times, sort(time), left.open = TRUE)
+  n_event_at <- tabulate(match(time[!censored], cens_times), length(cens_times))
+  n_cens_at <- tabulate(match(time[censored], cens_times), length(cens_times))
+  n_risk <- length(time) - n_before - n_event_at
+  stats::stepfun(cens_times, c(1, cumprod(1 - n_cens_at / n_risk)))
+}
+
 #' IPCW time-dependent AUC and Brier score at one landmark
 #'
 #' @param risk Predicted risks of event type \code{k} in the window.
@@ -376,8 +410,7 @@ performance_metrics <- function(risk, time, status, cause, k, s, horizon) {
 
   ### Kaplan-Meier of the censoring time among subjects at risk at s;
   ### G(t-) for an event at t, and G(end) for subjects event-free at end
-  cens <- survfit(Surv(time, 1 - status) ~ 1)
-  G <- stats::stepfun(cens$time, c(1, cens$surv))
+  G <- censoring_survival(time, status == 0)
   G_minus <- function(t) G(t - sqrt(.Machine$double.eps))
   w <- numeric(length(risk))
   w[in_window] <- 1 / G_minus(time[in_window])

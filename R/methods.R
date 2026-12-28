@@ -49,7 +49,7 @@
   cat(" Marginal Survival Sub-model  [Cox PH]\n")
   cat(dash_line, "\n", sep = "")
   cat(" Formula: ")
-  print(cox_formula)
+  print(cox_formula, showEnv = FALSE)
   cat("\n")
 
   frail <- x$frailty
@@ -123,7 +123,7 @@
     cat(" Conditional Competing-Risks Sub-model  [Logistic GLM]\n")
     cat(dash_line, "\n", sep = "")
     cat(" Formula: ")
-    print(glm_form)
+    print(glm_form, showEnv = FALSE)
     cat("\n")
 
     if (!is.null(refit)) {
@@ -213,7 +213,7 @@ icph_coef_table <- function(ic_fit) {
               if (ic$baseline == "spline") sprintf("spline (df = %d)", ic$df) else "piecewise-constant"))
   cat(dash_line, "\n", sep = "")
   cat(" Formula: ")
-  print(x$form_marginal_surv)
+  print(x$form_marginal_surv, showEnv = FALSE)
   cat("\n")
   if (length(ic$coefficients) > 0) {
     stats::printCoefmat(icph_coef_table(ic), digits = digits, P.values = TRUE, has.Pvalue = TRUE,
@@ -362,7 +362,7 @@ summary.survivalSub.BJM <- function(object, digits = 4, ...) {
     cat(dash_line, "\n", sep = "")
     cat(sprintf(" [%d] %s (%s)\n", m, nm, biomarker_type[m]))
     cat(" Formula: ")
-    print(form_m)
+    print(form_m, showEnv = FALSE)
     cat("\n")
 
     if (biomarker_type[m] == "continuous") {

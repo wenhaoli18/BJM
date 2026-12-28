@@ -46,7 +46,9 @@ event-time column, the event-type column and the columns named in
 
 \item{form_marginal_surv, form_conditional_cr}{As in
 \code{\link{survivalSub}}: \code{Surv(time, status) ~ covariates} and
-the optional event-type model. The event-time variable of
+the optional event-type model, whose event type must here be coded 0/1
+(a number or \code{TRUE}/\code{FALSE}, not a factor) and known for every
+subject with an event. The event-time variable of
 \code{form_marginal_surv} must be the one used in \code{long_sub_fixed}.
 \code{Surv(L, R, type = "interval2") ~ covariates} for interval-censored
 event times, and \code{+ frailty(id)} for a gamma frailty with recurrent
