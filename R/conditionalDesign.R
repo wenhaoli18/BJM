@@ -242,6 +242,29 @@ set_survival_columns <- function(df, survival_variable, l, survival_variable_all
   df
 }
 
+#' Set columns of a biomarker's prediction rows to fixed values
+#'
+#' @description The prediction code sets the event type to 0 (the first
+#' type) or 1 (the second). If the biomarker's model has the event type
+#' among its covariates as a two-level factor (which \code{survivalSub()}
+#' allows), the code becomes the factor's first or second level, as in
+#' \code{glm()}; set as a number, it made the model matrix fail with
+#' "contrasts apply only to factors". Other columns, and columns the model
+#' has as numbers, are set as they are.
+#' @param data_i Prediction rows for the biomarker.
+#' @param fixed_values Named list of the columns' values.
+#' @param xlev_i The factor levels of the biomarker's fit, or \code{NULL}.
+#' @return \code{data_i} with the columns set.
+#' @keywords internal
+set_fixed_columns <- function(data_i, fixed_values, xlev_i) {
+  for (name in names(fixed_values)) {
+    value <- fixed_values[[name]]
+    lev <- xlev_i[[name]]
+    if (!is.null(lev) && is.numeric(value)) value <- factor(lev[value + 1], levels = lev)
+    data_i[[name]] <- value
+  }
+  data_i
+}
 
 #' A biomarker's fixed-effects mean at every integration grid point
 #'
@@ -287,7 +310,7 @@ fixed_mean_grid <- function(data_i, lfit_i, xlev_i, l_i, survival_variable,
   trans <- lapply(seq_along(survival_variable_all), function(surv_i)
     vapply(l_i, function(l) apply_survival_trans(survival_trans_function[[surv_i]], l, surv_i),
            numeric(1)))
-  for (name in names(fixed_values)) data_i[[name]] <- fixed_values[[name]]
+  data_i <- set_fixed_columns(data_i, fixed_values, xlev_i)
   per_chunk <- max(1, floor(max_rows / n))
   for (start in seq(1, K, by = per_chunk)) {
     ks <- start:min(K, start + per_chunk - 1)

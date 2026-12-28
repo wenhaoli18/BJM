@@ -225,7 +225,7 @@ frailty_term_label <- function(form) {
 frailty_check_term <- function(form) {
   label <- frailty_term_label(form)
   if (is.null(label)) return(NULL)
-  call <- str2lang(label)
+  call <- parse_term(label)
   fun <- as.character(call[[1]])
   distribution <- switch(fun,
     frailty.gamma = "gamma", frailty.gaussian = "gaussian", frailty.t = "t",

@@ -618,8 +618,10 @@ stacked_mean_on_grid <- function(rows, long_fit_all, l_grid, d, survival_variabl
   blocks <- lapply(seq_along(rows), function(i) {
     data_i <- rows[[i]]
     if (nrow(data_i) == 0) return(matrix(0, 0, length(l_unique)))
-    if (!is.null(event_type_variable)) data_i[[event_type_variable]] <- d
     xlev_i <- if (!is.null(long_fit_all$xlevels)) long_fit_all$xlevels[[i]] else NULL
+    if (!is.null(event_type_variable)) {
+      data_i <- set_fixed_columns(data_i, stats::setNames(list(d), event_type_variable), xlev_i)
+    }
     if (!is.null(long_fit_all$biomarker_type) && long_fit_all$biomarker_type[i] == "ordinal") {
       return(ordinal_mean_on_grid(data_i, i, long_fit_all, xlev_i, l_unique, survival_variable,
                                   survival_variable_all, survival_trans_function))

@@ -404,7 +404,7 @@ copula_mean_grid <- function(i, data_i, long_fit_all, l_i, survival_variable, su
   K <- length(l_i)
   ### a biomarker the patient has no measurement of
   if (n == 0 || K == 0) return(matrix(NA_real_, n, K))
-  for (name in names(fixed_values)) data_i[[name]] <- fixed_values[[name]]
+  data_i <- set_fixed_columns(data_i, fixed_values, xlev_i)
   ### the event time held at the fit's cap, as in fixed_mean_grid()
   l_raw <- l_i
   l_i <- cap_event_time(l_i, lfit_i$event_time_cap)

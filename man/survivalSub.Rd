@@ -30,7 +30,11 @@ covariates referenced in \code{form_marginal_surv} or
 \code{NULL} when there is only a single event type (no competing
 risks). The survival time may enter as a plain term, through a
 transformation (e.g. a spline) or in an interaction. Beyond
-\code{cr_time_cap} its effect is held constant (see there).}
+\code{cr_time_cap} its effect is held constant (see there). The
+response is the name of the event-type column, coded 0 for the first
+event type and 1 for the second (as a number or \code{TRUE}/\code{FALSE});
+with right-censored event times it may also be a two-level factor,
+whose first level is the first type.}
 
 \item{event_time}{Only for an interval-censored outcome: the name of the
 event-time column that the longitudinal sub-model's formulas use (the

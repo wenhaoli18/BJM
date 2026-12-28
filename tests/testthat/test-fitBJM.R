@@ -829,3 +829,22 @@ test_that("the EM's non-convergence warning points at a nearly singular covarian
   expect_lt(kappa(D, exact = TRUE), 1e4)
   expect_warning(em_not_converged_warning(10, D), "nearly singular")
 })
+
+test_that("fitBJM() asks for a 0/1 event type, known for every subject with an event", {
+  data(pbc3, envir = environment())
+  d <- pbc3
+  d$cause <- factor(ifelse(d$status4 == 1, "transplant", "death"))
+  fit_with <- function(d, form_cr) {
+    fitBJM(data_survival = d[!duplicated(d$id), ], data_fit_all = d,
+           form_marginal_surv = Surv(years, status3) ~ age + sex, form_conditional_cr = form_cr,
+           long_sub_fixed = list(serBilir ~ year + age + sex + years), long_sub_random = list(~ year | id),
+           time_variable = "year")
+  }
+  # both used to fail with "The starting random-effects covariance is not
+  # positive definite": the fit sets a censored subject's event type to 0 or 1
+  expect_error(fit_with(d, cause ~ years + age + sex),
+               "It is a factor with levels death, transplant \\(fitBJM\\(\\) sets a censored subject's event type")
+  d$status4[d$id %in% c(4, 5)] <- NA
+  expect_error(fit_with(d, status4 ~ years + age + sex),
+               "The event type `status4` is missing for 2 subject\\(s\\) with an observed event")
+})

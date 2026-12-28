@@ -457,6 +457,57 @@ test_that("a factor event type works, and new patients need no event-type column
   expect_equal(out$risk_prob_2, ref$risk_prob_2)
 })
 
+test_that("a factor event type can be a covariate of the biomarker models", {
+  skip_on_cran()
+  # The predictions set the event type to 0 or 1, which made the model
+  # matrix fail ("contrasts apply only to factors") when the biomarker's
+  # model had the event type among its covariates as a factor. The two
+  # codings now give the same predictions, without an event-type column in
+  # the new patient's data.
+  d <- pbc3
+  d$cause <- factor(ifelse(d$status4 == 1, "transplant", "death"))
+  d$edema3 <- factor(d$edema, ordered = TRUE)
+  first <- d[!duplicated(d$id), ]
+  events <- d[d$status3 == 1, ]
+  new <- d[d$id == 2 & d$year <= 3, setdiff(names(d), c("cause", "status4"))]
+  fit_with <- function(type) list(
+    surv = survivalSub(first, Surv(years, status3) ~ age + sex, reformulate(c("years", "age", "sex"), type)),
+    long = longitudinalSub(list(events), list(reformulate(c("year", "age", "sex", "years", type), "serBilir")),
+                           list(~ year | id)))
+  fits <- lapply(c("status4", "cause"), fit_with)
+  risk <- lapply(fits, function(f)
+    predictRisk(new, f$long, f$surv, prediction_time = 3, horizon = 2, time_variable = "year",
+                survival_variable_all = list(), survival_trans_function = list(), bandcount1 = 10, bandcount2 = 20))
+  expect_equal(risk[[2]]$risk_prob_1, risk[[1]]$risk_prob_1)
+  expect_equal(risk[[2]]$risk_prob_2, risk[[1]]$risk_prob_2)
+  long <- lapply(fits, function(f)
+    predictLongitudinal(new, f$long, f$surv, prediction_time = 3, horizon = 1, time_variable = "year", bio_i = 1,
+                        survival_variable_all = list(), survival_trans_function = list(),
+                        bandcount2 = 20, bandcount3 = 50))
+  expect_equal(long[[2]]$Y_predict, long[[1]]$Y_predict)
+  sims <- lapply(fits, function(f)
+    simulateTrajectory(new, f$long, f$surv, prediction_time = 3, times = c(3, 4), time_variable = "year",
+                       n_sim = 20, seed = 1, survival_variable_all = list(), survival_trans_function = list()))
+  expect_equal(sims[[2]]$serBilir, sims[[1]]$serBilir)
+  expect_equal(sims[[2]]$cause, sims[[1]]$status4)
+
+  # an ordinal biomarker's model too (the copula predictions)
+  skip_if_not_installed("ordinal")
+  ordinal_risk <- function(type) {
+    f <- fit_with(type)
+    long <- longitudinalSub(list(events, events),
+                            list(reformulate(c("year", "age", "years", type), "serBilir"),
+                                 reformulate(c("year", "years", type), "edema3")),
+                            list(~ year | id, ~ 1 | id))
+    predictRisk(list(new, new), long, f$surv, prediction_time = 3, horizon = 2, time_variable = "year",
+                survival_variable_all = list(), survival_trans_function = list(), bandcount1 = 10, bandcount2 = 20)
+  }
+  ref <- ordinal_risk("status4")
+  out <- ordinal_risk("cause")
+  expect_equal(out$risk_prob_1, ref$risk_prob_1)
+  expect_equal(out$risk_prob_2, ref$risk_prob_2)
+})
+
 test_that("auto bandcounts warn once about a patient that cannot be predicted", {
   skip_on_cran()
   surv <- survivalSub(pbc3[!duplicated(pbc3$id), ], Surv(years, status3) ~ age + sex, NULL)

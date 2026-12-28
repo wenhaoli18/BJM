@@ -189,7 +189,9 @@
 #'   \code{survival_variable_all} are set by the fit.
 #' @param form_marginal_surv,form_conditional_cr As in
 #'   \code{\link{survivalSub}}: \code{Surv(time, status) ~ covariates} and
-#'   the optional event-type model. The event-time variable of
+#'   the optional event-type model, whose event type must here be coded 0/1
+#'   (a number or \code{TRUE}/\code{FALSE}, not a factor) and known for every
+#'   subject with an event. The event-time variable of
 #'   \code{form_marginal_surv} must be the one used in \code{long_sub_fixed}.
 #'   \code{Surv(L, R, type = "interval2") ~ covariates} for interval-censored
 #'   event times, and \code{+ frailty(id)} for a gamma frailty with recurrent
@@ -441,6 +443,13 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
   event_time <- time_of_surv
   has_cr <- length(form_conditional_cr) != 0
   event_type <- if (has_cr) all.vars(form_conditional_cr[[2]])[1] else NULL
+  if (has_cr) {
+    ### the fit sets a censored subject's event type to 0 or 1
+    with_event <- !is.na(y[, "status"]) & y[, "status"] != 0
+    assert_event_type_coding(form_conditional_cr, data_survival[[event_type]][with_event],
+                             allow_factor = FALSE, allow_na = FALSE,
+                             context = " (fitBJM() sets a censored subject's event type to 0 or 1)")
+  }
 
   ### a gamma frailty in the survival sub-model (recurrent events): the EM
   ### averages a censored episode over its patient's frailty, and

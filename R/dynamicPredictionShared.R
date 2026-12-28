@@ -250,7 +250,7 @@ align_ordinal_levels <- function(data_predict_all, long_fit_all) {
       stop(sprintf(paste0(
         "Ordinal biomarker '%s' in data_predict_all[[%d]] has value(s) %s that are not ",
         "categories of the fitted model (%s)."),
-        resp_name, i, paste(sQuote(unknown, FALSE), collapse = ", "),
+        resp_name, i, paste0("'", unknown, "'", collapse = ", "),
         paste(training_levels, collapse = " < ")), call. = FALSE)
     }
     data_predict_all[[i]][[resp_name]] <- factor(values, levels = training_levels, ordered = TRUE)

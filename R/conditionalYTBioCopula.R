@@ -43,9 +43,7 @@ conditionalYTBioCopula <- function(Y_all, time_new, bio_i, data_predict_all, lon
                                     survival_variable, time_variable, survival_variable_all,
                                     survival_trans_function) {
   lfit <- long_fit_all$lfit
-  Sigma <- long_fit_all$Sigma_fit
   biomarker_type <- long_fit_all$biomarker_type
-  thresholds <- long_fit_all$thresholds
   long_sub_fixed <- long_fit_all$long_sub_fixed
   num <- as.character(nlme::splitFormula(long_fit_all$long_sub_random[[1]], "|")[[2]])[2]
 

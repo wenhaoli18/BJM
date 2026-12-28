@@ -416,6 +416,68 @@ assert_biomarker_type <- function(biomarker_type, M, valid_types = c("continuous
   invisible(TRUE)
 }
 
+#' Parse one R expression from a string
+#'
+#' @description \code{str2lang()} needs R >= 3.6.0, and the package
+#' supports R >= 3.5.0 (see DESCRIPTION); this is the same for one
+#' expression.
+#' @param text A string holding one R expression, e.g. a term label.
+#' @return The call, name or constant.
+#' @keywords internal
+parse_term <- function(text) parse(text = text, keep.source = FALSE)[[1]]
+
+#' Check the event-type variable of a competing-risks fit
+#'
+#' @description Shared input-validation helper for \code{survivalSub()} and
+#' \code{fitBJM()}. The response of \code{form_conditional_cr} must be a
+#' column name: the prediction code sets that column to each event type by
+#' name. Among the subjects with an observed event the column must be coded
+#' 0/1 (as a number or \code{TRUE}/\code{FALSE}) or, where allowed, be a
+#' factor with two levels (the first is coded 0, as in \code{glm()});
+#' censored subjects may have any value, as their event type is unknown.
+#' A 1/2 or character coding used to fail inside \code{glm()} ("y values
+#' must be 0 <= y <= 1"), a factor with more than two levels was silently
+#' merged into first level against the rest, a response such as
+#' \code{I(type == 2)} failed only at prediction time, and in
+#' \code{fitBJM()} a factor or a missing value failed with an unrelated
+#' error (that the starting random-effects covariance is not positive
+#' definite).
+#'
+#' @param form_conditional_cr The event-type formula.
+#' @param type The event type of the subjects with an observed event.
+#' @param allow_factor Whether a two-level factor is accepted.
+#' @param allow_na Whether a missing event type is accepted (\code{glm()}
+#'   then leaves the subject out of the event-type model).
+#' @param context Why the stricter coding is needed, appended to the error.
+#' @keywords internal
+assert_event_type_coding <- function(form_conditional_cr, type, allow_factor = TRUE, allow_na = TRUE,
+                                     context = "") {
+  lhs <- form_conditional_cr[[2]]
+  if (length(form_conditional_cr) != 3 || !is.name(lhs)) {
+    stop(paste0("The response of `form_conditional_cr` must be the name of a column holding the event type ",
+                "(0 for the first type, 1 for the second), not an expression such as I(type == 2): ",
+                "create the column first."), call. = FALSE)
+  }
+  name <- as.character(lhs)
+  if (!allow_na && anyNA(type)) {
+    stop(sprintf(paste0("The event type `%s` is missing for %d subject(s) with an observed event. ",
+                        "It must be 0 or 1 for every subject with an event."),
+                 name, sum(is.na(type))), call. = FALSE)
+  }
+  known <- type[!is.na(type)]
+  if ((is.numeric(type) || is.logical(type)) && all(known %in% c(0, 1))) return(invisible(TRUE))
+  if (allow_factor && is.factor(type) && nlevels(type) == 2) return(invisible(TRUE))
+  vals <- utils::head(sort(unique(as.character(known))), 5)
+  what <- if (is.factor(type)) {
+    sprintf("a factor with levels %s", paste(levels(type), collapse = ", "))
+  } else {
+    sprintf("%s with the values %s", if (is.character(type)) "character" else "numeric", paste(vals, collapse = ", "))
+  }
+  stop(sprintf(paste0("The event type `%s` (the response of `form_conditional_cr`) must be coded 0/1, as a ",
+                      "number or TRUE/FALSE: 0 for the first event type and 1 for the second%s. It is %s%s."),
+               name, if (allow_factor) " (or a factor with two levels)" else "", what, context), call. = FALSE)
+}
+
 #' Assert that a list of longitudinalSub.BJM fits is poolable with Rubin's rules
 #'
 #' @description Shared input-validation helper for
@@ -482,7 +544,7 @@ time_enters_linearly <- function(tt, survival_variable) {
   factors <- attr(tt, "factors")
   if (length(factors) == 0) return(TRUE)
   uses_time <- vapply(rownames(factors),
-                      function(r) survival_variable %in% all.vars(str2lang(r)), logical(1))
+                      function(r) survival_variable %in% all.vars(parse_term(r)), logical(1))
   if (!any(uses_time)) return(TRUE)
   time_terms <- colnames(factors)[colSums(factors[uses_time, , drop = FALSE] > 0) > 0]
   identical(time_terms, survival_variable)

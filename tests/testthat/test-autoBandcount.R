@@ -56,8 +56,7 @@ test_that("auto_tune_bandcount never makes more than max_rounds + 1 calls", {
     list(v = 100 - 100 / bandcount1)
   }
 
-  auto_tune_bandcount(fake_predict, list(bandcount1 = "auto"), "bandcount1", max_rounds = 3) |>
-    suppressWarnings()
+  suppressWarnings(auto_tune_bandcount(fake_predict, list(bandcount1 = "auto"), "bandcount1", max_rounds = 3))
 
   expect_length(calls, 4)
 })

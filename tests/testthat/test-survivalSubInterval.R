@@ -96,7 +96,10 @@ test_that("interval-censored fits reject invalid input", {
                "interval censoring leaves unknown")
   d$type[which(!is.na(d$R))[1]] <- 2
   expect_error(survivalSub(d, Surv(L, R, type = "interval2") ~ x1, type ~ x1, event_time = "T"),
-               "0 or 1")
+               "must be coded 0/1.*It is numeric with the values 0, 1, 2")
+  d$type[which(!is.na(d$R))[1]] <- NA
+  expect_error(survivalSub(d, Surv(L, R, type = "interval2") ~ x1, type ~ x1, event_time = "T"),
+               "The event type `type` is missing for 1 subject")
   expect_error(survivalSub(d, Surv(L, R, type = "interval2") ~ x1, NULL), "event_time")
   expect_error(survivalSub(d, Surv(L, R, type = "interval2") ~ x1, NULL, event_time = "T", df = 0), "df")
   # an event by time 0 (present at a first visit at time 0) was never at risk
