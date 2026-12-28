@@ -29,6 +29,7 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/assert_class.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/assert_data_frame.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/assert_data_list.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/assert_event_type_coding.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/assert_index.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/assert_not_frailty_linked.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/assert_package_installed.html</loc></url>
@@ -68,6 +69,7 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/censored_em_louis.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/censored_em_louis_glm.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/censored_frailty_params.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/censoring_survival.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/checkBandcountConvergence.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/check_beyond_followup.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/check_complete_case_fit.html</loc></url>
@@ -194,6 +196,7 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/ordinal_mean_on_grid.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/outcome_cause_label.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/outcome_variables.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/parse_term.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/patient_lapply.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/patient_log_shift.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/patient_mean_grid.html</loc></url>
@@ -250,6 +253,7 @@
 <url><loc>https://wenhaoli18.github.io/BJM/reference/select_patient_longitudinal_data.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/select_patient_longitudinal_data_bio.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/set_event_time_cap.html</loc></url>
+<url><loc>https://wenhaoli18.github.io/BJM/reference/set_fixed_columns.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/set_survival_columns.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/simulateTrajectory.html</loc></url>
 <url><loc>https://wenhaoli18.github.io/BJM/reference/sinusoidal_time_embedding.html</loc></url>

@@ -270,7 +270,7 @@ of transplantation, <code>status4 = 1</code>, versus death).</p>
 cumulative hazard.</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">fit</span><span class="op">$</span><span class="va">survival_fit_all</span>, which <span class="op">=</span> <span class="st">"basehaz"</span><span class="op">)</span></span></code></pre></div>
-<p><img src="plotting_files/figure-html/plot-basehaz-1.png" class="r-plt" alt="Step curve of the Cox model's baseline cumulative hazard, increasing steadily from 0 to about 0.65 over 15 years of follow-up." width="100%"></p>
+<p><img src="plotting_files/figure-html/plot-basehaz-1.png" class="r-plt" alt="Step curve of the Cox model's baseline cumulative hazard, increasing steadily from 0 to about 0.67 over 15 years of follow-up." width="100%"></p>
 </div>
 <div class="section level3">
 <h3 id="longitudinal-sub-models-plotfitlong_fit_all">Longitudinal sub-models: <code>plot(fit$long_fit_all)</code><a class="anchor" aria-label="anchor" href="#longitudinal-sub-models-plotfitlong_fit_all"></a>
@@ -398,7 +398,7 @@ shows the spread of the cohort rather than one patient’s uncertainty.
 Use <code>id</code> to plot a subset of the patients.</p>
 <div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">synthetic</span><span class="op">)</span></span></code></pre></div>
-<p><img src="plotting_files/figure-html/synthetic-trajectory-plot-1.png" class="r-plt" alt="Simulated trajectories of a synthetic cohort of 200 patients from year 0 to 10, one panel per biomarker, with 30 trajectories as grey lines and the median and 90% interval of the cohort in blue: median bilirubin stays between about 0.4 and 0.7, median albumin falls from about 3.55 at year 0 to about 3.25 at year 10, and both bands are wide throughout." width="100%"></p>
+<p><img src="plotting_files/figure-html/synthetic-trajectory-plot-1.png" class="r-plt" alt="Simulated trajectories of a synthetic cohort of 200 patients from year 0 to 10, one panel per biomarker, with 30 trajectories as grey lines and the median and 90% interval of the cohort in blue: median bilirubin stays between about 0.4 and 0.7, median albumin falls from about 3.55 at year 0 to about 3.28 at year 10, and both bands are wide throughout." width="100%"></p>
 <div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">synthetic</span>, which <span class="op">=</span> <span class="st">"event"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="plotting_files/figure-html/synthetic-event-plot-1.png" class="r-plt" alt="Cumulative incidence of death and transplantation in the synthetic cohort from year 0 to 14.3: death rises steadily to about 0.55 and transplantation to about 0.17; 28% of the synthetic patients are event-free through year 14.3." width="100%"></p>

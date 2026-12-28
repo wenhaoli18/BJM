@@ -244,9 +244,11 @@ fitBJM(
 
   As in
   [`survivalSub`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md):
-  `Surv(time, status) ~ covariates` and the optional event-type model.
-  The event-time variable of `form_marginal_surv` must be the one used
-  in `long_sub_fixed`. `Surv(L, R, type = "interval2") ~ covariates` for
+  `Surv(time, status) ~ covariates` and the optional event-type model,
+  whose event type must here be coded 0/1 (a number or `TRUE`/`FALSE`,
+  not a factor) and known for every subject with an event. The
+  event-time variable of `form_marginal_surv` must be the one used in
+  `long_sub_fixed`. `Surv(L, R, type = "interval2") ~ covariates` for
   interval-censored event times, and `+ frailty(id)` for a gamma frailty
   with recurrent events (see Description). Without a frailty,
   `+ cluster(id)` makes the standard errors robust to the correlation

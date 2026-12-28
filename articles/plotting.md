@@ -183,7 +183,7 @@ plot(fit$survival_fit_all, which = "basehaz")
 ```
 
 ![Step curve of the Cox model's baseline cumulative hazard, increasing
-steadily from 0 to about 0.65 over 15 years of
+steadily from 0 to about 0.67 over 15 years of
 follow-up.](plotting_files/figure-html/plot-basehaz-1.png)
 
 ### Longitudinal sub-models: `plot(fit$long_fit_all)`
@@ -392,7 +392,7 @@ plot(synthetic)
 0 to 10, one panel per biomarker, with 30 trajectories as grey lines and
 the median and 90% interval of the cohort in blue: median bilirubin
 stays between about 0.4 and 0.7, median albumin falls from about 3.55 at
-year 0 to about 3.25 at year 10, and both bands are wide
+year 0 to about 3.28 at year 10, and both bands are wide
 throughout.](plotting_files/figure-html/synthetic-trajectory-plot-1.png)
 
 ``` r

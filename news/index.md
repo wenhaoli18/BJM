@@ -976,7 +976,77 @@
   biomarker, training makes no swaps, and the only change is the
   stand-in level at a subject’s single measurement of a biomarker.
 
+- The event type (the response of `form_conditional_cr`) is now checked
+  where it used to fail with an unrelated error, or not at all.
+  [`survivalSub()`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)
+  takes a 0/1 or `TRUE`/`FALSE` column or a two-level factor. A type
+  coded 1/2, or as text, failed inside
+  [`glm()`](https://rdrr.io/r/stats/glm.html) (“y values must be 0 \<= y
+  \<= 1”), a three-level factor was silently fit as its first level
+  against the other two, and an expression such as `I(type == 2)` made
+  the predictions fail (“‘names’ attribute \[2\] must be the same length
+  as the vector \[1\]”). These now stop with a message naming the column
+  and its values.
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md),
+  which sets each censored subject’s event type to 0 or 1, needs a 0/1
+  or `TRUE`/`FALSE` type that is known for every subject with an event:
+  a factor or a missing type failed with “starting random-effects
+  covariance is not positive definite”.
+
+- [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md),
+  [`predictLongitudinal()`](https://wenhaoli18.github.io/BJM/reference/predictLongitudinal.md),
+  [`simulateTrajectory()`](https://wenhaoli18.github.io/BJM/reference/simulateTrajectory.md)
+  and the plots built on them failed with “contrasts apply only to
+  factors” when the event type was a factor (which
+  [`survivalSub()`](https://wenhaoli18.github.io/BJM/reference/survivalSub.md)
+  allows) and also a covariate of a biomarker’s model. The predictions
+  set the event type to 0 or 1; that is now the factor’s first or second
+  level, and the predictions are those of the same model with the event
+  type coded 0/1.
+
+- [`riskPlot()`](https://wenhaoli18.github.io/BJM/reference/riskPlot.md)
+  drew the line at the end of follow-up of a patient whose event type is
+  a factor in red for both event types, labelled “Event type2” and
+  “Event type3”. The first level (as in
+  [`glm()`](https://rdrr.io/r/stats/glm.html)) is now “Event type1”, in
+  black.
+
+- [`performancePlot()`](https://wenhaoli18.github.io/BJM/reference/performancePlot.md)
+  and the IPCW measures of interval-censored data
+  (`interval_method = "ipcw"`) kept a subject with an event at time t in
+  the censoring risk set at t. With event and censoring times tied, the
+  censoring distribution, and so the Brier score and the AUC, differed
+  from those of
+  [`riskRegression::Score()`](https://rdrr.io/pkg/riskRegression/man/Score.html)
+  and `pec` (by up to 0.0017 in the Brier score and 0.0003 in the AUC
+  with times rounded to 0.1). An event at t now comes before a censoring
+  at t, as there, and the measures agree with
+  [`riskRegression::Score()`](https://rdrr.io/pkg/riskRegression/man/Score.html)
+  to 1e-15. Without ties nothing changes; on `pbc3`, with one tie, the
+  censoring distribution moved by less than 3e-5.
+
+- [`print()`](https://rdrr.io/r/base/print.html) and
+  [`summary()`](https://rdrr.io/r/base/summary.html) of the sub-models
+  and of
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  fits showed the formulas’ environment (`<environment: 0x...>`) when
+  the model was fit inside a function.
+
+- The package declares R \>= 3.5.0, but used
+  [`str2lang()`](https://rdrr.io/r/base/parse.html) and `sQuote(q = )`,
+  from R 3.6.0, in the event-time checks, frailty fits,
+  [`predictRisk()`](https://wenhaoli18.github.io/BJM/reference/predictRisk.md)
+  with stratified interval-censored models and an error message for
+  unknown categories. The tests need testthat \>= 3.1.5
+  (`expect_no_warning()`), now in `Suggests`, and used the native pipe
+  (R \>= 4.1).
+
 ### Documentation
+
+- Three figure descriptions (alt text) in the plotting and
+  categorical-biomarkers articles quoted numbers that no longer matched
+  their figures, e.g. a simulated median bilirubin of about 1.8 at year
+  10 where the figure shows 1.55. They now match.
 
 - [`?fitIntervalBJM`](https://wenhaoli18.github.io/BJM/reference/fitIntervalBJM.md)
   and the interval-censoring article: the default complete-case fit is

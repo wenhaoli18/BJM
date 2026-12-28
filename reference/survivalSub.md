@@ -54,7 +54,11 @@ survivalSub(
   Set to `NULL` when there is only a single event type (no competing
   risks). The survival time may enter as a plain term, through a
   transformation (e.g. a spline) or in an interaction. Beyond
-  `cr_time_cap` its effect is held constant (see there).
+  `cr_time_cap` its effect is held constant (see there). The response is
+  the name of the event-type column, coded 0 for the first event type
+  and 1 for the second (as a number or `TRUE`/`FALSE`); with
+  right-censored event times it may also be a two-level factor, whose
+  first level is the first type.
 
 - event_time:
 

@@ -409,11 +409,11 @@ plot(sims)
 
 ![Simulated futures of patient 2 from year 5 to 10 in two panels: for
 bilirubin, the observed values as points with simulated trajectories and
-a median rising from about 0.9 to about 1.8; for edema, stacked bars of
+a median rising from about 0.9 to about 1.55; for edema, stacked bars of
 the share of draws in each category, with no edema falling from about
-half to around 0.4 and persistent edema rising from about 0.1 to about
-0.15 (0.24 at year
-10).](categorical-biomarkers_files/figure-html/simulate-plot-1.png)
+half to around 0.4 and persistent edema rising from about 0.1 to between
+0.15 and 0.22 after year
+7.](categorical-biomarkers_files/figure-html/simulate-plot-1.png)
 
 ## Things to watch for
 

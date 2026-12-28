@@ -607,7 +607,9 @@ event-time column, the event-type column and the columns named in
 <dt id="arg-form-marginal-surv-form-conditional-cr">form_marginal_surv, form_conditional_cr<a class="anchor" aria-label="anchor" href="#arg-form-marginal-surv-form-conditional-cr"></a></dt>
 <dd><p>As in
 <code><a href="survivalSub.html">survivalSub</a></code>: <code>Surv(time, status) ~ covariates</code> and
-the optional event-type model. The event-time variable of
+the optional event-type model, whose event type must here be coded 0/1
+(a number or <code>TRUE</code>/<code>FALSE</code>, not a factor) and known for every
+subject with an event. The event-time variable of
 <code>form_marginal_surv</code> must be the one used in <code>long_sub_fixed</code>.
 <code>Surv(L, R, type = "interval2") ~ covariates</code> for interval-censored
 event times, and <code>+ frailty(id)</code> for a gamma frailty with recurrent
