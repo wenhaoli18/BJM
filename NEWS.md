@@ -803,15 +803,18 @@
 
 * An ordinal biomarker's `long_sub_fixed` terms whose values depend on the
   other rows -- orthogonal `poly()`, `splines::ns()`/`bs()`, `scale()` --
-  were recomputed from each patient's rows at prediction (and in the
-  stochastic EM's imputations), so the predictions were not the fitted
-  model's: with `splines::ns(year, df = 2)` for `edema` on `pbc3`, a
-  patient's risk was 0.014 instead of 0.070, and `poly(age, 2)` failed
-  outright (a patient has one age). They now keep the basis of the
-  `ordinal::clmm()` fit, as a continuous biomarker's terms keep `lme()`'s,
-  in predictions, `simulateTrajectory()` and the estimate of `Sigma_fit`,
-  and `longitudinalSub()` and `fitBJM()` no longer warn about them (they
-  still do in `long_sub_random`).
+  were recomputed from each patient's rows at prediction and in the
+  stochastic EM's imputations, so the predictions were not the fitted
+  model's. With `splines::ns(year, df = 2)` for `edema` on `pbc3`,
+  `fitBJM()` stopped with an error ("all interior knots match left boundary
+  knot") when it imputed a censored patient measured only once, and a
+  `longitudinalSub()` fit to the patients with an event gave patient 2 a
+  risk of 0.014 instead of 0.070; `poly(age, 2)` failed outright (a patient
+  has one age). They now keep the basis of the `ordinal::clmm()` fit, as a
+  continuous biomarker's terms keep `lme()`'s, in predictions, the
+  imputations, `simulateTrajectory()` and the estimate of `Sigma_fit`, and
+  `longitudinalSub()` and `fitBJM()` no longer warn about them (they still
+  do in `long_sub_random`).
 
 * `summary()` and `plot()` of a survival sub-model reported other standard
   errors for the event-type model than `print()`: they used the glm's own,

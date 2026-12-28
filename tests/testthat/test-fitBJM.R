@@ -457,6 +457,33 @@ test_that("fitBJM handles an ordinal biomarker", {
   expect_true(is.finite(observedLongLogLik(fit, ds, pbc3, "year", n_grid = 10)))
 })
 
+test_that("fitBJM's stochastic EM keeps an ordinal biomarker's spline basis", {
+  skip_on_cran()
+  skip_if_not_installed("ordinal")
+  data(pbc3, envir = environment())
+  ds <- pbc3[!duplicated(pbc3$id), ]
+  pbc3$edema <- factor(pbc3$edema, ordered = TRUE)
+  # the same model with the training basis (the rows clmm() is fit on) in columns
+  ok <- !is.na(pbc3$edema) & !is.na(pbc3$year) & !is.na(pbc3$age)
+  basis <- splines::ns(pbc3$year[ok], df = 2)
+  pbc3$b1 <- pbc3$b2 <- NA_real_
+  pbc3[ok, c("b1", "b2")] <- predict(basis, pbc3$year[ok])
+  fit_one <- function(f) suppressMessages(suppressWarnings(fitBJM(
+    ds, pbc3, Surv(years, status3) ~ age, list(f), list(~ 1 | id), "year",
+    n_burnin = 1, n_imputations = 1, n_thin = 1, n_grid = 10, seed = 1)))
+  # the imputations rebuilt ns() from each censored patient's rows, and for
+  # a patient measured once it stopped: "all interior knots match left
+  # boundary knot"
+  fit <- fit_one(edema ~ splines::ns(year, df = 2) + age + I(exp(-years / 5)))
+  fit_cols <- fit_one(edema ~ b1 + b2 + age + I(exp(-years / 5)))
+  # the chains start from fits on the events, whose ns() basis differs from
+  # the columns', but draw the same event times here
+  expect_equal(unname(fit$long_fit_all$lfit[[1]]$beta), unname(fit_cols$long_fit_all$lfit[[1]]$beta),
+               tolerance = 1e-6)
+  expect_equal(unname(fit$long_fit_all$lfit[[1]]$alpha), unname(fit_cols$long_fit_all$lfit[[1]]$alpha),
+               tolerance = 1e-6)
+})
+
 test_that("predictions beyond the survival model's follow-up warn once", {
   fx <- setup_dp_fixture()
   old_opt <- options(BJM.check_extrapolation = TRUE)
