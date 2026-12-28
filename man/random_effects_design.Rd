@@ -19,7 +19,7 @@ biomarkers) and one column per random effect.
 }
 \description{
 Shared helper for \code{build_conditional_design()},
-\code{build_conditional_design_copula()}, and \code{process_variance()}:
+\code{build_conditional_design_copula()}, and \code{process_variance_factor()}:
 builds each biomarker's random-effects design from the left-hand side of
 its own \code{long_sub_random} formula (e.g. \code{~ 1}, \code{~ year},
 \code{~ year + I(year^2)}) and stacks them block-diagonally, matching the

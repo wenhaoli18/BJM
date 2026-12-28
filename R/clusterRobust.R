@@ -77,3 +77,54 @@ glm_cluster_vcov <- function(glm_fit, cluster) {
 event_type_vcov <- function(glm_fit) {
   if (!is.null(glm_fit$cluster_vcov)) glm_fit$cluster_vcov else stats::vcov(glm_fit)
 }
+
+#' The covariance and coefficient table of an event-type glm as reported
+#'
+#' @description What \code{print()}, \code{summary()} and \code{plot()} of a
+#' \code{survivalSub.BJM} fit report. An event-type model that
+#' \code{fitBJM()} refit to every subject carries \code{refit_info}: its
+#' glm treats the censored subjects' weighted (EM) or drawn (SEM) event
+#' types as data, so its own \code{vcov()} is too small, and the
+#' observed-information (EM) or Rubin's-rules (SEM) covariance kept in
+#' \code{refit_info$vcov} is reported instead. Otherwise
+#' \code{event_type_vcov()}: clustered with a \code{cluster()} term.
+#' @param glm_fit A fitted event-type \code{glm}.
+#' @return \code{reported_event_type_vcov()}: a covariance matrix, or
+#'   \code{NULL} if a refit kept none. \code{event_type_coef_table()}: the
+#'   columns of \code{summary.glm()}'s coefficient table.
+#' @keywords internal
+#' @noRd
+reported_event_type_vcov <- function(glm_fit) {
+  if (!is.null(glm_fit$refit_info)) return(glm_fit$refit_info$vcov)
+  event_type_vcov(glm_fit)
+}
+
+#' @rdname reported_event_type_vcov
+#' @noRd
+event_type_coef_table <- function(glm_fit) {
+  if (is.null(glm_fit$refit_info) && is.null(glm_fit$cluster_vcov)) {
+    return(summary(glm_fit)$coefficients)
+  }
+  b <- stats::coef(glm_fit)
+  b <- b[!is.na(b)]
+  V <- reported_event_type_vcov(glm_fit)
+  se <- if (is.null(V)) rep(NA_real_, length(b)) else sqrt(diag(V))[names(b)]
+  z <- b / se
+  cbind(Estimate = b, `Std. Error` = se, `z value` = z, `Pr(>|z|)` = 2 * stats::pnorm(-abs(z)))
+}
+
+#' @rdname reported_event_type_vcov
+#' @noRd
+event_type_glm_summary <- function(glm_fit) {
+  s <- summary(glm_fit)
+  if (is.null(glm_fit$refit_info) && is.null(glm_fit$cluster_vcov)) return(s)
+  tab <- event_type_coef_table(glm_fit)
+  s$coefficients[rownames(tab), ] <- tab
+  V <- reported_event_type_vcov(glm_fit)
+  keep <- rownames(s$cov.unscaled)
+  V <- if (!is.null(V) && all(keep %in% rownames(V))) V[keep, keep, drop = FALSE] else
+    matrix(NA_real_, length(keep), length(keep), dimnames = list(keep, keep))
+  s$cov.unscaled <- V
+  s$cov.scaled <- V
+  s
+}

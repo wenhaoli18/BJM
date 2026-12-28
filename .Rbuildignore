@@ -12,3 +12,4 @@
 ^docs$
 ^simulations$
 ^\.git$
+^Rplots\.pdf$

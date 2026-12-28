@@ -63,6 +63,50 @@ test_that("plots keep a positive risk axis when every biomarker value is <= 0", 
   render_ok(p)
 })
 
+test_that("predictPlot() draws every combination of risks, biomarker and density", {
+  skip_on_cran()
+  f <- setup_dp_fixture()
+  d <- lapply(f$data_predict_all, function(x) { x$years <- NA; x$status4 <- NA; x })
+  s_nocr <- survivalSub(pbc3[!duplicated(pbc3$id), ], Surv(years, status3) ~ age + sex, NULL)
+  for (sf in list(f$survival_fit_all, s_nocr)) {
+    for (args in list(list(bio_pred = NULL), list(bio_pred = 1, density = 1),
+                      list(bio_pred = 1, density = NULL))) {
+      p <- do.call(predictPlot, c(list(d, f$long_fit_all, sf, prediction_time = 5, horizon = c(0, 1),
+                                       time_variable = "year", f$survival_variable_all,
+                                       f$survival_trans_function, bandcount1 = 10, bandcount2 = 20,
+                                       bandcount3 = 30), args))
+      render_ok(p)
+      expect_equal(p$labels$x, "Follow-up time")
+    }
+  }
+})
+
+test_that("predictPlot()'s time axis follows the data's time scale", {
+  # the axis had breaks at 0, 1, ..., 15 whatever the data: none beyond 15,
+  # and for times in months every one in the first 15 months
+  expect_equal(follow_up_breaks(c(0, 15)), 0:15)
+  expect_equal(follow_up_breaks(c(0, 17.5)), 0:18)
+  expect_equal(follow_up_breaks(c(0, 60)), seq(0, 60, 5))
+  expect_equal(follow_up_breaks(c(0, 2)), seq(0, 2, 0.5))
+  expect_length(follow_up_breaks(c(NA, NA)), 0)
+  skip_on_cran()
+  m <- pbc3
+  m$year <- m$year * 12
+  m$years <- m$years * 12
+  sf <- survivalSub(m[!duplicated(m$id), ], Surv(years, status3) ~ age + sex, NULL)
+  lf <- longitudinalSub(m[m$status3 == 1, ], list(serBilir ~ year + age + I(exp(-years / 60))),
+                        list(~ year | id))
+  d <- m[m$id == 2 & m$year <= 60, ]
+  d$years <- NA
+  p <- predictPlot(d, lf, sf, prediction_time = 60, horizon = c(0, 12, 24), time_variable = "year",
+                   survival_variable_all = NULL, survival_trans_function = NULL,
+                   bandcount1 = 10, bandcount2 = 20, bandcount3 = 30)
+  b <- ggplot2::ggplot_build(p)$layout$panel_params[[1]]$x$breaks
+  b <- b[!is.na(b)]
+  expect_true(max(b) >= 80)
+  expect_true(all(diff(b) >= 5))
+})
+
 test_that("predictPlot() and riskPlot() draw a biomarker the patient was never measured on", {
   skip_on_cran()
   f <- setup_dp_fixture()

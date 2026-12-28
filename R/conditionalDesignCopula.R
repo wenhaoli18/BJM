@@ -373,17 +373,39 @@ box_prob_quadrature2 <- function(m, lower, upper, L, n_nodes = 12) {
   top + log(rowSums(exp(log_terms - top))) + log(r11 * r22)
 }
 
+#' The terms an ordinal biomarker's design is rebuilt from
+#'
+#' @description The \code{ordinal::clmm()} fit's own \code{terms}: their
+#' \code{predvars} hold the training data's basis of \code{poly()},
+#' \code{splines::ns()}/\code{bs()} and \code{scale()} terms, which the
+#' formula would recompute from whatever rows it is given (one patient's,
+#' at prediction time), as \code{fixed_mean_grid()} uses \code{lme()}'s
+#' for a continuous biomarker. Variables not in the data are looked up where
+#' the formula's are, as before. The formula's terms for a fit without them.
+#' @param lfit_i The biomarker's \code{clmm()} fit.
+#' @param formula_i Its \code{long_sub_fixed} formula.
+#' @keywords internal
+#' @noRd
+ordinal_fit_terms <- function(lfit_i, formula_i) {
+  if (is.null(lfit_i$terms)) return(stats::terms(formula_i))
+  tt <- lfit_i$terms
+  if (!is.null(environment(formula_i))) environment(tt) <- environment(formula_i)
+  tt
+}
+
 #' A biomarker's mean at every grid point, continuous or ordinal
 #'
 #' @description For the copula density functions: \code{fixed_mean_grid()}
 #' for a continuous biomarker; for an ordinal one, the linear predictor
 #' \eqn{X(t)\beta} of its \code{clmm()} fit (no intercept; the thresholds
-#' take its place) from \code{long_sub_fixed[[i]]}, with all grid points
-#' stacked into one \code{model.matrix()} call. An ordinal formula with a
-#' term whose values depend on the other rows (\code{poly()},
-#' \code{splines::ns()}/\code{bs()}, \code{factor()}, \code{scale()},
-#' \code{cut()}, which \code{longitudinalSub()} warns about) is evaluated
-#' one grid point at a time, as before, so that its value does not change.
+#' take its place), with all grid points stacked into one
+#' \code{model.matrix()} call. The design is built from the fit's terms
+#' (\code{ordinal_fit_terms()}), so \code{poly()},
+#' \code{splines::ns()}/\code{bs()} and \code{scale()} terms keep the
+#' training data's basis, and \code{factor()} its levels; they used to be
+#' recomputed from the patient's rows, which gave other predictions than the
+#' model's. A formula with \code{cut()}, whose breaks no fit records, is
+#' evaluated one grid point at a time, as before.
 #'
 #' @return A \code{nrow(data_i)} x \code{length(l_i)} matrix.
 #' @keywords internal
@@ -396,6 +418,7 @@ copula_mean_grid <- function(i, data_i, long_fit_all, l_i, survival_variable, su
                            survival_trans_function, fixed_values = fixed_values))
   }
   formula_i <- long_fit_all$long_sub_fixed[[i]]
+  terms_i <- ordinal_fit_terms(lfit_i, formula_i)
   beta <- lfit_i$beta
   ### the training data's factor levels: one patient's rows may hold only
   ### one level of a factor or character covariate
@@ -408,13 +431,13 @@ copula_mean_grid <- function(i, data_i, long_fit_all, l_i, survival_variable, su
   ### the event time held at the fit's cap, as in fixed_mean_grid()
   l_raw <- l_i
   l_i <- cap_event_time(l_i, lfit_i$event_time_cap)
-  if (length(unsafe_formula_calls(formula_i, c("poly", "ns", "bs", "factor", "scale", "cut"))) > 0) {
+  if (length(unsafe_formula_calls(formula_i, "cut")) > 0) {
     out <- matrix(NA_real_, n, K)
     for (k in seq_len(K)) {
       d <- set_survival_columns(data_i, survival_variable, l_i[k], survival_variable_all,
                                 survival_trans_function)
-      mf <- capped_model_frame(formula_i, d, rep(l_raw[k], n), lfit_i, survival_variable, xlev = xlev_i)
-      X <- model.matrix(formula_i, mf)[, names(beta), drop = FALSE]
+      mf <- capped_model_frame(terms_i, d, rep(l_raw[k], n), lfit_i, survival_variable, xlev = xlev_i)
+      X <- model.matrix(terms_i, mf)[, names(beta), drop = FALSE]
       mu <- c(X %*% beta)
       out[, k] <- c(mu, rep(NA_real_, n - length(mu)))
     }
@@ -428,8 +451,8 @@ copula_mean_grid <- function(i, data_i, long_fit_all, l_i, survival_variable, su
   for (surv_i in seq_along(survival_variable_all)) {
     stacked[[survival_variable_all[[surv_i]]]] <- rep(trans[[surv_i]], each = n)
   }
-  mf <- capped_model_frame(formula_i, stacked, rep(l_raw, each = n), lfit_i, survival_variable, xlev = xlev_i)
-  X <- model.matrix(formula_i, mf)[, names(beta), drop = FALSE]
+  mf <- capped_model_frame(terms_i, stacked, rep(l_raw, each = n), lfit_i, survival_variable, xlev = xlev_i)
+  X <- model.matrix(terms_i, mf)[, names(beta), drop = FALSE]
   matrix(X %*% beta, n, K)
 }
 

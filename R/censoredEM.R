@@ -59,7 +59,8 @@
 #'   measurement time.
 #' @return A list with \code{long_fit_all}, \code{survival_fit_all},
 #'   \code{loglik}, \code{n_parameters}, \code{iterations},
-#'   \code{converged}, \code{trace} (the log-likelihood by iteration),
+#'   \code{converged}, \code{trace} (the log-likelihood at the start and
+#'   after each SQUAREM step of two or three EM iterations),
 #'   \code{n_states} and \code{posterior} (each censored subject's
 #'   posterior over the states, with each state's \code{score} and
 #'   \code{variance} of the log frailty; \code{NA} without a frailty, or
@@ -432,6 +433,11 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
                                                            data = sd, weights = w,
                                                            family = stats::binomial, start = gamma)))
       new_glm$coefficients[] <- gamma[seq_along(new_glm$coefficients)]
+      ## do.call() put the data, the weights and glm() itself into the call,
+      ## which print() and summary() then showed in full (tens of thousands
+      ## of lines, and megabytes in a saved fit)
+      new_glm$call <- call("glm", formula = survival_fit_all$form_conditional_cr,
+                           family = quote(binomial), data = quote(states), weights = quote(weights))
       ## the glm's own summary treats the weighted states as data: keep the
       ## observed-information covariance and the event counts for print()
       vg <- censored_em_louis_glm(Xg, st$d, w, gamma, st$subj, cluster = cl)

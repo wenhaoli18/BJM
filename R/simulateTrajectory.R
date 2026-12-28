@@ -662,6 +662,8 @@ gaussian_logdens_chol <- function(R, E) {
 ordinal_mean_on_grid <- function(data_i, i, long_fit_all, xlev_i, l_unique, survival_variable,
                                  survival_variable_all, survival_trans_function) {
   fixed <- long_fit_all$long_sub_fixed[[i]]
+  ### the clmm fit's terms: the training data's basis (see ordinal_fit_terms())
+  terms_i <- ordinal_fit_terms(long_fit_all$lfit[[i]], fixed)
   beta <- long_fit_all$lfit[[i]]$beta
   ### the response only has to be a valid category for model.frame(); a
   ### row to be simulated has none
@@ -671,12 +673,12 @@ ordinal_mean_on_grid <- function(data_i, i, long_fit_all, xlev_i, l_unique, surv
   data_i[[response]] <- factor(ifelse(is.na(observed), categories[1], observed),
                                levels = categories, ordered = TRUE)
   design_at <- function(data_l) {
-    mf <- model.frame(fixed, data_l, xlev = xlev_i, na.action = stats::na.pass)
-    model.matrix(fixed, mf)[, names(beta), drop = FALSE]
+    mf <- model.frame(terms_i, data_l, xlev = xlev_i, na.action = stats::na.pass)
+    model.matrix(terms_i, mf)[, names(beta), drop = FALSE]
   }
-  if (length(unsafe_formula_calls(fixed, c("poly", "ns", "bs", "factor", "scale", "cut"))) > 0) {
-    ### a term whose values depend on the other rows: one grid point at a
-    ### time, as the model's own rows were (see copula_mean_grid())
+  if (length(unsafe_formula_calls(fixed, "cut")) > 0) {
+    ### cut(), whose breaks depend on the other rows: one grid point at a
+    ### time, as before (see copula_mean_grid())
     out <- vapply(l_unique, function(l) {
       c(design_at(set_survival_columns(data_i, survival_variable, l, survival_variable_all,
                                        survival_trans_function)) %*% beta)

@@ -215,7 +215,8 @@
 #'   makes the fit integrate over the survival sub-model's extrapolated tail
 #'   up to the cap, so the fit then depends on that extrapolation.
 #' @param max_iter,tol \code{method = "em"}: largest number of EM iterations,
-#'   and the relative change in the log-likelihood taken as convergence.
+#'   and the relative change in the log-likelihood over one accelerated step
+#'   (SQUAREM, two or three EM iterations) taken as convergence.
 #' @param n_burnin \code{method = "sem"}: stochastic-EM iterations before fits are saved. The chain
 #'   starts from the fit on the subjects with an event, the one that
 #'   overestimates risk, and with short follow-up needs a few iterations to
@@ -267,7 +268,11 @@
 #'   also holds the detected subjects' cells in \eqn{(L, R]}). \code{predict()} uses it for dynamic
 #'   prediction and \code{print()} shows a short summary. With
 #'   \code{method = "em"} it is a list with \code{survival_fit_all} (with
-#'   competing risks, the event-type model refit in the EM),
+#'   competing risks, the event-type model refit in the EM; its
+#'   observed-information covariance is \code{glm_fit$refit_info$vcov},
+#'   which \code{print()}, \code{summary()} and \code{plot()} of
+#'   \code{survival_fit_all} use, while the glm's own \code{vcov()} treats
+#'   the censored subjects' weighted event types as data),
 #'   \code{long_fit_all} (the maximum-likelihood fit, whose \code{varFix} are
 #'   the observed-information covariances of the fixed effects, and whose
 #'   \code{em_diagnostics} holds the fit's residuals and predicted random
@@ -275,7 +280,9 @@
 #'   \code{long_fit_all_list} and \code{survival_fit_all_list} (the same, as
 #'   one-element lists), \code{loglik} (the observed-data log-likelihood: the
 #'   longitudinal sub-model and, with competing risks, the event-type model),
-#'   \code{n_parameters}, \code{trace} (the log-likelihood by iteration),
+#'   \code{n_parameters}, \code{trace} (the log-likelihood at the start and
+#'   after each accelerated step, each of two or three EM iterations;
+#'   \code{settings$iterations} counts the EM iterations),
 #'   \code{posterior} (each censored subject's posterior over its event-time
 #'   cells and event types; with a frailty, also the log frailty's mean,
 #'   \code{score}, and \code{variance} given each cell), \code{settings}, and
@@ -286,7 +293,9 @@
 #'   \code{longitudinalSub(frailty = )}. With \code{method = "sem"}, a list with
 #'   \code{survival_fit_all} (with competing risks and
 #'   \code{refit_event_type}, its event-type coefficients averaged over the
-#'   imputations; \code{survival_fit_all_list} has one per imputation);
+#'   imputations, with their Rubin's-rules covariance in
+#'   \code{glm_fit$refit_info$vcov}; \code{survival_fit_all_list} has one
+#'   per imputation);
 #'   \code{long_fit_all} (the imputations combined); \code{long_fit_all_list}
 #'   (one fit per imputation); \code{pooled}
 #'   (\code{\link{poolLongitudinalSub}} of the fits, when

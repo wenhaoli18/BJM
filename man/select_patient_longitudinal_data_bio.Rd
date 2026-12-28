@@ -27,7 +27,7 @@ that case).
 \description{
 Shared helper for \code{conditionalYTBio()},
 \code{conditionalYDTBio()}, their copula versions and
-\code{process_variance()}: each biomarker's measurements of one patient
+\code{bio_density_prepare()}: each biomarker's measurements of one patient
 ID (\code{select_patient_longitudinal_data()}), and for the biomarker
 being predicted (\code{bio_i}), a row at \code{time_new} with each
 candidate value in \code{Y_all} substituted in turn. That row is a copy

@@ -342,7 +342,7 @@ predictPlot_submodels = function(data_predict_all_one, long_fit_all, survival_fi
                            guide = guide_legend(title = "Linetype"))  + 
         risk_axis_scale(scale_prob, category_labels) + 
         ylab("Longitudinal biomarker") + xlab("Follow-up time") +   
-        scale_x_continuous(breaks = seq(0, 15, 1))  +
+        scale_x_continuous(breaks = follow_up_breaks)  +
         geom_vline(xintercept = prediction_time, linetype = "solid", color = "brown", linewidth = 1) + 
         geom_hline(yintercept = c(0, scale_prob/5, scale_prob/5*2, scale_prob/5*3, 
                                   scale_prob/5*4, scale_prob), 
@@ -413,7 +413,7 @@ predictPlot_submodels = function(data_predict_all_one, long_fit_all, survival_fi
                            guide = guide_legend(title = "Linetype"))  + 
         risk_axis_scale(scale_prob, category_labels) + 
         ylab("Longitudinal biomarker") + xlab("Follow-up time") +  
-        scale_x_continuous(breaks = seq(0, 15, 1))  +
+        scale_x_continuous(breaks = follow_up_breaks)  +
         geom_vline(xintercept = prediction_time, linetype = "solid", color = "brown", linewidth = 1) + 
         geom_hline(yintercept = c(0, scale_prob/5, scale_prob/5*2, scale_prob/5*3, 
                                   scale_prob/5*4, scale_prob), 
@@ -461,7 +461,7 @@ predictPlot_submodels = function(data_predict_all_one, long_fit_all, survival_fi
                            guide = guide_legend(title = "Linetype"))  + 
         risk_axis_scale(scale_prob, category_labels) + 
         ylab("Longitudinal biomarker") + xlab("Follow-up time") +   
-        scale_x_continuous(breaks = seq(0, 15, 1))  +
+        scale_x_continuous(breaks = follow_up_breaks)  +
         geom_vline(xintercept = prediction_time, linetype = "solid", color = "brown", linewidth = 1) + 
         geom_hline(yintercept = c(0, scale_prob/5, scale_prob/5*2, scale_prob/5*3, 
                                   scale_prob/5*4, scale_prob), 
@@ -492,7 +492,7 @@ predictPlot_submodels = function(data_predict_all_one, long_fit_all, survival_fi
                            guide = guide_legend(title = "Linetype"))  + 
         risk_axis_scale(scale_prob, category_labels) + 
         ylab("Longitudinal biomarker") + xlab("Follow-up time") +   
-        scale_x_continuous(breaks = seq(0, 15, 1))  +
+        scale_x_continuous(breaks = follow_up_breaks)  +
         geom_vline(xintercept = prediction_time, linetype = "solid", color = "brown", linewidth = 1) + 
         geom_hline(yintercept = c(0, scale_prob/5, scale_prob/5*2, scale_prob/5*3, 
                                   scale_prob/5*4, scale_prob), 
@@ -558,7 +558,7 @@ predictPlot_submodels = function(data_predict_all_one, long_fit_all, survival_fi
                            guide = guide_legend(title = "Linetype"))  + 
         risk_axis_scale(scale_prob, category_labels) + 
         ylab("Longitudinal biomarker") + xlab("Follow-up time") +   
-        scale_x_continuous(breaks = seq(0, 15, 1))  +
+        scale_x_continuous(breaks = follow_up_breaks)  +
         geom_vline(xintercept = prediction_time, linetype = "solid", color = "brown", linewidth = 1) + 
         geom_hline(yintercept = c(0, scale_prob/5, scale_prob/5*2, scale_prob/5*3, 
                                   scale_prob/5*4, scale_prob), 
@@ -604,7 +604,7 @@ predictPlot_submodels = function(data_predict_all_one, long_fit_all, survival_fi
                            guide = guide_legend(title = "Linetype"))  + 
         risk_axis_scale(scale_prob, category_labels) + 
         ylab("Longitudinal biomarker") + xlab("Follow-up time") +   
-        scale_x_continuous(breaks = seq(0, 15, 1))  +
+        scale_x_continuous(breaks = follow_up_breaks)  +
         geom_vline(xintercept = prediction_time, linetype = "solid", color = "brown", linewidth = 1) + 
         geom_hline(yintercept = c(0, scale_prob/5, scale_prob/5*2, scale_prob/5*3, 
                                   scale_prob/5*4, scale_prob), 
@@ -626,4 +626,22 @@ predictPlot_submodels = function(data_predict_all_one, long_fit_all, survival_fi
   }
 
   return(dp_plot)
+}
+
+#' Breaks of predictPlot()'s time axis
+#'
+#' @description One per time unit over a range of 4 to 20 units (years,
+#' typically), round values otherwise. The axis had breaks at 0, 1, ..., 15
+#' whatever the data: no tick beyond 15, and for times in months or days
+#' every tick crowded into the start of the axis.
+#' @param limits The axis' range.
+#' @return A numeric vector of breaks.
+#' @keywords internal
+#' @noRd
+follow_up_breaks <- function(limits) {
+  if (!any(is.finite(limits))) return(numeric(0))
+  limits <- range(limits, finite = TRUE)
+  span <- diff(limits)
+  if (span >= 4 && span <= 20) return(seq(floor(limits[1]), ceiling(limits[2]), by = 1))
+  pretty(limits, n = if (span < 4) 6 else 10)
 }

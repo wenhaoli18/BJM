@@ -60,6 +60,11 @@ test_that("fitBJM draws the event type of censored subjects under competing risk
   expect_true(all(fit$imputed_T > cens$years))
   expect_true(all(fit$imputed_D %in% c(0, 1)))
   expect_equal(dim(fit$imputed_D), c(nrow(cens), 2))
+  # summary() reports the Rubin's-rules standard errors print() shows
+  g <- fit$survival_fit_all$glm_fit
+  invisible(capture.output(s <- summary(fit$survival_fit_all)))
+  expect_equal(s$glm_summary$coefficients[, "Std. Error"], sqrt(diag(g$refit_info$vcov)))
+  expect_equal(s$glm_summary$coefficients[, "Estimate"], coef(g))
   ll <- observedLongLogLik(fit, ds, pbc3, "year", n_grid = 10)
   expect_true(is.finite(ll))
 })
@@ -790,6 +795,21 @@ test_that("fitBJM(method = 'em') fits competing risks and several biomarkers", {
   printed <- capture.output(print(fit$survival_fit_all))
   expect_true(any(grepl("Cause-1 events \\(status4 = 0\\) : 140", printed)))
   expect_true(any(grepl("standard errors from the observed information", printed)))
+  # summary() and the forest plot report those standard errors too (the
+  # glm's own, which treat the weighted states as data, are too small), and
+  # the glm's call is short: do.call() used to put the states and the
+  # weights in it, and summary() of the glm printed tens of thousands of lines
+  g <- fit$survival_fit_all$glm_fit
+  se <- sqrt(diag(g$refit_info$vcov))
+  expect_true(all(se > sqrt(diag(vcov(g)))))
+  invisible(capture.output(s <- summary(fit$survival_fit_all)))
+  expect_equal(s$glm_summary$coefficients[, "Std. Error"], se)
+  expect_equal(sqrt(diag(s$glm_summary$cov.unscaled)), se)
+  or <- plot(fit$survival_fit_all)$data
+  or <- or[or$model != "Survival model: hazard ratio", ]
+  expect_equal(unname(log(or$upper / or$estimate) / stats::qnorm(0.975)), unname(se[-1]))
+  expect_lt(length(capture.output(print(g$call))), 5)
+  expect_lt(length(capture.output(print(summary(g)))), 60)
   # biomarkers that do not depend on the event type carry no information on
   # it: the censored subjects then add nothing, and Louis' standard errors are
   # those of the fit to the events

@@ -71,7 +71,8 @@ measurement time.}
 \value{
 A list with \code{long_fit_all}, \code{survival_fit_all},
 \code{loglik}, \code{n_parameters}, \code{iterations},
-\code{converged}, \code{trace} (the log-likelihood by iteration),
+\code{converged}, \code{trace} (the log-likelihood at the start and
+after each SQUAREM step of two or three EM iterations),
 \code{n_states} and \code{posterior} (each censored subject's
 posterior over the states, with each state's \code{score} and
 \code{variance} of the log frailty; \code{NA} without a frailty, or

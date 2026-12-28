@@ -37,16 +37,16 @@
 #' a conventional univariate joint model is being constructed.
 #' Terms whose basis/contrasts depend on the data they are computed from --
 #' \code{poly()} in its default orthogonal mode, \code{splines::ns()}/
-#' \code{splines::bs()}, and \code{factor()} -- are fine in a continuous
-#' biomarker's \code{long_sub_fixed} formula: the basis and factor levels the
-#' model was fit with are reused when estimating \code{Sigma_fit} and at
-#' prediction time. In \code{long_sub_random}, or in an ordinal biomarker's
-#' \code{long_sub_fixed}, they trigger a warning, because there the design
-#' matrix is still rebuilt from the data at hand (a single patient's rows at
-#' prediction time), so the basis can silently disagree with the one used to
-#' fit the model. Prefer \code{poly(..., raw = TRUE)}, \code{I(x^2)},
-#' \code{log()}, \code{sqrt()}, or other terms that do not depend on the
-#' surrounding data there.
+#' \code{splines::bs()}, and \code{factor()} -- are fine in
+#' \code{long_sub_fixed}, for continuous and ordinal biomarkers alike: the
+#' basis and factor levels the model was fit with are reused when estimating
+#' \code{Sigma_fit} and at prediction time. In \code{long_sub_random} they
+#' trigger a warning, because there the design matrix is still rebuilt from
+#' the data at hand (a single patient's rows at prediction time), so the
+#' basis can silently disagree with the one used to fit the model. Prefer
+#' \code{poly(..., raw = TRUE)}, \code{I(x^2)}, \code{log()},
+#' \code{sqrt()}, or other terms that do not depend on the surrounding data
+#' there.
 #' 
 #' @param long_sub_random A list of one-sided formulas that define the model for the 
 #' random effects of each longitudinal outcome. 
@@ -287,9 +287,8 @@ longitudinalSub <- function(data_fit_all, long_sub_fixed, long_sub_random, bioma
     return(longitudinalSubGaussian(data_fit_all, long_sub_fixed, long_sub_random))
   }
 
-  ordinal_fixed <- long_sub_fixed_check
-  ordinal_fixed[biomarker_type_resolved != "ordinal"] <- list(~ 1)
-  warn_unsafe_formula_terms(ordinal_fixed, "long_sub_fixed")
+  ### an ordinal biomarker's fixed effects reuse the clmm fit's basis, as a
+  ### continuous one's reuse lme()'s (see ordinal_fit_terms())
   warn_unsafe_formula_terms(long_sub_random_check, "long_sub_random")
 
   id <- as.character(nlme::splitFormula(long_sub_random_check[[1]], "|")[[2]])[2]
