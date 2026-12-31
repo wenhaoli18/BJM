@@ -801,6 +801,50 @@
   (`expect_no_warning()`), now in `Suggests`, and used the native pipe
   (R >= 4.1).
 
+* An ordinal biomarker's `long_sub_fixed` terms whose values depend on the
+  other rows -- orthogonal `poly()`, `splines::ns()`/`bs()`, `scale()` --
+  were recomputed from each patient's rows at prediction and in the
+  stochastic EM's imputations, so the predictions were not the fitted
+  model's. With `splines::ns(year, df = 2)` for `edema` on `pbc3`,
+  `fitBJM()` stopped with an error ("all interior knots match left boundary
+  knot") when it imputed a censored patient measured only once, and a
+  `longitudinalSub()` fit to the patients with an event gave patient 2 a
+  risk of 0.014 instead of 0.070; `poly(age, 2)` failed outright (a patient
+  has one age). They now keep the basis of the `ordinal::clmm()` fit, as a
+  continuous biomarker's terms keep `lme()`'s, in predictions, the
+  imputations, `simulateTrajectory()` and the estimate of `Sigma_fit`, and
+  `longitudinalSub()` and `fitBJM()` no longer warn about them (they still
+  do in `long_sub_random`).
+
+* `summary()` and `plot()` of a survival sub-model reported other standard
+  errors for the event-type model than `print()`: they used the glm's own,
+  which for an event-type model that `fitBJM()` refit to every subject
+  treat the censored subjects' weighted (EM) or imputed (SEM) event types
+  as data, and with a `cluster()` term are not the robust ones. `summary()`'s
+  `glm_summary` (its coefficient table, `cov.scaled` and `cov.unscaled`)
+  and the forest plot's odds-ratio intervals now use the standard errors
+  that `print()` shows. With the competing-risks and plotting articles'
+  model on `pbc3`, the standard error of the event time's coefficient is
+  0.089, where `summary()` gave 0.036, and the forest plot's 95% interval
+  for its odds ratio was 0.91-1.04 instead of 0.82-1.16.
+
+* The event-type model refit in `fitBJM()`'s EM
+  (`fit$survival_fit_all$glm_fit`) held the weighted data, the weights and
+  the code of `glm()` in its call: with the articles' model on `pbc3`,
+  `print()` and `summary()` of it printed about 28,500 lines, and the fit
+  serialized to 9.6 MB instead of 7.0 MB. Its call is now `glm(formula =
+  ..., family = binomial, data = states, weights = weights)`.
+
+* `predictPlot()`'s time axis had breaks at 0, 1, ..., 15 whatever the
+  data: none after 15 (a prediction at year 12 over 5 years had no tick
+  beyond 15), and with times in months every tick fell in the first 15
+  months. The breaks now follow the data: one per unit over a range of 4
+  to 20 units (as before, for years) and round values otherwise.
+
+* A stray `Rplots.pdf` (268 KB of plots from a local run) was committed at
+  the package's top level and so was in the source package. It is removed,
+  and ignored from now on.
+
 ## Documentation
 
 * Three figure descriptions (alt text) in the plotting and
@@ -938,6 +982,11 @@
 * Help pages that give a percentage (e.g. `cifPlot()`'s `conf_int`,
   `calibrationPlot()`, `imputeLongitudinal()`, `predictEventTime()`,
   `fitBJM()`) no longer lose the rest of the line after the `%` sign.
+
+* `?fitBJM`: an EM fit's `trace` has the log-likelihood at the start and
+  after each accelerated (SQUAREM) step, of two or three EM iterations, not
+  one value per iteration (`settings$iterations` counts the iterations),
+  and `tol` is the relative change over such a step.
 
 # BJM 0.3.1
 

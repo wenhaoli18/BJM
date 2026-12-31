@@ -60,6 +60,11 @@ test_that("fitBJM draws the event type of censored subjects under competing risk
   expect_true(all(fit$imputed_T > cens$years))
   expect_true(all(fit$imputed_D %in% c(0, 1)))
   expect_equal(dim(fit$imputed_D), c(nrow(cens), 2))
+  # summary() reports the Rubin's-rules standard errors print() shows
+  g <- fit$survival_fit_all$glm_fit
+  invisible(capture.output(s <- summary(fit$survival_fit_all)))
+  expect_equal(s$glm_summary$coefficients[, "Std. Error"], sqrt(diag(g$refit_info$vcov)))
+  expect_equal(s$glm_summary$coefficients[, "Estimate"], coef(g))
   ll <- observedLongLogLik(fit, ds, pbc3, "year", n_grid = 10)
   expect_true(is.finite(ll))
 })
@@ -452,6 +457,33 @@ test_that("fitBJM handles an ordinal biomarker", {
   expect_true(is.finite(observedLongLogLik(fit, ds, pbc3, "year", n_grid = 10)))
 })
 
+test_that("fitBJM's stochastic EM keeps an ordinal biomarker's spline basis", {
+  skip_on_cran()
+  skip_if_not_installed("ordinal")
+  data(pbc3, envir = environment())
+  ds <- pbc3[!duplicated(pbc3$id), ]
+  pbc3$edema <- factor(pbc3$edema, ordered = TRUE)
+  # the same model with the training basis (the rows clmm() is fit on) in columns
+  ok <- !is.na(pbc3$edema) & !is.na(pbc3$year) & !is.na(pbc3$age)
+  basis <- splines::ns(pbc3$year[ok], df = 2)
+  pbc3$b1 <- pbc3$b2 <- NA_real_
+  pbc3[ok, c("b1", "b2")] <- predict(basis, pbc3$year[ok])
+  fit_one <- function(f) suppressMessages(suppressWarnings(fitBJM(
+    ds, pbc3, Surv(years, status3) ~ age, list(f), list(~ 1 | id), "year",
+    n_burnin = 1, n_imputations = 1, n_thin = 1, n_grid = 10, seed = 1)))
+  # the imputations rebuilt ns() from each censored patient's rows, and for
+  # a patient measured once it stopped: "all interior knots match left
+  # boundary knot"
+  fit <- fit_one(edema ~ splines::ns(year, df = 2) + age + I(exp(-years / 5)))
+  fit_cols <- fit_one(edema ~ b1 + b2 + age + I(exp(-years / 5)))
+  # the chains start from fits on the events, whose ns() basis differs from
+  # the columns', but draw the same event times here
+  expect_equal(unname(fit$long_fit_all$lfit[[1]]$beta), unname(fit_cols$long_fit_all$lfit[[1]]$beta),
+               tolerance = 1e-6)
+  expect_equal(unname(fit$long_fit_all$lfit[[1]]$alpha), unname(fit_cols$long_fit_all$lfit[[1]]$alpha),
+               tolerance = 1e-6)
+})
+
 test_that("predictions beyond the survival model's follow-up warn once", {
   fx <- setup_dp_fixture()
   old_opt <- options(BJM.check_extrapolation = TRUE)
@@ -790,6 +822,21 @@ test_that("fitBJM(method = 'em') fits competing risks and several biomarkers", {
   printed <- capture.output(print(fit$survival_fit_all))
   expect_true(any(grepl("Cause-1 events \\(status4 = 0\\) : 140", printed)))
   expect_true(any(grepl("standard errors from the observed information", printed)))
+  # summary() and the forest plot report those standard errors too (the
+  # glm's own, which treat the weighted states as data, are too small), and
+  # the glm's call is short: do.call() used to put the states and the
+  # weights in it, and summary() of the glm printed tens of thousands of lines
+  g <- fit$survival_fit_all$glm_fit
+  se <- sqrt(diag(g$refit_info$vcov))
+  expect_true(all(se > sqrt(diag(vcov(g)))))
+  invisible(capture.output(s <- summary(fit$survival_fit_all)))
+  expect_equal(s$glm_summary$coefficients[, "Std. Error"], se)
+  expect_equal(sqrt(diag(s$glm_summary$cov.unscaled)), se)
+  or <- plot(fit$survival_fit_all)$data
+  or <- or[or$model != "Survival model: hazard ratio", ]
+  expect_equal(unname(log(or$upper / or$estimate) / stats::qnorm(0.975)), unname(se[-1]))
+  expect_lt(length(capture.output(print(g$call))), 5)
+  expect_lt(length(capture.output(print(summary(g)))), 60)
   # biomarkers that do not depend on the event type carry no information on
   # it: the censored subjects then add nothing, and Louis' standard errors are
   # those of the fit to the events

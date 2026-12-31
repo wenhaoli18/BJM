@@ -22,11 +22,13 @@ A \code{nrow(data_i)} x \code{length(l_i)} matrix.
 For the copula density functions: \code{fixed_mean_grid()}
 for a continuous biomarker; for an ordinal one, the linear predictor
 \eqn{X(t)\beta} of its \code{clmm()} fit (no intercept; the thresholds
-take its place) from \code{long_sub_fixed[[i]]}, with all grid points
-stacked into one \code{model.matrix()} call. An ordinal formula with a
-term whose values depend on the other rows (\code{poly()},
-\code{splines::ns()}/\code{bs()}, \code{factor()}, \code{scale()},
-\code{cut()}, which \code{longitudinalSub()} warns about) is evaluated
-one grid point at a time, as before, so that its value does not change.
+take its place), with all grid points stacked into one
+\code{model.matrix()} call. The design is built from the fit's terms
+(\code{ordinal_fit_terms()}), so \code{poly()},
+\code{splines::ns()}/\code{bs()} and \code{scale()} terms keep the
+training data's basis, and \code{factor()} its levels; they used to be
+recomputed from the patient's rows, which gave other predictions than the
+model's. A formula with \code{cut()}, whose breaks no fit records, is
+evaluated one grid point at a time, as before.
 }
 \keyword{internal}

@@ -22,7 +22,10 @@ A \code{ggplot} object.
 confidence intervals) of the Cox marginal survival model and, when the
 fit has competing risks, of the odds ratios (with 95\% Wald confidence
 intervals) of the logistic event-type model, on a log scale with a
-reference line at 1.}
+reference line at 1. The intervals use the standard errors that
+\code{print()} reports: robust with a \code{cluster()} term, and for an
+event-type model that \code{\link{fitBJM}()} refit to every subject,
+from the observed information (EM) or Rubin's rules (SEM).}
 \item{\code{"basehaz"}}{The Cox model's baseline cumulative hazard
 (covariates at 0, not centered), one step curve per stratum.}
 }

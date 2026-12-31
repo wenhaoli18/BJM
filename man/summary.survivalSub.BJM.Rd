@@ -15,7 +15,15 @@
 }
 \value{
 Invisibly returns a list with components \code{cox_summary} and
-(if competing risks) \code{glm_summary}.
+(if competing risks) \code{glm_summary}, the \code{summary()} of the
+event-type \code{glm} with the standard errors that are printed: its
+coefficient table and covariance matrices (\code{cov.scaled},
+\code{cov.unscaled}) are clustered with a \code{cluster()} term, and for
+an event-type model that \code{\link{fitBJM}()} refit to every subject
+they hold the observed-information (EM) or Rubin's-rules (SEM)
+covariance; the glm's own \code{vcov()} treats the censored subjects'
+weighted or imputed event types as data, and so is too small. Its
+deviances and degrees of freedom are still those of that glm.
 }
 \description{
 Called via \code{summary(survival_fit_all)}. Returns (and prints) an

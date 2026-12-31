@@ -291,3 +291,58 @@ test_that("a character covariate of an ordinal biomarker predicts for a single p
   expect_true(is.finite(as_char$risk_prob_1))
   expect_equal(as_char$risk_prob_1, as_factor$risk_prob_1)
 })
+
+test_that("an ordinal biomarker's spline and polynomial terms keep their training basis", {
+  skip_on_cran()
+  skip_if_ordinal()
+  data(pbc3, envir = environment())
+  d <- pbc3
+  breaks <- stats::quantile(d$albumin[d$status3 == 1], c(0, 1 / 3, 2 / 3, 1), na.rm = TRUE)
+  d$albumin_cat <- cut(d$albumin, breaks = breaks, include.lowest = TRUE,
+                       labels = c("low", "mid", "high"), ordered_result = TRUE)
+  ev <- d[d$status3 == 1, ]
+  surv <- survivalSub(d[!duplicated(d$id), ], Surv(years, status3) ~ age + sex, NULL)
+  # the design was rebuilt from the formula on each patient's rows, so ns()
+  # and poly() got the basis of those rows instead of the training data's,
+  # with other predictions than the model's; longitudinalSub() warned
+  warned <- character(0)
+  fit <- withCallingHandlers(
+    longitudinalSub(ev, albumin_cat ~ splines::ns(year, df = 2) + poly(age, 2) + years, ~ 1 | id),
+    warning = function(w) {
+      warned <<- c(warned, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    })
+  expect_false(any(grepl("basis/contrasts", warned)))
+  # the same model with the training basis in columns
+  mf <- model.frame(fit$lfit[[1]]$terms, ev, na.action = stats::na.pass)
+  ns_tr <- mf[["splines::ns(year, df = 2)"]]
+  poly_tr <- mf[["poly(age, 2)"]]
+  with_columns <- function(x) {
+    b <- predict(ns_tr, x$year)
+    p <- predict(poly_tr, x$age)
+    x$b1 <- b[, 1]
+    x$b2 <- b[, 2]
+    x$p1 <- p[, 1]
+    x$p2 <- p[, 2]
+    x
+  }
+  fit_cols <- suppressWarnings(longitudinalSub(with_columns(ev), albumin_cat ~ b1 + b2 + p1 + p2 + years,
+                                               ~ 1 | id))
+  beta <- fit$lfit[[1]]$beta
+  expect_equal(unname(beta), unname(fit_cols$lfit[[1]]$beta), tolerance = 1e-6)
+  hist <- d[d$id %in% c(2, 4) & d$year <= 3, ]
+  hist$years <- NA
+  r <- predictRisk(hist, fit, surv, 3, 2, "year", NULL, NULL, bandcount1 = 10, bandcount2 = 20)
+  r_cols <- predictRisk(with_columns(hist), fit_cols, surv, 3, 2, "year", NULL, NULL,
+                        bandcount1 = 10, bandcount2 = 20)
+  expect_equal(r$risk_prob_1, r_cols$risk_prob_1, tolerance = 1e-6)
+  # a measurement at a new time (predictLongitudinal(), simulateTrajectory())
+  one <- hist[hist$id == 4, ][1, ]
+  one$year <- 5
+  l <- c(6, 8)
+  by_hand <- vapply(l, function(t) sum(c(predict(ns_tr, 5), predict(poly_tr, one$age), t) * beta),
+                    numeric(1))
+  expect_equal(c(copula_mean_grid(1, one, fit, l, "years", NULL, NULL)), by_hand, tolerance = 1e-10)
+  expect_equal(c(ordinal_mean_on_grid(one, 1, fit, fit$xlevels[[1]], l, "years", NULL, NULL)), by_hand,
+               tolerance = 1e-10)
+})

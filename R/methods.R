@@ -126,18 +126,9 @@
     print(glm_form, showEnv = FALSE)
     cat("\n")
 
-    if (!is.null(refit)) {
-      b <- stats::coef(glm_fit)
-      se <- if (is.null(refit$vcov)) rep(NA_real_, length(b)) else sqrt(diag(refit$vcov))
-      tab_glm <- cbind(b, se, b / se, 2 * stats::pnorm(-abs(b / se)))
-    } else if (!is.null(glm_fit$cluster_vcov)) {
-      b <- stats::coef(glm_fit)
-      b <- b[!is.na(b)]
-      se <- sqrt(diag(glm_fit$cluster_vcov))
-      tab_glm <- cbind(b, se, b / se, 2 * stats::pnorm(-abs(b / se)))
-    } else {
-      tab_glm <- summary(glm_fit)$coefficients
-    }
+    ### for a refit, the observed-information or Rubin's-rules covariance;
+    ### with cluster(), the clustered one (see event_type_coef_table())
+    tab_glm <- event_type_coef_table(glm_fit)
     colnames(tab_glm) <- c("Coef", "SE", "z", "p-value")
     stats::printCoefmat(tab_glm,
                  digits       = digits,
@@ -283,7 +274,15 @@ print.survivalSub.BJM <- function(x, digits = 4, ...) {
 #' @param ... Additional arguments (currently unused).
 #'
 #' @return Invisibly returns a list with components \code{cox_summary} and
-#'   (if competing risks) \code{glm_summary}.
+#'   (if competing risks) \code{glm_summary}, the \code{summary()} of the
+#'   event-type \code{glm} with the standard errors that are printed: its
+#'   coefficient table and covariance matrices (\code{cov.scaled},
+#'   \code{cov.unscaled}) are clustered with a \code{cluster()} term, and for
+#'   an event-type model that \code{\link{fitBJM}()} refit to every subject
+#'   they hold the observed-information (EM) or Rubin's-rules (SEM)
+#'   covariance; the glm's own \code{vcov()} treats the censored subjects'
+#'   weighted or imputed event types as data, and so is too small. Its
+#'   deviances and degrees of freedom are still those of that glm.
 #'
 #' @examples
 #' data(pbc3)
@@ -301,7 +300,7 @@ summary.survivalSub.BJM <- function(object, digits = 4, ...) {
 
   out <- list(
     cox_summary = if (!is_interval_censored(object)) summary(object$coxph_fit),
-    glm_summary = if (!is.null(object$glm_fit)) summary(object$glm_fit) else NULL
+    glm_summary = if (!is.null(object$glm_fit)) event_type_glm_summary(object$glm_fit) else NULL
   )
   if (is_interval_censored(object)) out$ic_coefficients <- icph_coef_table(object$ic_fit)
   class(out) <- "summary.survivalSub.BJM"
@@ -513,20 +512,6 @@ summary.longitudinalSub.BJM <- function(object, digits = 4, ...) {
   out <- lapply(object$lfit, summary)
   class(out) <- "summary.longitudinalSub.BJM"
   invisible(out)
-}
-
-
-# -- Internal convenience wrapper: prints both sub-model fits together (not
-# exported; long_fit_all and survival_fit_all already auto-print themselves
-# via print.longitudinalSub.BJM/print.survivalSub.BJM, so this saves callers
-# who have both objects on hand one line -- not a distinct public capability) --
-printBJM <- function(long_fit_all, survival_fit_all, digits = 4) {
-  cat("\n")
-  cat("Backward Joint Model (BJM) - Model Summary\n")
-  print.longitudinalSub.BJM(long_fit_all,  digits = digits)
-  print.survivalSub.BJM(survival_fit_all,  digits = digits)
-  invisible(list(long_fit_all = long_fit_all,
-                 survival_fit_all = survival_fit_all))
 }
 
 

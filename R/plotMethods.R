@@ -188,7 +188,10 @@ plot.longitudinalSub.BJM <- function(x, which = c("residuals", "qq", "ranef", "c
 #'   confidence intervals) of the Cox marginal survival model and, when the
 #'   fit has competing risks, of the odds ratios (with 95% Wald confidence
 #'   intervals) of the logistic event-type model, on a log scale with a
-#'   reference line at 1.}
+#'   reference line at 1. The intervals use the standard errors that
+#'   \code{print()} reports: robust with a \code{cluster()} term, and for an
+#'   event-type model that \code{\link{fitBJM}()} refit to every subject,
+#'   from the observed information (EM) or Rubin's rules (SEM).}
 #'   \item{\code{"basehaz"}}{The Cox model's baseline cumulative hazard
 #'   (covariates at 0, not centered), one step curve per stratum.}
 #' }
@@ -241,8 +244,10 @@ plot.survivalSub.BJM <- function(x, which = c("forest", "basehaz"), ...) {
   est <- data.frame(model = "Survival model: hazard ratio", term = rownames(ci),
                     estimate = ci[, "exp(coef)"], lower = ci[, "lower .95"], upper = ci[, "upper .95"])
   if (!is.null(x$glm_fit)) {
-    b <- stats::coef(x$glm_fit)
-    se <- sqrt(diag(stats::vcov(x$glm_fit)))
+    ### the standard errors print() reports (see event_type_coef_table())
+    tab <- event_type_coef_table(x$glm_fit)
+    b <- tab[, 1]
+    se <- tab[, 2]
     keep <- names(b) != "(Intercept)"
     est <- rbind(est, data.frame(
       model = "Competing-risks model: odds ratio", term = names(b)[keep],

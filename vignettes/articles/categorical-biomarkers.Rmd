@@ -279,12 +279,12 @@ plot(sims)
 * **Make the response an ordered factor**, with its levels in the order of
   the categories, or pass `biomarker_type`. A numeric column is fit as a
   continuous biomarker.
-* **Formulas.** An ordinal biomarker's design matrix is built from the data
-  at hand, not from the training data, so terms whose values depend on the
-  other rows -- orthogonal `poly()`, `splines::ns()`/`bs()`, `factor()` --
-  give wrong predictions; `fitBJM()` and `longitudinalSub()` warn about
-  them. Use `poly(..., raw = TRUE)`, `I(x^2)` or `log()` instead (see the
-  [Nonlinear terms](nonlinear-terms.html) article).
+* **Formulas.** Terms whose values depend on the other rows -- orthogonal
+  `poly()`, `splines::ns()`/`bs()`, `factor()` -- keep the basis and levels
+  of the training data at prediction, as for a continuous biomarker. In
+  `long_sub_random` they do not, and `fitBJM()` and `longitudinalSub()` warn
+  about them there: use `poly(..., raw = TRUE)`, `I(x^2)` or `log()` instead
+  (see the [Nonlinear terms](nonlinear-terms.html) article).
 * **Three or more ordinal random effects.** With one or two (a random
   intercept and slope for `edema`, or `edema` and `ascites` with a random
   intercept each) the probability of a patient's observed categories is

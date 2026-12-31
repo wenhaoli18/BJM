@@ -740,7 +740,11 @@ longitudinalSubCopula <- function(data_fit_all, long_sub_fixed, long_sub_random,
       data.fit.one <- data.fit.one[!as.logical(rowSums(data.frame(is.na(data.fit.one[model_vars(long_sub_fixed[[m]], long_sub_random[[m]])])))), ]
       data.fit.one <- data.fit.one[unlist(data.fit.one[id]) %in% unlist(all_biomarker_num), ]
 
-      mf.fixed[[m]] <- model.frame(stats::terms(long_sub_fixed[[m]]), data.fit.one[, all.vars(long_sub_fixed[[m]])],
+      ### the clmm fit's terms, as lme()'s for a continuous biomarker: the
+      ### basis of poly()/ns()/bs() terms it was fit with, which the
+      ### retained subjects alone could change (see ordinal_fit_terms())
+      terms_m <- ordinal_fit_terms(lfit[[m]], long_sub_fixed[[m]])
+      mf.fixed[[m]] <- model.frame(terms_m, data.fit.one[, all.vars(long_sub_fixed[[m]])],
                                    xlev = xlevels[[m]])
       ### category codes (1..K), not the latent score: longitudinalSubVarCopula()
       ### integrates over the latent score within each category's thresholds.
@@ -752,7 +756,7 @@ longitudinalSubCopula <- function(data_fit_all, long_sub_fixed, long_sub_random,
       yik[[m]] <- by(y_codes, factor(data.fit.one[[id]]), as.vector)
 
       beta_names_m <- names(lfit[[m]]$beta)
-      full_mm <- model.matrix(long_sub_fixed[[m]], mf.fixed[[m]])
+      full_mm <- model.matrix(terms_m, mf.fixed[[m]])
       Xik[[m]] <- data.frame("id2" = factor(data.fit.one[[id]]), full_mm[, beta_names_m, drop = FALSE])
       thresholds[[m]] <- lfit[[m]]$alpha
     }

@@ -309,6 +309,15 @@ test_that("cluster(id) gives robust standard errors and leaves the estimates alo
   expect_equal(ss$cluster, "id")
   expect_true("robust se" %in% colnames(summary(ss$coxph_fit)$coefficients))
   expect_output(print(ss), "Robust standard errors, clustered by id")
+  ### summary() and the forest plot report the robust standard errors too
+  ### (they used the glm's model-based ones)
+  se <- sqrt(diag(g$cluster_vcov))
+  invisible(capture.output(s <- summary(ss)))
+  expect_equal(s$glm_summary$coefficients[, "Std. Error"], se)
+  expect_equal(sqrt(diag(s$glm_summary$cov.scaled)), se)
+  or <- plot(ss)$data
+  or <- or[or$model != "Survival model: hazard ratio", ]
+  expect_equal(unname(log(or$upper / or$estimate) / stats::qnorm(0.975)), unname(se[-1]))
   ### a frailty already models the correlation
   expect_error(survivalSub(fd$episodes, Surv(gap, event_any) ~ age + frailty(id) + cluster(id),
                            event_type ~ gap + age), "not both")

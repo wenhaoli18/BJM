@@ -56,7 +56,7 @@ longitudinal_response_names <- function(long_fit_all) {
 #' Random-effects design matrix for one patient, across all biomarkers
 #'
 #' @description Shared helper for \code{build_conditional_design()},
-#' \code{build_conditional_design_copula()}, and \code{process_variance()}:
+#' \code{build_conditional_design_copula()}, and \code{process_variance_factor()}:
 #' builds each biomarker's random-effects design from the left-hand side of
 #' its own \code{long_sub_random} formula (e.g. \code{~ 1}, \code{~ year},
 #' \code{~ year + I(year^2)}) and stacks them block-diagonally, matching the
@@ -148,7 +148,7 @@ build_conditional_design <- function(rep_num_i_list, data_num_i_list, lfit, Sigm
 #'
 #' @description Shared helper for \code{conditionalYTBio()},
 #' \code{conditionalYDTBio()}, their copula versions and
-#' \code{process_variance()}: each biomarker's measurements of one patient
+#' \code{bio_density_prepare()}: each biomarker's measurements of one patient
 #' ID (\code{select_patient_longitudinal_data()}), and for the biomarker
 #' being predicted (\code{bio_i}), a row at \code{time_new} with each
 #' candidate value in \code{Y_all} substituted in turn. That row is a copy
