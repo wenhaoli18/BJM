@@ -20,21 +20,20 @@ whether a term’s basis depends on the data it is computed from:
   [`splines::ns()`](https://rdrr.io/r/splines/ns.html)/
   [`splines::bs()`](https://rdrr.io/r/splines/bs.html), and
   [`factor()`](https://rdrr.io/r/base/factor.html) instead compute their
-  basis/contrasts from *whatever data they are given*. BJM only caches
-  and reuses the training-time basis for a **continuous** biomarker’s
-  `long_sub_fixed` formula. Everywhere else – `long_sub_random`, or an
-  **ordinal** biomarker’s `long_sub_fixed` – the design matrix is
-  rebuilt from a single patient’s rows at prediction time, so the basis
-  can silently disagree with the one the model was fit with.
+  basis/contrasts from *whatever data they are given*. BJM caches and
+  reuses the training-time basis for `long_sub_fixed` formulas, of
+  continuous and ordinal biomarkers alike. In `long_sub_random` the
+  design matrix is rebuilt from a single patient’s rows at prediction
+  time, so the basis can silently disagree with the one the model was
+  fit with.
   [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) and
   [`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
-  emit a warning whenever one of these appears somewhere it isn’t
-  cached.
+  emit a warning whenever one of these appears there.
 
-|  | continuous `long_sub_fixed` | ordinal `long_sub_fixed` | `long_sub_random` |
-|----|----|----|----|
-| `poly(x, df, raw = TRUE)`, `I(x^2)`, `log(x)`, `sqrt(x)`, interactions of these | safe | safe | safe |
-| `poly(x, df)` (orthogonal, the default), [`splines::ns()`](https://rdrr.io/r/splines/ns.html)/[`splines::bs()`](https://rdrr.io/r/splines/bs.html), [`factor()`](https://rdrr.io/r/base/factor.html) | safe (basis cached and reused) | warns | warns |
+|  | `long_sub_fixed` (continuous or ordinal biomarker) | `long_sub_random` |
+|----|----|----|
+| `poly(x, df, raw = TRUE)`, `I(x^2)`, `log(x)`, `sqrt(x)`, interactions of these | safe | safe |
+| `poly(x, df)` (orthogonal, the default), [`splines::ns()`](https://rdrr.io/r/splines/ns.html)/[`splines::bs()`](https://rdrr.io/r/splines/bs.html), [`factor()`](https://rdrr.io/r/base/factor.html) | safe (basis cached and reused) | warns |
 
 This vignette walks through both groups on `pbc3`, shows what the
 warning looks like when a data-dependent term ends up somewhere unsafe,
@@ -156,14 +155,12 @@ fit_ns_random <- fitBJM(
 #> terms that do not depend on the surrounding data.
 ```
 
-The same warning fires for an **ordinal** biomarker’s `long_sub_fixed`,
-since ordinal fits (via
-[`ordinal::clmm()`](https://rdrr.io/pkg/ordinal/man/clmm.html)) rebuild
-their design matrix from the patient-specific data at prediction time
-the same way `long_sub_random` does. In both cases, switch to
-`poly(..., raw = TRUE)`, `I(x^2)`,
+Switch to `poly(..., raw = TRUE)`, `I(x^2)`,
 [`log()`](https://rdrr.io/r/base/Log.html), or
-[`sqrt()`](https://rdrr.io/r/base/MathFun.html).
+[`sqrt()`](https://rdrr.io/r/base/MathFun.html) there. An **ordinal**
+biomarker’s `long_sub_fixed` reuses the basis of its
+[`ordinal::clmm()`](https://rdrr.io/pkg/ordinal/man/clmm.html) fit, as a
+continuous biomarker’s reuses `lme()`’s.
 
 ## Precomputed event-time transforms
 

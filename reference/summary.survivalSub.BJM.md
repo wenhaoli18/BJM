@@ -29,7 +29,18 @@ summary(object, digits = 4, ...)
 ## Value
 
 Invisibly returns a list with components `cox_summary` and (if competing
-risks) `glm_summary`.
+risks) `glm_summary`, the
+[`summary()`](https://rdrr.io/r/base/summary.html) of the event-type
+`glm` with the standard errors that are printed: its coefficient table
+and covariance matrices (`cov.scaled`, `cov.unscaled`) are clustered
+with a [`cluster()`](https://rdrr.io/pkg/survival/man/cluster.html)
+term, and for an event-type model that
+[`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) refit
+to every subject they hold the observed-information (EM) or
+Rubin's-rules (SEM) covariance; the glm's own
+[`vcov()`](https://rdrr.io/r/stats/vcov.html) treats the censored
+subjects' weighted or imputed event types as data, and so is too small.
+Its deviances and degrees of freedom are still those of that glm.
 
 ## Examples
 

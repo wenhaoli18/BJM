@@ -697,7 +697,8 @@ keeps the one fit on the subjects with an event.</p></dd>
 
 <dt id="arg-max-iter-tol">max_iter, tol<a class="anchor" aria-label="anchor" href="#arg-max-iter-tol"></a></dt>
 <dd><p><code>method = "em"</code>: largest number of EM iterations,
-and the relative change in the log-likelihood taken as convergence.</p></dd>
+and the relative change in the log-likelihood over one accelerated step
+(SQUAREM, two or three EM iterations) taken as convergence.</p></dd>
 
 
 <dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>
@@ -736,7 +737,11 @@ times with <code>method = "sem"</code>, of class <code>c("fitIntervalBJM",
 also holds the detected subjects' cells in \((L, R]\)). <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> uses it for dynamic
 prediction and <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> shows a short summary. With
 <code>method = "em"</code> it is a list with <code>survival_fit_all</code> (with
-competing risks, the event-type model refit in the EM),
+competing risks, the event-type model refit in the EM; its
+observed-information covariance is <code>glm_fit$refit_info$vcov</code>,
+which <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code>, <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> and <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> of
+<code>survival_fit_all</code> use, while the glm's own <code><a href="https://rdrr.io/r/stats/vcov.html" class="external-link">vcov()</a></code> treats
+the censored subjects' weighted event types as data),
 <code>long_fit_all</code> (the maximum-likelihood fit, whose <code>varFix</code> are
 the observed-information covariances of the fixed effects, and whose
 <code>em_diagnostics</code> holds the fit's residuals and predicted random
@@ -744,7 +749,9 @@ effects, by biomarker, which <code>plot(fit$long_fit_all)</code> draws),
 <code>long_fit_all_list</code> and <code>survival_fit_all_list</code> (the same, as
 one-element lists), <code>loglik</code> (the observed-data log-likelihood: the
 longitudinal sub-model and, with competing risks, the event-type model),
-<code>n_parameters</code>, <code>trace</code> (the log-likelihood by iteration),
+<code>n_parameters</code>, <code>trace</code> (the log-likelihood at the start and
+after each accelerated step, each of two or three EM iterations;
+<code>settings$iterations</code> counts the EM iterations),
 <code>posterior</code> (each censored subject's posterior over its event-time
 cells and event types; with a frailty, also the log frailty's mean,
 <code>score</code>, and <code>variance</code> given each cell), <code>settings</code>, and
@@ -755,7 +762,9 @@ the element <code>frailty_link</code>, as from
 <code>longitudinalSub(frailty = )</code>. With <code>method = "sem"</code>, a list with
 <code>survival_fit_all</code> (with competing risks and
 <code>refit_event_type</code>, its event-type coefficients averaged over the
-imputations; <code>survival_fit_all_list</code> has one per imputation);
+imputations, with their Rubin's-rules covariance in
+<code>glm_fit$refit_info$vcov</code>; <code>survival_fit_all_list</code> has one
+per imputation);
 <code>long_fit_all</code> (the imputations combined); <code>long_fit_all_list</code>
 (one fit per imputation); <code>pooled</code>
 (<code><a href="poolLongitudinalSub.html">poolLongitudinalSub</a></code> of the fits, when

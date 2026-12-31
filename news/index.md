@@ -1041,6 +1041,72 @@
   (`expect_no_warning()`), now in `Suggests`, and used the native pipe
   (R \>= 4.1).
 
+- An ordinal biomarker’s `long_sub_fixed` terms whose values depend on
+  the other rows – orthogonal
+  [`poly()`](https://rdrr.io/r/stats/poly.html),
+  [`splines::ns()`](https://rdrr.io/r/splines/ns.html)/`bs()`,
+  [`scale()`](https://rdrr.io/r/base/scale.html) – were recomputed from
+  each patient’s rows at prediction and in the stochastic EM’s
+  imputations, so the predictions were not the fitted model’s. With
+  `splines::ns(year, df = 2)` for `edema` on `pbc3`,
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  stopped with an error (“all interior knots match left boundary knot”)
+  when it imputed a censored patient measured only once, and a
+  [`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
+  fit to the patients with an event gave patient 2 a risk of 0.014
+  instead of 0.070; `poly(age, 2)` failed outright (a patient has one
+  age). They now keep the basis of the
+  [`ordinal::clmm()`](https://rdrr.io/pkg/ordinal/man/clmm.html) fit, as
+  a continuous biomarker’s terms keep `lme()`’s, in predictions, the
+  imputations,
+  [`simulateTrajectory()`](https://wenhaoli18.github.io/BJM/reference/simulateTrajectory.md)
+  and the estimate of `Sigma_fit`, and
+  [`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
+  and [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  no longer warn about them (they still do in `long_sub_random`).
+
+- [`summary()`](https://rdrr.io/r/base/summary.html) and
+  [`plot()`](https://rdrr.io/r/graphics/plot.default.html) of a survival
+  sub-model reported other standard errors for the event-type model than
+  [`print()`](https://rdrr.io/r/base/print.html): they used the glm’s
+  own, which for an event-type model that
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  refit to every subject treat the censored subjects’ weighted (EM) or
+  imputed (SEM) event types as data, and with a
+  [`cluster()`](https://rdrr.io/pkg/survival/man/cluster.html) term are
+  not the robust ones.
+  [`summary()`](https://rdrr.io/r/base/summary.html)‘s `glm_summary`
+  (its coefficient table, `cov.scaled` and `cov.unscaled`) and the
+  forest plot’s odds-ratio intervals now use the standard errors that
+  [`print()`](https://rdrr.io/r/base/print.html) shows. With the
+  competing-risks and plotting articles’ model on `pbc3`, the standard
+  error of the event time’s coefficient is 0.089, where
+  [`summary()`](https://rdrr.io/r/base/summary.html) gave 0.036, and the
+  forest plot’s 95% interval for its odds ratio was 0.91-1.04 instead of
+  0.82-1.16.
+
+- The event-type model refit in
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)‘s
+  EM (`fit$survival_fit_all$glm_fit`) held the weighted data, the
+  weights and the code of [`glm()`](https://rdrr.io/r/stats/glm.html) in
+  its call: with the articles’ model on `pbc3`,
+  [`print()`](https://rdrr.io/r/base/print.html) and
+  [`summary()`](https://rdrr.io/r/base/summary.html) of it printed about
+  28,500 lines, and the fit serialized to 9.6 MB instead of 7.0 MB. Its
+  call is now
+  `glm(formula = ..., family = binomial, data = states, weights = weights)`.
+
+- [`predictPlot()`](https://wenhaoli18.github.io/BJM/reference/predictPlot.md)’s
+  time axis had breaks at 0, 1, …, 15 whatever the data: none after 15
+  (a prediction at year 12 over 5 years had no tick beyond 15), and with
+  times in months every tick fell in the first 15 months. The breaks now
+  follow the data: one per unit over a range of 4 to 20 units (as
+  before, for years) and round values otherwise.
+
+- A stray `Rplots.pdf` (268 KB of plots from a local run) was committed
+  at the package’s top level and so was in the source package. It is
+  removed, and ignored from now on.
+
 ### Documentation
 
 - Three figure descriptions (alt text) in the plotting and
@@ -1238,6 +1304,12 @@
   [`predictEventTime()`](https://wenhaoli18.github.io/BJM/reference/predictEventTime.md),
   [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)) no
   longer lose the rest of the line after the `%` sign.
+
+- [`?fitBJM`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md): an
+  EM fit’s `trace` has the log-likelihood at the start and after each
+  accelerated (SQUAREM) step, of two or three EM iterations, not one
+  value per iteration (`settings$iterations` counts the iterations), and
+  `tol` is the relative change over such a step.
 
 ## BJM 0.3.1
 
@@ -2563,8 +2635,7 @@ CRAN release: 2026-10-31
   who had exactly one longitudinal observation to condition on, in a
   single-biomarker (univariate) model. The internal helpers
   [`build_conditional_design()`](https://wenhaoli18.github.io/BJM/reference/build_conditional_design.md)
-  (`R/conditionalDesign.R`) and
-  [`process_variance()`](https://wenhaoli18.github.io/BJM/reference/process_variance.md)
+  (`R/conditionalDesign.R`) and `process_variance()`
   (`R/processVariance.R`) both built the residual covariance piece of
   the conditional variance as `diag(Sigma_vector)`, where `Sigma_vector`
   holds one residual variance per observed row for that subject. Base
@@ -2729,9 +2800,7 @@ CRAN release: 2026-09-25
   [`conditionalYTBio()`](https://wenhaoli18.github.io/BJM/reference/conditionalYTBio.md),
   [`conditionalYDT()`](https://wenhaoli18.github.io/BJM/reference/conditionalYDT.md),
   [`conditionalYDTBio()`](https://wenhaoli18.github.io/BJM/reference/conditionalYDTBio.md),
-  and
-  [`process_variance()`](https://wenhaoli18.github.io/BJM/reference/process_variance.md)
-  never actually triggered, because
+  and `process_variance()` never actually triggered, because
   [`is.list()`](https://rdrr.io/r/base/list.html) is `TRUE` for data
   frames in R. Fixed the guard in all six places to also check
   [`is.data.frame()`](https://rdrr.io/r/base/as.data.frame.html).

@@ -457,13 +457,13 @@ levels in the order of the categories, or pass
 <code>biomarker_type</code>. A numeric column is fit as a continuous
 biomarker.</li>
 <li>
-<strong>Formulas.</strong> An ordinal biomarker’s design matrix is
-built from the data at hand, not from the training data, so terms whose
-values depend on the other rows – orthogonal <code><a href="https://rdrr.io/r/stats/poly.html" class="external-link">poly()</a></code>,
+<strong>Formulas.</strong> Terms whose values depend on the other
+rows – orthogonal <code><a href="https://rdrr.io/r/stats/poly.html" class="external-link">poly()</a></code>,
 <code><a href="https://rdrr.io/r/splines/ns.html" class="external-link">splines::ns()</a></code>/<code>bs()</code>, <code><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor()</a></code> –
-give wrong predictions; <code><a href="../reference/fitBJM.html">fitBJM()</a></code> and
-<code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code> warn about them. Use
-<code>poly(..., raw = TRUE)</code>, <code>I(x^2)</code> or
+keep the basis and levels of the training data at prediction, as for a
+continuous biomarker. In <code>long_sub_random</code> they do not, and
+<code><a href="../reference/fitBJM.html">fitBJM()</a></code> and <code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code> warn about them
+there: use <code>poly(..., raw = TRUE)</code>, <code>I(x^2)</code> or
 <code><a href="https://rdrr.io/r/base/Log.html" class="external-link">log()</a></code> instead (see the <a href="nonlinear-terms.html">Nonlinear terms</a> article).</li>
 <li>
 <strong>Three or more ordinal random effects.</strong> With one or

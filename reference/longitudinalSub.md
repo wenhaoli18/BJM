@@ -60,15 +60,15 @@ longitudinalSub(
   its default orthogonal mode,
   [`splines::ns()`](https://rdrr.io/r/splines/ns.html)/
   [`splines::bs()`](https://rdrr.io/r/splines/bs.html), and
-  [`factor()`](https://rdrr.io/r/base/factor.html) – are fine in a
-  continuous biomarker's `long_sub_fixed` formula: the basis and factor
-  levels the model was fit with are reused when estimating `Sigma_fit`
-  and at prediction time. In `long_sub_random`, or in an ordinal
-  biomarker's `long_sub_fixed`, they trigger a warning, because there
-  the design matrix is still rebuilt from the data at hand (a single
-  patient's rows at prediction time), so the basis can silently disagree
-  with the one used to fit the model. Prefer `poly(..., raw = TRUE)`,
-  `I(x^2)`, [`log()`](https://rdrr.io/r/base/Log.html),
+  [`factor()`](https://rdrr.io/r/base/factor.html) – are fine in
+  `long_sub_fixed`, for continuous and ordinal biomarkers alike: the
+  basis and factor levels the model was fit with are reused when
+  estimating `Sigma_fit` and at prediction time. In `long_sub_random`
+  they trigger a warning, because there the design matrix is still
+  rebuilt from the data at hand (a single patient's rows at prediction
+  time), so the basis can silently disagree with the one used to fit the
+  model. Prefer `poly(..., raw = TRUE)`, `I(x^2)`,
+  [`log()`](https://rdrr.io/r/base/Log.html),
   [`sqrt()`](https://rdrr.io/r/base/MathFun.html), or other terms that
   do not depend on the surrounding data there.
 

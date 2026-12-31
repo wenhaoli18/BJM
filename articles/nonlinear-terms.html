@@ -108,29 +108,24 @@ always safe, everywhere.</li>
 <code>poly(x, df)</code> in its default <strong>orthogonal</strong>
 mode, <code><a href="https://rdrr.io/r/splines/ns.html" class="external-link">splines::ns()</a></code>/ <code><a href="https://rdrr.io/r/splines/bs.html" class="external-link">splines::bs()</a></code>, and
 <code><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor()</a></code> instead compute their basis/contrasts from
-<em>whatever data they are given</em>. BJM only caches and reuses the
-training-time basis for a <strong>continuous</strong> biomarker’s
-<code>long_sub_fixed</code> formula. Everywhere else –
-<code>long_sub_random</code>, or an <strong>ordinal</strong> biomarker’s
-<code>long_sub_fixed</code> – the design matrix is rebuilt from a single
-patient’s rows at prediction time, so the basis can silently disagree
-with the one the model was fit with. <code><a href="../reference/fitBJM.html">fitBJM()</a></code> and
-<code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code> emit a warning whenever one of these
-appears somewhere it isn’t cached.</li>
+<em>whatever data they are given</em>. BJM caches and reuses the
+training-time basis for <code>long_sub_fixed</code> formulas, of
+continuous and ordinal biomarkers alike. In <code>long_sub_random</code>
+the design matrix is rebuilt from a single patient’s rows at prediction
+time, so the basis can silently disagree with the one the model was fit
+with. <code><a href="../reference/fitBJM.html">fitBJM()</a></code> and <code><a href="../reference/longitudinalSub.html">longitudinalSub()</a></code> emit a
+warning whenever one of these appears there.</li>
 </ul>
 <table class="table">
 <colgroup>
-<col width="25%">
-<col width="25%">
-<col width="25%">
-<col width="25%">
+<col width="33%">
+<col width="33%">
+<col width="33%">
 </colgroup>
 <thead><tr class="header">
 <th></th>
-<th>continuous <code>long_sub_fixed</code>
-</th>
-<th>ordinal <code>long_sub_fixed</code>
-</th>
+<th>
+<code>long_sub_fixed</code> (continuous or ordinal biomarker)</th>
 <th><code>long_sub_random</code></th>
 </tr></thead>
 <tbody>
@@ -138,7 +133,6 @@ appears somewhere it isn’t cached.</li>
 <td>
 <code>poly(x, df, raw = TRUE)</code>, <code>I(x^2)</code>,
 <code>log(x)</code>, <code>sqrt(x)</code>, interactions of these</td>
-<td>safe</td>
 <td>safe</td>
 <td>safe</td>
 </tr>
@@ -149,7 +143,6 @@ appears somewhere it isn’t cached.</li>
 <code><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor()</a></code>
 </td>
 <td>safe (basis cached and reused)</td>
-<td>warns</td>
 <td>warns</td>
 </tr>
 </tbody>
@@ -260,13 +253,11 @@ warns rather than silently risking a basis mismatch:</p>
 <span><span class="co">#&gt; silently produce incorrect predictions, or fail outright when there are too few</span></span>
 <span><span class="co">#&gt; distinct values. Prefer poly(..., raw = TRUE), I(x^2), log(), sqrt(), or other</span></span>
 <span><span class="co">#&gt; terms that do not depend on the surrounding data.</span></span></code></pre></div>
-<p>The same warning fires for an <strong>ordinal</strong> biomarker’s
-<code>long_sub_fixed</code>, since ordinal fits (via
-<code><a href="https://rdrr.io/pkg/ordinal/man/clmm.html" class="external-link">ordinal::clmm()</a></code>) rebuild their design matrix from the
-patient-specific data at prediction time the same way
-<code>long_sub_random</code> does. In both cases, switch to
-<code>poly(..., raw = TRUE)</code>, <code>I(x^2)</code>,
-<code><a href="https://rdrr.io/r/base/Log.html" class="external-link">log()</a></code>, or <code><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt()</a></code>.</p>
+<p>Switch to <code>poly(..., raw = TRUE)</code>, <code>I(x^2)</code>,
+<code><a href="https://rdrr.io/r/base/Log.html" class="external-link">log()</a></code>, or <code><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt()</a></code> there. An
+<strong>ordinal</strong> biomarker’s <code>long_sub_fixed</code> reuses
+the basis of its <code><a href="https://rdrr.io/pkg/ordinal/man/clmm.html" class="external-link">ordinal::clmm()</a></code> fit, as a continuous
+biomarker’s reuses <code>lme()</code>’s.</p>
 </div>
 <div class="section level2">
 <h2 id="precomputed-event-time-transforms">Precomputed event-time transforms<a class="anchor" aria-label="anchor" href="#precomputed-event-time-transforms"></a>

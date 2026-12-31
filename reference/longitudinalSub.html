@@ -143,16 +143,16 @@ as a list with one item or as a standalone formula - it is inferred that
 a conventional univariate joint model is being constructed.
 Terms whose basis/contrasts depend on the data they are computed from –
 <code><a href="https://rdrr.io/r/stats/poly.html" class="external-link">poly()</a></code> in its default orthogonal mode, <code><a href="https://rdrr.io/r/splines/ns.html" class="external-link">splines::ns()</a></code>/
-<code><a href="https://rdrr.io/r/splines/bs.html" class="external-link">splines::bs()</a></code>, and <code><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor()</a></code> – are fine in a continuous
-biomarker's <code>long_sub_fixed</code> formula: the basis and factor levels the
-model was fit with are reused when estimating <code>Sigma_fit</code> and at
-prediction time. In <code>long_sub_random</code>, or in an ordinal biomarker's
-<code>long_sub_fixed</code>, they trigger a warning, because there the design
-matrix is still rebuilt from the data at hand (a single patient's rows at
-prediction time), so the basis can silently disagree with the one used to
-fit the model. Prefer <code>poly(..., raw = TRUE)</code>, <code>I(x^2)</code>,
-<code><a href="https://rdrr.io/r/base/Log.html" class="external-link">log()</a></code>, <code><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt()</a></code>, or other terms that do not depend on the
-surrounding data there.</p></dd>
+<code><a href="https://rdrr.io/r/splines/bs.html" class="external-link">splines::bs()</a></code>, and <code><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor()</a></code> – are fine in
+<code>long_sub_fixed</code>, for continuous and ordinal biomarkers alike: the
+basis and factor levels the model was fit with are reused when estimating
+<code>Sigma_fit</code> and at prediction time. In <code>long_sub_random</code> they
+trigger a warning, because there the design matrix is still rebuilt from
+the data at hand (a single patient's rows at prediction time), so the
+basis can silently disagree with the one used to fit the model. Prefer
+<code>poly(..., raw = TRUE)</code>, <code>I(x^2)</code>, <code><a href="https://rdrr.io/r/base/Log.html" class="external-link">log()</a></code>,
+<code><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt()</a></code>, or other terms that do not depend on the surrounding data
+there.</p></dd>
 
 
 <dt id="arg-long-sub-random">long_sub_random<a class="anchor" aria-label="anchor" href="#arg-long-sub-random"></a></dt>

@@ -420,16 +420,15 @@ half to around 0.4 and persistent edema rising from about 0.1 to between
 - **Make the response an ordered factor**, with its levels in the order
   of the categories, or pass `biomarker_type`. A numeric column is fit
   as a continuous biomarker.
-- **Formulas.** An ordinal biomarker’s design matrix is built from the
-  data at hand, not from the training data, so terms whose values depend
-  on the other rows – orthogonal
+- **Formulas.** Terms whose values depend on the other rows – orthogonal
   [`poly()`](https://rdrr.io/r/stats/poly.html),
   [`splines::ns()`](https://rdrr.io/r/splines/ns.html)/`bs()`,
-  [`factor()`](https://rdrr.io/r/base/factor.html) – give wrong
-  predictions;
+  [`factor()`](https://rdrr.io/r/base/factor.html) – keep the basis and
+  levels of the training data at prediction, as for a continuous
+  biomarker. In `long_sub_random` they do not, and
   [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md) and
   [`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md)
-  warn about them. Use `poly(..., raw = TRUE)`, `I(x^2)` or
+  warn about them there: use `poly(..., raw = TRUE)`, `I(x^2)` or
   [`log()`](https://rdrr.io/r/base/Log.html) instead (see the [Nonlinear
   terms](https://wenhaoli18.github.io/BJM/articles/nonlinear-terms.md)
   article).

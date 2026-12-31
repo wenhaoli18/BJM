@@ -245,7 +245,8 @@ measurement time.</p></dd>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A list with <code>long_fit_all</code>, <code>survival_fit_all</code>,
 <code>loglik</code>, <code>n_parameters</code>, <code>iterations</code>,
-<code>converged</code>, <code>trace</code> (the log-likelihood by iteration),
+<code>converged</code>, <code>trace</code> (the log-likelihood at the start and
+after each SQUAREM step of two or three EM iterations),
 <code>n_states</code> and <code>posterior</code> (each censored subject's
 posterior over the states, with each state's <code>score</code> and
 <code>variance</code> of the log frailty; <code>NA</code> without a frailty, or

@@ -3,12 +3,10 @@
 Shared helper for
 [`build_conditional_design()`](https://wenhaoli18.github.io/BJM/reference/build_conditional_design.md),
 [`build_conditional_design_copula()`](https://wenhaoli18.github.io/BJM/reference/build_conditional_design_copula.md),
-and
-[`process_variance()`](https://wenhaoli18.github.io/BJM/reference/process_variance.md):
-builds each biomarker's random-effects design from the left-hand side of
-its own `long_sub_random` formula (e.g. `~ 1`, `~ year`,
-`~ year + I(year^2)`) and stacks them block-diagonally, matching the
-block-diagonal `Sigma_fit` built by
+and `process_variance_factor()`: builds each biomarker's random-effects
+design from the left-hand side of its own `long_sub_random` formula
+(e.g. `~ 1`, `~ year`, `~ year + I(year^2)`) and stacks them
+block-diagonally, matching the block-diagonal `Sigma_fit` built by
 [`longitudinalSub()`](https://wenhaoli18.github.io/BJM/reference/longitudinalSub.md).
 Previously this assumed every biomarker had either a random intercept
 only, or a random intercept plus a slope on `time_variable`, so a mix of

@@ -90,7 +90,15 @@ for the competing-risks GLM.</p>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>Invisibly returns a list with components <code>cox_summary</code> and
-(if competing risks) <code>glm_summary</code>.</p>
+(if competing risks) <code>glm_summary</code>, the <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> of the
+event-type <code>glm</code> with the standard errors that are printed: its
+coefficient table and covariance matrices (<code>cov.scaled</code>,
+<code>cov.unscaled</code>) are clustered with a <code><a href="https://rdrr.io/pkg/survival/man/cluster.html" class="external-link">cluster()</a></code> term, and for
+an event-type model that <code><a href="fitBJM.html">fitBJM()</a></code> refit to every subject
+they hold the observed-information (EM) or Rubin's-rules (SEM)
+covariance; the glm's own <code><a href="https://rdrr.io/r/stats/vcov.html" class="external-link">vcov()</a></code> treats the censored subjects'
+weighted or imputed event types as data, and so is too small. Its
+deviances and degrees of freedom are still those of that glm.</p>
     </div>
 
     <div class="section level2">

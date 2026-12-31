@@ -336,7 +336,8 @@ fitBJM(
 - max_iter, tol:
 
   `method = "em"`: largest number of EM iterations, and the relative
-  change in the log-likelihood taken as convergence.
+  change in the log-likelihood over one accelerated step (SQUAREM, two
+  or three EM iterations) taken as convergence.
 
 - seed:
 
@@ -376,24 +377,33 @@ also holds the detected subjects' cells in \\(L, R\]\\).
 [`predict()`](https://rdrr.io/r/stats/predict.html) uses it for dynamic
 prediction and [`print()`](https://rdrr.io/r/base/print.html) shows a
 short summary. With `method = "em"` it is a list with `survival_fit_all`
-(with competing risks, the event-type model refit in the EM),
-`long_fit_all` (the maximum-likelihood fit, whose `varFix` are the
-observed-information covariances of the fixed effects, and whose
-`em_diagnostics` holds the fit's residuals and predicted random effects,
-by biomarker, which `plot(fit$long_fit_all)` draws), `long_fit_all_list`
-and `survival_fit_all_list` (the same, as one-element lists), `loglik`
-(the observed-data log-likelihood: the longitudinal sub-model and, with
+(with competing risks, the event-type model refit in the EM; its
+observed-information covariance is `glm_fit$refit_info$vcov`, which
+[`print()`](https://rdrr.io/r/base/print.html),
+[`summary()`](https://rdrr.io/r/base/summary.html) and
+[`plot()`](https://rdrr.io/r/graphics/plot.default.html) of
+`survival_fit_all` use, while the glm's own
+[`vcov()`](https://rdrr.io/r/stats/vcov.html) treats the censored
+subjects' weighted event types as data), `long_fit_all` (the
+maximum-likelihood fit, whose `varFix` are the observed-information
+covariances of the fixed effects, and whose `em_diagnostics` holds the
+fit's residuals and predicted random effects, by biomarker, which
+`plot(fit$long_fit_all)` draws), `long_fit_all_list` and
+`survival_fit_all_list` (the same, as one-element lists), `loglik` (the
+observed-data log-likelihood: the longitudinal sub-model and, with
 competing risks, the event-type model), `n_parameters`, `trace` (the
-log-likelihood by iteration), `posterior` (each censored subject's
-posterior over its event-time cells and event types; with a frailty,
-also the log frailty's mean, `score`, and `variance` given each cell),
-`settings`, and `time_variable`, `survival_variable_all` and
-`survival_trans_function` (for
+log-likelihood at the start and after each accelerated step, each of two
+or three EM iterations; `settings$iterations` counts the EM iterations),
+`posterior` (each censored subject's posterior over its event-time cells
+and event types; with a frailty, also the log frailty's mean, `score`,
+and `variance` given each cell), `settings`, and `time_variable`,
+`survival_variable_all` and `survival_trans_function` (for
 [`predict()`](https://rdrr.io/r/stats/predict.html)). With
 `frailty_score`, `long_fit_all` has the element `frailty_link`, as from
 `longitudinalSub(frailty = )`. With `method = "sem"`, a list with
 `survival_fit_all` (with competing risks and `refit_event_type`, its
-event-type coefficients averaged over the imputations;
+event-type coefficients averaged over the imputations, with their
+Rubin's-rules covariance in `glm_fit$refit_info$vcov`;
 `survival_fit_all_list` has one per imputation); `long_fit_all` (the
 imputations combined); `long_fit_all_list` (one fit per imputation);
 `pooled`

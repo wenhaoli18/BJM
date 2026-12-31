@@ -6,6 +6,13 @@
   the Cox marginal survival model and, when the fit has competing risks,
   of the odds ratios (with 95% Wald confidence intervals) of the
   logistic event-type model, on a log scale with a reference line at 1.
+  The intervals use the standard errors that
+  [`print()`](https://rdrr.io/r/base/print.html) reports: robust with a
+  [`cluster()`](https://rdrr.io/pkg/survival/man/cluster.html) term, and
+  for an event-type model that
+  [`fitBJM()`](https://wenhaoli18.github.io/BJM/reference/fitBJM.md)
+  refit to every subject, from the observed information (EM) or Rubin's
+  rules (SEM).
 
 - `"basehaz"`:
 

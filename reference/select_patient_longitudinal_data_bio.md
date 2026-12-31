@@ -3,9 +3,8 @@
 Shared helper for
 [`conditionalYTBio()`](https://wenhaoli18.github.io/BJM/reference/conditionalYTBio.md),
 [`conditionalYDTBio()`](https://wenhaoli18.github.io/BJM/reference/conditionalYDTBio.md),
-their copula versions and
-[`process_variance()`](https://wenhaoli18.github.io/BJM/reference/process_variance.md):
-each biomarker's measurements of one patient ID
+their copula versions and `bio_density_prepare()`: each biomarker's
+measurements of one patient ID
 ([`select_patient_longitudinal_data()`](https://wenhaoli18.github.io/BJM/reference/select_patient_longitudinal_data.md)),
 and for the biomarker being predicted (`bio_i`), a row at `time_new`
 with each candidate value in `Y_all` substituted in turn. That row is a

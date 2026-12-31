@@ -136,7 +136,7 @@ censored_em(
 
 A list with `long_fit_all`, `survival_fit_all`, `loglik`,
 `n_parameters`, `iterations`, `converged`, `trace` (the log-likelihood
-by iteration), `n_states` and `posterior` (each censored subject's
-posterior over the states, with each state's `score` and `variance` of
-the log frailty; `NA` without a frailty, or where they are the patient's
-own).
+at the start and after each SQUAREM step of two or three EM iterations),
+`n_states` and `posterior` (each censored subject's posterior over the
+states, with each state's `score` and `variance` of the log frailty;
+`NA` without a frailty, or where they are the patient's own).

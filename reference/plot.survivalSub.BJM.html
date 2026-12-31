@@ -6,7 +6,10 @@ Forest plot of the hazard ratios (with 95%
 confidence intervals) of the Cox marginal survival model and, when the
 fit has competing risks, of the odds ratios (with 95% Wald confidence
 intervals) of the logistic event-type model, on a log scale with a
-reference line at 1.
+reference line at 1. The intervals use the standard errors that
+print() reports: robust with a cluster() term, and for an
+event-type model that fitBJM() refit to every subject,
+from the observed information (EM) or Rubin's rules (SEM).
 
 &quot;basehaz&quot;
 The Cox model's baseline cumulative hazard
@@ -21,7 +24,10 @@ Forest plot of the hazard ratios (with 95%
 confidence intervals) of the Cox marginal survival model and, when the
 fit has competing risks, of the odds ratios (with 95% Wald confidence
 intervals) of the logistic event-type model, on a log scale with a
-reference line at 1.
+reference line at 1. The intervals use the standard errors that
+print() reports: robust with a cluster() term, and for an
+event-type model that fitBJM() refit to every subject,
+from the observed information (EM) or Rubin's rules (SEM).
 
 &quot;basehaz&quot;
 The Cox model's baseline cumulative hazard
@@ -92,7 +98,10 @@ The Cox model's baseline cumulative hazard
 confidence intervals) of the Cox marginal survival model and, when the
 fit has competing risks, of the odds ratios (with 95% Wald confidence
 intervals) of the logistic event-type model, on a log scale with a
-reference line at 1.</p></dd>
+reference line at 1. The intervals use the standard errors that
+<code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> reports: robust with a <code><a href="https://rdrr.io/pkg/survival/man/cluster.html" class="external-link">cluster()</a></code> term, and for an
+event-type model that <code><a href="fitBJM.html">fitBJM()</a></code> refit to every subject,
+from the observed information (EM) or Rubin's rules (SEM).</p></dd>
 
 <dt><code>"basehaz"</code></dt>
 <dd><p>The Cox model's baseline cumulative hazard
