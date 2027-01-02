@@ -845,6 +845,43 @@
   the package's top level and so was in the source package. It is removed,
   and ignored from now on.
 
+* The event-type model that `fitBJM()`'s EM refits to every subject
+  predicted with another basis than the one its coefficients were estimated
+  in, when `form_conditional_cr` had terms whose values depend on the
+  other rows (`scale()`, orthogonal `poly()`, `splines::ns()`/`bs()`). The
+  EM estimated the coefficients on the design of the starting fit to the
+  events, but the refit glm that stores them recomputed the basis from the
+  weighted states. `scale(age)` in place of `age`, the same model, gave
+  the same fit but other predictions: with the README's model, patient 2's
+  risk of transplantation within 3 years of year 5 was 0.0054 instead of
+  0.0082. With `splines::ns(years, df = 2)` the stored knot was at 9.3
+  years instead of the events' 4.0, and that risk 0.027 instead of 0.013.
+  The refit now keeps the starting fit's basis. The stochastic EM refit
+  the event-type model to each completed data set with the basis
+  recomputed from it, so the imputations whose coefficients are averaged
+  could have different bases. It now keeps the starting fit's basis too,
+  as the EM does: for that spline, the knot at 4.0 years instead of one
+  from the completed data (8.4 years in a fit with bilirubin alone).
+
+* For an interval-censored outcome, terms of `form_marginal_surv` whose
+  values depend on the other rows (`splines::ns()`, orthogonal `poly()`,
+  `scale()`) were recomputed from the patients predicted for. A single
+  patient's risk was `NaN` with `scale(age)` (0.241 with `age`),
+  `poly(age, 2)` failed, and `splines::ns(age, df = 2)` gave another
+  linear predictor (-0.48 instead of -0.27 for the first patient of
+  `pbc3` with simulated intervals). The survival sub-model now keeps the
+  training basis, as a right-censored Cox model does through
+  `predict.coxph()`.
+
+* With competing risks, `performancePlot()` and `calibrationPlot()` stopped
+  with "missing value where TRUE/FALSE needed" when a subject's status was
+  missing in the evaluation data. Such a subject is now left out, as
+  without competing risks.
+
+* `performancePlot()` with a single landmark made ggplot2 say "Each group
+  consists of only one observation" for each panel: the landmarks are now
+  joined by lines only when there are several.
+
 ## Documentation
 
 * Three figure descriptions (alt text) in the plotting and
@@ -987,6 +1024,11 @@
   after each accelerated (SQUAREM) step, of two or three EM iterations, not
   one value per iteration (`settings$iterations` counts the iterations),
   and `tol` is the relative change over such a step.
+
+* The examples of `poolLongitudinalSub()` ran only when torch was
+  installed, which they do not need (they impute with the default
+  `method = "mixed"`), so they never ran in checks; they also passed an
+  `epochs` that this method ignores. They now run without torch.
 
 # BJM 0.3.1
 

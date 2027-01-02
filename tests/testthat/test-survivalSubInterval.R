@@ -48,6 +48,26 @@ test_that("an interval2 outcome is fit by the interval-censored PH model", {
   expect_null(survival_patient_strata(fit, d))
 })
 
+test_that("terms whose basis depends on the data keep the training basis at prediction", {
+  d <- simulate_interval_data(400)
+  d$age <- 50 + 10 * d$x1
+  fits <- lapply(list(Surv(L, R, type = "interval2") ~ splines::ns(age, df = 2) + x2,
+                      Surv(L, R, type = "interval2") ~ poly(age, 2) + x2,
+                      Surv(L, R, type = "interval2") ~ scale(age) + x2),
+                 function(form) survivalSub(d, form, NULL, event_time = "T"))
+  for (fit in fits) {
+    lp <- survival_lp(fit, d)
+    # one patient at a time, as predictRisk() predicts: ns() and scale()
+    # were recomputed from that patient alone (NaN for scale()) and poly()
+    # failed
+    expect_equal(vapply(1:3, function(i) survival_lp(fit, d[i, ]), numeric(1)), lp[1:3])
+  }
+  # scale(age) is age reparametrized, up to the optimizer's precision
+  plain <- survivalSub(d, Surv(L, R, type = "interval2") ~ age + x2, NULL, event_time = "T")
+  expect_equal(fits[[3]]$ic_fit$coefficients[[1]] / sd(d$age), plain$ic_fit$coefficients[["age"]],
+               tolerance = 0.02)
+})
+
 test_that("the piecewise-constant hazard model matches its closed form on exact data", {
   # one piece and no covariates: exponential MLE = events / total time
   set.seed(3)

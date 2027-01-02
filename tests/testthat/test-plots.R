@@ -431,6 +431,28 @@ test_that("a subject without a prediction is left out of performancePlot(), not 
   expect_false(anyNA(p$data$value[p$data$measure == "Brier score"]))
   first <- d[!duplicated(d$id), ]
   expect_equal(p$data$n_at_risk[1], sum(first$years > 2) - 1)
+  # a single landmark is drawn as points: its lines made ggplot2 say "Each
+  # group consists of only one observation" for each panel
+  expect_no_message(ggplot2::ggplotGrob(p))
+})
+
+test_that("performance_outcome() leaves out a subject with a missing status, with competing risks too", {
+  data(pbc3, envir = environment())
+  ds <- pbc3[!duplicated(pbc3$id), ]
+  d <- pbc3[pbc3$id %in% unique(pbc3$id)[1:20], ]
+  d$status3[d$id == d$id[1]] <- NA
+  # with competing risks the missing status stopped it with "missing value
+  # where TRUE/FALSE needed"
+  sf_cr <- survivalSub(ds, Surv(years, status3) ~ age + sex, status4 ~ years + age + sex)
+  out <- performance_outcome(d, sf_cr, "id")
+  expect_equal(nrow(out), 19)
+  expect_false(as.character(d$id[1]) %in% out$id)
+  sf <- survivalSub(ds, Surv(years, status3) ~ age + sex, NULL)
+  expect_identical(performance_outcome(d, sf, "id")$id, out$id)
+  # an event with a missing event type is still an error
+  d$status3[d$id == d$id[1]] <- 1
+  d$status4[d$id == d$id[1]] <- NA
+  expect_error(performance_outcome(d, sf_cr, "id"), "missing event type")
 })
 
 test_that("calibration_groups() gives 1 - Kaplan-Meier and Aalen-Johansen per risk group", {

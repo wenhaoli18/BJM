@@ -856,6 +856,42 @@ test_that("fitBJM(method = 'em') fits competing risks and several biomarkers", {
   expect_true(is.finite(observedLongLogLik(fit, ds, pbc3, "year", n_grid = 10)))
 })
 
+test_that("the refit event-type model keeps the basis its coefficients were estimated in", {
+  skip_on_cran()
+  data(pbc3, envir = environment())
+  ds <- pbc3[!duplicated(pbc3$id), ]
+  fx <- serBilir ~ year + age + I(exp(-years / 5)) + status4
+  fit_cr <- function(form_cr, ...) {
+    suppressWarnings(fitBJM(ds, pbc3, Surv(years, status3) ~ age + sex, fx, ~ year | id, "year",
+                            form_conditional_cr = form_cr, ...))
+  }
+  history <- pbc3[pbc3$id == 2 & pbc3$year <= 5, ]
+  risks <- function(fit) {
+    unlist(predict(fit, newdata = history, prediction_time = 5, horizon = 3)[c("risk_prob_1", "risk_prob_2")])
+  }
+  # scale(age) is age reparametrized: the same fit, and the same predictions.
+  # The EM estimated the coefficients on the starting glm's design, but its
+  # refit glm recomputed scale()'s centre and scale from the weighted
+  # states, and prediction used those with the same coefficients (the
+  # transplantation risk was a third lower)
+  em <- fit_cr(status4 ~ years + age + sex)
+  em_scaled <- fit_cr(status4 ~ years + scale(age) + sex)
+  # (up to the EM's convergence: SQUAREM's steps depend on the parametrization)
+  expect_equal(em_scaled$loglik, em$loglik, tolerance = 1e-8)
+  expect_equal(risks(em_scaled), risks(em), tolerance = 1e-4)
+  # a spline of the event time keeps the knots of the fit to the events
+  cr_ns <- status4 ~ splines::ns(years, df = 2) + age + sex
+  predvars <- attr(stats::terms(survivalSub(ds, Surv(years, status3) ~ age + sex, cr_ns)$glm_fit), "predvars")
+  expect_identical(attr(stats::terms(fit_cr(cr_ns)$survival_fit_all$glm_fit), "predvars"), predvars)
+  # and so does the stochastic EM on every completed data set: recomputed
+  # from each, the basis could differ between the imputations whose
+  # coefficients are averaged
+  sem <- fit_cr(cr_ns, method = "sem", n_burnin = 1, n_imputations = 2, n_grid = 10, seed = 1)
+  for (f in c(sem$survival_fit_all_list, list(sem$survival_fit_all))) {
+    expect_identical(attr(stats::terms(f$glm_fit), "predvars"), predvars)
+  }
+})
+
 test_that("the EM's precomputed state sums equal rowsum_states()", {
   set.seed(3)
   state <- c(5L, 2L, 2L, 7L, 5L, 1L)
