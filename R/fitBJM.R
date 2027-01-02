@@ -689,6 +689,10 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
   imputed_D <- if (has_cr) imputed_T
   long_fit_all_list <- vector("list", n_imputations)
   survival_fit_all_list <- rep(list(survival_fit_all), n_imputations)
+  ### every refit keeps the starting glm's basis for terms that depend on the
+  ### data (ns(), poly(), scale()): recomputed from each completed data set,
+  ### it differed between imputations, whose coefficients are averaged
+  cr_terms <- if (has_cr && refit_event_type) stats::terms(survival_fit_all$glm_fit)
   # the event-type model on the events and the censored with their drawn (T, D)
   refit_glm <- function(T_values, D_values) {
     d <- data_survival[keep, , drop = FALSE]
@@ -699,7 +703,7 @@ fitBJM <- function(data_survival, data_fit_all, form_marginal_surv,
     ### the drawn times lie beyond the censoring times, often beyond the
     ### event-type model's cr_time_cap: capped as at prediction, they do not
     ### tilt the time effect within the follow-up
-    out$glm_fit <- fit_event_type_glm(form_conditional_cr, d, event_time, survival_fit_all$cr_time_cap)
+    out$glm_fit <- fit_event_type_glm(cr_terms, d, event_time, survival_fit_all$cr_time_cap)
     set_event_time_cap_glm(out, tau)
   }
   # the survival model's tail warning would repeat for every censored subject

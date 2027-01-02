@@ -429,7 +429,11 @@ censored_em <- function(data_survival, data_fit_all, id, time, status, long_sub_
   long_fit_all$event_time_cap <- tau
   if (has_cr) {
     if (refit_event_type) {
-      new_glm <- suppressWarnings(do.call(stats::glm, list(formula = survival_fit_all$form_conditional_cr,
+      ### refit with the starting glm's terms, not the formula: gamma was
+      ### estimated on its design (Xg), and terms whose basis depends on the
+      ### data (ns(), poly(), scale()) would otherwise be recomputed from the
+      ### states, so that prediction used another basis with gamma
+      new_glm <- suppressWarnings(do.call(stats::glm, list(formula = stats::terms(glm_fit),
                                                            data = sd, weights = w,
                                                            family = stats::binomial, start = gamma)))
       new_glm$coefficients[] <- gamma[seq_along(new_glm$coefficients)]

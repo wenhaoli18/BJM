@@ -65,6 +65,7 @@ icphFit <- function(formula, data, event_time, baseline = c("spline", "piecewise
   x_labels <- setdiff(labels, strata_var)
   terms_rhs <- stats::delete.response(stats::terms(
     stats::reformulate(if (length(x_labels) > 0) x_labels else "1", env = environment(formula))))
+  terms_rhs <- with_training_predvars(terms_rhs, attr(mf, "terms"))
   X <- model.matrix(terms_rhs, mf)
   contrasts <- attr(X, "contrasts")
   X <- X[, colnames(X) != "(Intercept)", drop = FALSE]
@@ -370,6 +371,33 @@ piecewise_cumhaz <- function(t, lambda, cuts) {
   exposure <- pmin(pmax(outer(t, cuts[-length(cuts)], "-"), 0), matrix(widths, length(t), length(widths), byrow = TRUE))
   exposure[!is.finite(t), ] <- Inf
   c(exposure %*% lambda)
+}
+
+#' Training basis for the covariate terms of an interval-censored PH fit
+#'
+#' @description \code{icphFit()} builds its covariate terms afresh, without
+#' the response and \code{strata()}, so they lack the \code{predvars} that
+#' \code{model.frame()} computed from the training data. \code{icph_lp()}
+#' would then recompute \code{ns()}, \code{poly()} or \code{scale()} from
+#' the patients it predicts for (for a single patient, \code{NaN} or an
+#' error). This copies each variable's training call from the terms of the
+#' model frame the fit was computed on, as \code{predict.coxph()} uses for
+#' a right-censored outcome.
+#' @param terms_rhs The covariate terms.
+#' @param terms_full Terms of the training model frame.
+#' @return \code{terms_rhs}, with the training \code{predvars} when every
+#'   variable is found among those of \code{terms_full}.
+#' @keywords internal
+with_training_predvars <- function(terms_rhs, terms_full) {
+  predvars <- attr(terms_full, "predvars")
+  variables <- as.list(attr(terms_rhs, "variables"))[-1]
+  if (is.null(predvars) || length(variables) == 0) return(terms_rhs)
+  text <- function(e) paste(deparse(e, width.cutoff = 500L), collapse = " ")
+  idx <- match(vapply(variables, text, character(1)),
+               vapply(as.list(attr(terms_full, "variables"))[-1], text, character(1)))
+  if (anyNA(idx)) return(terms_rhs)
+  attr(terms_rhs, "predvars") <- as.call(c(list(as.name("list")), as.list(predvars)[-1][idx]))
+  terms_rhs
 }
 
 #' Linear predictor of an interval-censored PH fit

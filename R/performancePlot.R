@@ -182,11 +182,15 @@ performancePlot_submodels <- function(data_predict_all, long_fit_all, survival_f
   reference <- data.frame(measure = factor("AUC", levels = levels(perf$measure)), y = 0.5)
   p <- ggplot(perf, aes(x = landmark, y = value)) +
     geom_hline(data = reference, aes(yintercept = y), linetype = "dashed", color = "grey50")
+  ### lines only join landmarks: with one, ggplot2 said "Each group consists
+  ### of only one observation" for each panel
+  join_landmarks <- length(unique(perf$landmark)) > 1
   if (nlevels(perf$cause) > 1) {
-    p <- p + geom_line(aes(color = cause), na.rm = TRUE) + geom_point(aes(color = cause), size = 2.5, na.rm = TRUE) +
-      labs(color = "Event type")
+    if (join_landmarks) p <- p + geom_line(aes(color = cause), na.rm = TRUE)
+    p <- p + geom_point(aes(color = cause), size = 2.5, na.rm = TRUE) + labs(color = "Event type")
   } else {
-    p <- p + geom_line(na.rm = TRUE) + geom_point(size = 2.5, na.rm = TRUE)
+    if (join_landmarks) p <- p + geom_line(na.rm = TRUE)
+    p <- p + geom_point(size = 2.5, na.rm = TRUE)
   }
   p + facet_wrap(~ measure, scales = "free_y") +
     xlab(sprintf("Landmark time (prediction window = %g)", horizon)) + ylab(NULL) +
@@ -339,7 +343,10 @@ performance_outcome <- function(data, survival_fit_all, id_variable) {
     ### (0, FALSE, or a factor's first level) and risk_prob_2 its "success"
     first <- if (is.factor(type)) type == levels(type)[1] else as.numeric(type) == 0
     out$cause <- ifelse(out$status == 1, ifelse(first, 1L, 2L), NA_integer_)
-    if (any(out$status == 1 & is.na(out$cause))) {
+    ### a subject with a missing status is left out below, as without
+    ### competing risks (its NA here stopped the function with "missing
+    ### value where TRUE/FALSE needed")
+    if (any(out$status == 1 & is.na(out$cause), na.rm = TRUE)) {
       stop("Some subjects with an event have a missing event type in data_predict_all.", call. = FALSE)
     }
   }
