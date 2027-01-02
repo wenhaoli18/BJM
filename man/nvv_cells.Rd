@@ -4,7 +4,7 @@
 \alias{nvv_cells}
 \title{The posterior cells of \code{nextVisitValue()}}
 \usage{
-nvv_cells(model, surv_rows, hist, lower, upper, L0)
+nvv_cells(model, surv_rows, hist, lower, upper, L0, points)
 }
 \arguments{
 \item{surv_rows}{The patient's covariate rows (one per biomarker).}
@@ -14,11 +14,15 @@ nvv_cells(model, surv_rows, hist, lower, upper, L0)
 \item{lower, upper}{The intervals' edges.}
 
 \item{L0}{The time the patient is known to be event-free to.}
+
+\item{points}{The time each interval is evaluated at: its mean event time
+(\code{cell_centers()}).}
 }
 \value{
 A data frame with \code{k}, \code{d}, \code{kd} (the column of
 the means, \code{k + (d - 1) K}), \code{c} (the log frailty, 0 without
-the link), \code{t} (the interval's midpoint) and \code{log_prior}.
+the link), \code{t} (the time the interval is evaluated at) and
+\code{log_prior}.
 }
 \description{
 The unknowns the history is informative about, on a grid:

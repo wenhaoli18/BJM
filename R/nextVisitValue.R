@@ -490,13 +490,16 @@ nvv_model <- function(long_fit_all, survival_fit_all, time_variable, survival_va
 #' @param hist The patient's measurements (for the frailty nodes).
 #' @param lower,upper The intervals' edges.
 #' @param L0 The time the patient is known to be event-free to.
+#' @param points The time each interval is evaluated at: its mean event time
+#'   (\code{cell_centers()}).
 #' @return A data frame with \code{k}, \code{d}, \code{kd} (the column of
 #'   the means, \code{k + (d - 1) K}), \code{c} (the log frailty, 0 without
-#'   the link), \code{t} (the interval's midpoint) and \code{log_prior}.
+#'   the link), \code{t} (the time the interval is evaluated at) and
+#'   \code{log_prior}.
 #' @keywords internal
-nvv_cells <- function(model, surv_rows, hist, lower, upper, L0) {
+nvv_cells <- function(model, surv_rows, hist, lower, upper, L0, points) {
   K <- length(lower)
-  mids <- (lower + upper) / 2
+  mids <- points
   D <- length(model$d_values)
   if (is.null(model$link)) {
     log_t <- log(pmax(marginalT(surv_rows, model$long, model$surv, l_i = c(lower, upper[K]))[, 1], 0))
@@ -509,7 +512,7 @@ nvv_cells <- function(model, surv_rows, hist, lower, upper, L0) {
     has_rows <- all(vapply(hist, nrow, integer(1)) > 0)
     st <- linked_setup(surv_rows, if (has_rows) hist else NULL, model$long, model$surv, lower, upper, L0,
                        model$survival_variable, model$time_variable, model$survival_variable_all,
-                       model$survival_trans_function)
+                       model$survival_trans_function, points = points)
     Q <- nrow(st$nodes$c)
     cells <- expand.grid(k = seq_len(K), d = seq_len(D), q = seq_len(Q))
     z <- exp(st$nodes$c[cells$q, 1])
@@ -576,8 +579,10 @@ nvv_patient <- function(pdat, template, model, s, times, sets, horizon, decision
                     c(s, s + horizon, times, decision_times, decision_times + horizon))
   lower <- edges[-length(edges)]
   upper <- edges[-1]
-  mids <- (lower + upper) / 2
-  cells <- nvv_cells(model, surv_rows, pdat, lower, upper, L0)
+  ### each cell evaluated at its mean event time under the survival
+  ### sub-model, as in predictRisk() (see cell_centers())
+  mids <- cell_centers(surv_rows, long, model$surv, edges)
+  cells <- nvv_cells(model, surv_rows, pdat, lower, upper, L0, mids)
   t_cell <- cells$t
   in_cause <- if (model$has_cr) cells$d == cause else rep(TRUE, nrow(cells))
 
