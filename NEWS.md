@@ -9,6 +9,40 @@
 
 ## New features
 
+* New `nextVisitValue()` for individualized follow-up: for each patient,
+  each candidate time of the next visit and each set of biomarkers measured
+  at it, the expected value of the measurement for the decisions taken
+  with the patient's dynamic risk at the following decision times
+  (`criterion = "evsi"`, the expected value of sample information for
+  "intervene iff the risk exceeds `threshold`"; or the expected reduction
+  in the risk's variance or entropy), net of the cost of the visit and of
+  each biomarker (`net = value - lambda * cost`). This shows, e.g., that
+  next time bilirubin alone is worth measuring, or that no visit is worth
+  its cost yet. The future measurements are simulated from their
+  predictive distribution given the history and survival to the visit,
+  and each one updates the posterior of the event time exactly on a grid
+  (the backward joint model is Gaussian given `T`), so every updated risk
+  is the one `predictRisk()` gives with the measurement added to the
+  history. The "without" utility is that of the mixture of the same
+  updated posteriors, so the values are never negative and the Monte Carlo
+  noise largely cancels; the same random numbers are used for every
+  candidate. Takes `longitudinalSub()`/`survivalSub()` fits, `fitBJM()`
+  fits (also interval-censored ones), and supports
+  - competing risks: the posterior is over the event time and type, and
+    `cause` picks the event type whose risk the decisions use;
+  - ordinal biomarkers (the Gaussian copula): a measured category is drawn
+    through its latent score, and the update uses the copula density with
+    and without it (with two or more ordinal random effects, Monte Carlo
+    box probabilities at 15 event times, interpolated);
+  - interval censoring: the posterior starts at the last visit, and since a
+    visit also shows whether the event has happened, the value of that
+    detection is part of `value` (with `"evsi"`) and reported in the column
+    `detection`;
+  - a frailty shared with the longitudinal sub-model: the posterior is over
+    the event time, type and frailty on `predictRisk()`'s frailty nodes.
+  In every case each updated risk equals `predictRisk()`'s with the
+  simulated measurement added to the history (checked in the tests).
+
 * `fitBJM()` fits interval-censored event times (`Surv(L, R, type =
   "interval2")`) by an exact EM by default (`method = "em"`). A subject
   whose event was detected in (L, R] contributes their biomarker history
